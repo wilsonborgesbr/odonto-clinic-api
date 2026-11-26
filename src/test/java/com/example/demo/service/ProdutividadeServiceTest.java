@@ -150,8 +150,8 @@ class ProdutividadeServiceTest {
     }
 
     @Test
-    void permissoesPersonalizadasSobrescrevemOPadraoInclusiveDoProprietario() {
-        logar(RoleEnum.PROPRIETARIO, EnumSet.of(PermissaoEnum.PACIENTES));
+    void permissoesPersonalizadasSobrescrevemOPadrao() {
+        logar(RoleEnum.ADMINISTRADOR, EnumSet.of(PermissaoEnum.PACIENTES));
 
         assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
                 () -> service.consultar("FATURAMENTO", null, null, null)).getStatusCode());
@@ -257,6 +257,32 @@ class ProdutividadeServiceTest {
         assertEquals(Map.of("realizadas", 9L, "faltas", 2L, "canceladas", 1L, "agendadas", 2L), p.detalhes());
         assertEquals(14L, dto.total());
         assertEquals(0L, ponto(dto, "2026-10-06").valor());
+    }
+
+    @Test
+    void agendamentos_QualquerStatusDoEnumEntraNoTotalENoDetalhe() {
+        for (StatusAgendamentoEnum status : StatusAgendamentoEnum.values()) {
+            agendaOutubro(Map.of(D5, Map.of(status, 3L)), Map.of());
+
+            Ponto p = ponto(service.consultar("AGENDAMENTOS", "MES", null, null), "2026-10-05");
+
+            assertEquals(3L, p.valor(), status.name());
+            assertEquals(3L, p.detalhes().values().stream().mapToLong(v -> ((Number) v).longValue()).sum(), status.name());
+        }
+    }
+
+    @Test
+    void emAtendimento_ContaComoEmAbertoENaoComoRealizadaNemNoComparecimento() {
+        Map<StatusAgendamentoEnum, Long> comAtendimento = dia(3, 1, 0, 1, 1);
+        comAtendimento.put(StatusAgendamentoEnum.EM_ATENDIMENTO, 2L);
+        agendaOutubro(Map.of(D5, comAtendimento, D6, Map.of(StatusAgendamentoEnum.EM_ATENDIMENTO, 1L)), Map.of());
+
+        assertEquals(Map.of("realizadas", 3L, "faltas", 1L, "canceladas", 0L, "agendadas", 4L),
+                ponto(service.consultar("AGENDAMENTOS", "MES", null, null), "2026-10-05").detalhes());
+        assertEquals(3L, ponto(service.consultar("CONSULTAS_REALIZADAS", "MES", null, null), "2026-10-05").valor());
+        ProdutividadeDTO comparecimento = service.consultar("COMPARECIMENTO", "MES", null, null);
+        assertEquals(new BigDecimal("75.00"), ponto(comparecimento, "2026-10-05").valor());
+        assertNull(ponto(comparecimento, "2026-10-06").valor(), "só em atendimento: ainda sem base");
     }
 
     @Test

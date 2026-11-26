@@ -424,8 +424,10 @@ class ProdutividadeIntegracaoMongoLocalTest {
             assertEquals(403, chamar(login(A, RoleEnum.RECEPCIONISTA, null), "A_RECEBER", "MES", null).getResponse().getStatus());
             assertEquals(403, chamar(login(A, RoleEnum.ESTOQUISTA, null), "CONSULTAS_REALIZADAS", "MES", null).getResponse().getStatus());
             assertEquals(403, chamar(login(A, RoleEnum.ESTOQUISTA, null), "NOVOS_PACIENTES", "MES", null).getResponse().getStatus());
-            // permissões personalizadas valem acima do padrão do papel
-            assertEquals(403, chamar(login(A, RoleEnum.PROPRIETARIO, EnumSet.of(PermissaoEnum.PACIENTES)), "FATURAMENTO", "MES", null)
+            // permissões personalizadas valem acima do padrão do papel, menos para o proprietário e o sócio
+            assertEquals(403, chamar(login(A, RoleEnum.ADMINISTRADOR, EnumSet.of(PermissaoEnum.PACIENTES)), "FATURAMENTO", "MES", null)
+                    .getResponse().getStatus());
+            assertEquals(200, chamar(login(A, RoleEnum.PROPRIETARIO, EnumSet.of(PermissaoEnum.PACIENTES)), "FATURAMENTO", "MES", null)
                     .getResponse().getStatus());
             // metricasPermitidas reflete as permissões
             MvcResult fin = chamar(login(A, RoleEnum.FINANCEIRO, null), "FATURAMENTO", "MES", null);

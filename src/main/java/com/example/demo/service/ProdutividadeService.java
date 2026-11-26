@@ -206,7 +206,7 @@ public class ProdutividadeService {
         return detalhes;
     }
 
-    /** Contagem de agendamentos por situação; "agendadas" = ainda em aberto (AGENDADO e CONFIRMADO). */
+    /** Contagem de agendamentos por situação; "agendadas" = ainda em aberto (AGENDADO, CONFIRMADO e EM_ATENDIMENTO). */
     private static final class Contagem {
         long realizadas;
         long faltas;
@@ -219,7 +219,8 @@ public class ProdutividadeService {
                 c.realizadas += dia.getOrDefault(StatusAgendamentoEnum.REALIZADO, 0L);
                 c.faltas += dia.getOrDefault(StatusAgendamentoEnum.FALTOU, 0L);
                 c.canceladas += dia.getOrDefault(StatusAgendamentoEnum.CANCELADO, 0L);
-                c.agendadas += dia.getOrDefault(StatusAgendamentoEnum.AGENDADO, 0L) + dia.getOrDefault(StatusAgendamentoEnum.CONFIRMADO, 0L);
+                c.agendadas += dia.getOrDefault(StatusAgendamentoEnum.AGENDADO, 0L) + dia.getOrDefault(StatusAgendamentoEnum.CONFIRMADO, 0L)
+                        + dia.getOrDefault(StatusAgendamentoEnum.EM_ATENDIMENTO, 0L);
             }
             return c;
         }
