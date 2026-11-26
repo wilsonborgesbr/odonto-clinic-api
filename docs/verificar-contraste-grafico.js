@@ -92,20 +92,109 @@ function colorOf(tokens, spec, bgForAlpha) {
   return c[3] < 1 ? over(c, bgForAlpha || parse(resolve(tokens, '--card-bg'))) : c;
 }
 
-const result = { claro: [], escuro: [] }; let falhas = 0;
-for (const [nome, tokens] of [['claro', light], ['escuro', dark]]) {
-  for (const [desc, fgS, bgS, min, tipo] of P) {
-    const bg = colorOf(tokens, bgS);
-    const fg = colorOf(tokens, fgS, bg);
-    const r = ratio(fg, bg);
-    const ok = tipo === 'info' || tipo === 'decorativo' ? null : r >= min;
-    if (ok === false) falhas++;
-    result[nome].push({ desc, fg: fgS.startsWith('#') ? fgS : fgS.replace(/>.*/, ''), fgHex: hex(fg), bgHex: hex(bg), r: Math.round(r * 100) / 100, min, tipo, ok });
+// ============ Conjunto 2: tokens bokka-* do app (src/index.css), pares da auditoria §9.3 ============
+// Lê o @theme (claro) e o bloco :root[data-theme="dark"] do index.css. Tokens em oklch (tone-*) ficam de fora.
+const css = fs.readFileSync(require('path').join(__dirname, '..', 'odonto-clinic-web', 'src', 'index.css'), 'utf8').replace(/\r/g, '');
+function cssVars(texto) {
+  const out = {};
+  for (const m of texto.matchAll(/(--[\w-]+):\s*([^;]+);/g)) out[m[1]] = m[2].trim().replace(/\s*\/\*.*$/, '');
+  return out;
+}
+const iDark = css.indexOf(':root[data-theme="dark"] {');
+let fim = iDark;
+let prof = 0;
+for (; fim < css.length; fim++) {
+  if (css[fim] === '{') prof++;
+  if (css[fim] === '}' && --prof === 0) break;
+}
+const lightApp = cssVars(css.slice(0, iDark));
+const darkApp = Object.assign({}, lightApp, cssVars(css.slice(iDark, fim + 1)));
+const S = (n) => '--color-bokka-' + n;
+// [descrição, primeiro plano, fundo, mínimo, tipo]; fundo "a>b" = a (semitransparente) sobre b
+const PAPP = [
+  // ---- texto (4,5:1) ----
+  ['Link sobre a página', S('link'), S('page'), 4.5, 'texto'],
+  ['Link sobre o cartão', S('link'), S('surface'), 4.5, 'texto'],
+  ['Texto principal sobre o cartão', S('ink'), S('surface'), 4.5, 'texto'],
+  ['Texto principal sobre superfície 2', S('ink'), S('surface-2'), 4.5, 'texto'],
+  ['Texto secundário sobre o cartão', S('ink-2'), S('surface'), 4.5, 'texto'],
+  ['Texto discreto (ink-3) sobre a página', S('ink-3'), S('page'), 4.5, 'texto'],
+  ['Texto discreto (ink-3) sobre o cartão', S('ink-3'), S('surface'), 4.5, 'texto'],
+  ['Texto discreto (ink-3) sobre superfície 3', S('ink-3'), S('surface-3'), 4.5, 'texto'],
+  ['Azul de destaque como texto sobre o cartão', S('primary-text'), S('surface'), 4.5, 'texto'],
+  ['Azul de destaque sobre primary-soft', S('primary-text'), S('primary-soft'), 4.5, 'texto'],
+  ['Selo sucesso', S('success-ink'), S('success-soft') + '>' + S('surface'), 4.5, 'texto'],
+  ['Selo aviso', S('warning-ink'), S('warning-soft') + '>' + S('surface'), 4.5, 'texto'],
+  ['Selo erro', S('danger-ink'), S('danger-soft') + '>' + S('surface'), 4.5, 'texto'],
+  ['Selo info', S('info-ink'), S('info-soft') + '>' + S('surface'), 4.5, 'texto'],
+  ['Selo neutro', S('neutral-ink'), S('neutral-soft') + '>' + S('surface'), 4.5, 'texto'],
+  ['Texto do aviso (toast)', S('toast-fg'), S('toast-bg'), 4.5, 'texto'],
+  ['Branco sobre o botão primário', '#FFFFFF', S('primary'), 4.5, 'texto'],
+  ['Branco sobre o botão de perigo', '#FFFFFF', S('danger-solid'), 4.5, 'texto'],
+  ['Branco sobre o botão de perigo com o mouse em cima', '#FFFFFF', S('danger-solid-hover'), 4.5, 'texto'],
+  ['Branco sobre o item ativo do menu', '#FFFFFF', S('strong'), 4.5, 'texto'],
+  ['Texto sobre bloco ok', S('block-ok-fg'), S('block-ok'), 4.5, 'texto'],
+  ['Texto sobre bloco de aviso', S('block-warn-fg'), S('block-warn'), 4.5, 'texto'],
+  ['Cor clínica vermelha como texto', '--cond-vermelho-ink', S('surface'), 4.5, 'texto'],
+  ['Cor clínica azul como texto', '--cond-azul-ink', S('surface'), 4.5, 'texto'],
+  ['Cor clínica verde como texto', '--cond-verde-ink', S('surface'), 4.5, 'texto'],
+  ['Cor clínica preta (ausente) como texto', '--cond-preto-ink', S('surface'), 4.5, 'texto'],
+  ['Número do dente no odontograma', '--odo-numero', S('surface'), 4.5, 'texto'],
+  // ---- componentes e ícones (3:1) ----
+  ['Borda de campo de formulário', S('field-edge'), S('surface'), 3, 'componente'],
+  ['Anel de foco', S('focus'), S('surface'), 3, 'componente'],
+  ['Contorno do dente ausente/incluso (preto clínico)', '--cond-preto-stroke', S('surface'), 3, 'componente'],
+  ['Contorno da grade de faces', '--odo-face-stroke', '--odo-face-fill', 3, 'componente'],
+  ['Seleção do dente (azul)', '--odo-sel', S('surface'), 3, 'componente'],
+  // ---- decorativos (informados, sem exigência) ----
+  ['Borda de cartão sobre o cartão', S('border'), S('surface'), 0, 'decorativo'],
+  ['Borda forte sobre o cartão', S('border-strong'), S('surface'), 0, 'decorativo'],
+];
+
+function rodar(titulo, lightTokens, darkTokens, pares) {
+  const resultado = { claro: [], escuro: [] };
+  let nFalhas = 0;
+  for (const [nome, tokens] of [['claro', lightTokens], ['escuro', darkTokens]]) {
+    for (const [desc0, fgS, bgS, min, tipo, nota] of pares) {
+      let desc = desc0;
+      let bg, fg;
+      try {
+        bg = colorOf(tokens, bgS);
+        fg = colorOf(tokens, fgS, bg);
+      } catch (e) {
+        resultado[nome].push({ erro: desc + ' -> ' + e.message });
+        nFalhas++;
+        continue;
+      }
+      const r = ratio(fg, bg);
+      const ok = tipo === 'info' || tipo === 'decorativo' ? null : r >= min;
+      let okFinal = ok;
+      // Pendência já conhecida do tema CLARO (o claro não muda sem aprovação do Wilson; auditoria §5.5 / §13.4): só informa.
+      if (ok === false && nome === 'claro' && nota === 'claro-pendente') {
+        okFinal = null;
+        desc += ' [PENDENTE no claro, decisão do Wilson]';
+      }
+      if (okFinal === false) nFalhas++;
+      resultado[nome].push({ desc, fgHex: hex(fg), bgHex: hex(bg), r: Math.round(r * 100) / 100, min, tipo, ok: okFinal });
+    }
   }
+  console.log('\n########## ' + titulo + ' ##########');
+  for (const tema of ['claro', 'escuro']) {
+    console.log('\n=== ' + tema + ' ===');
+    resultado[tema].forEach((x) =>
+      console.log(
+        x.erro
+          ? 'ERRO  ' + x.erro
+          : (x.ok === false ? 'FALHA ' : x.ok === null ? 'info  ' : 'ok    ') +
+              String(x.r).padEnd(6) + ' (min ' + x.min + ') ' + x.fgHex + ' / ' + x.bgHex + '  ' + x.desc,
+      ),
+    );
+  }
+  return nFalhas;
 }
-for (const t of ['claro', 'escuro']) {
-  console.log('\n=== ' + t + ' ===');
-  result[t].forEach((x) => console.log((x.ok === false ? 'FALHA ' : x.ok === null ? 'info  ' : 'ok    ') + String(x.r).padEnd(6) + ' (min ' + x.min + ') ' + x.fgHex + ' / ' + x.bgHex + '  ' + x.desc));
-}
+
+let falhas = 0;
+falhas += rodar('Gráficos de produtividade e fluxo de caixa (protótipo)', light, dark, P);
+falhas += rodar('Tokens bokka-* do app (src/index.css, auditoria §9.3)', lightApp, darkApp, PAPP);
 console.log('\nFalhas:', falhas);
 process.exit(falhas ? 1 : 0);

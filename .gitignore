@@ -13,6 +13,7 @@ odonto-clinic-web/
 
 # Claude Code
 .claude/
+.impeccable/
 boot.log
 query
 
@@ -23,8 +24,9 @@ omni-route.log
 # Docker
 mongo-data/
 
-# Backend logs
+# Backend e Frontend logs locais
 backend-*.log
+frontend-*.log
 npm-run-dev.log
 
 # Backend (Maven / Spring Boot)
