@@ -26,6 +26,7 @@ public class ContaPagarService {
 
     public ContaPagar criar(ContaPagar conta) {
         String clinicaId = AuthContextHelper.currentClinicaId();
+        conta.setId(null);
         conta.setClinicaId(clinicaId);
         conta.setCreatedAt(LocalDateTime.now());
         conta.setUpdatedAt(LocalDateTime.now());

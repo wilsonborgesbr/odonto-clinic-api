@@ -23,6 +23,9 @@ public class OdontogramaService {
     @Autowired
     private PacienteRepository pacienteRepository;
 
+    @Autowired
+    private VinculoClinicaValidator vinculos;
+
     private Clock relogio = Clock.systemUTC();
 
     public Odontograma criar(Odontograma odontograma) {
@@ -36,6 +39,9 @@ public class OdontogramaService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado.");
         }
 
+        vinculos.dentista(odontograma.getDentistaId(), null, clinicaId);
+
+        odontograma.setId(null);
         odontograma.setClinicaId(clinicaId);
         odontograma.setDataAvaliacao(FusoBrasil.hoje(relogio));
         odontograma.setCreatedAt(LocalDateTime.now());

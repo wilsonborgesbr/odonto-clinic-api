@@ -56,6 +56,9 @@ class PacienteServiceTest {
     @Mock
     private MongoTemplate mongoTemplate;
 
+    @Mock
+    private VinculoClinicaValidator vinculos;
+
     @InjectMocks
     private PacienteService pacienteService;
 

@@ -36,6 +36,9 @@ public class PacienteService {
     private PacienteRepository pacienteRepository;
 
     @Autowired
+    private VinculoClinicaValidator vinculos;
+
+    @Autowired
     private MongoTemplate mongoTemplate;
 
     public Paciente criar(Paciente paciente) {
@@ -46,6 +49,9 @@ public class PacienteService {
             throw cpfDuplicado();
         }
 
+        vinculos.convenio(paciente.getConvenioId(), null, clinicaId);
+
+        paciente.setId(null);
         paciente.setClinicaId(clinicaId);
         paciente.setNumeroProntuario(UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         paciente.setAtivo(true);
@@ -144,6 +150,8 @@ public class PacienteService {
                 && cpfEmUso(dadosAtualizados.getCpf(), clinicaId)) {
             throw cpfDuplicado();
         }
+
+        vinculos.convenio(dadosAtualizados.getConvenioId(), pacienteExistente.getConvenioId(), clinicaId);
 
         pacienteExistente.setNomeCompleto(dadosAtualizados.getNomeCompleto());
         pacienteExistente.setCpf(dadosAtualizados.getCpf());

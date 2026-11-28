@@ -26,6 +26,7 @@ public class ConvenioService {
             throw cnpjDuplicado();
         }
 
+        convenio.setId(null);
         convenio.setClinicaId(clinicaId);
         convenio.setAtivo(true);
         convenio.setCreatedAt(LocalDateTime.now());

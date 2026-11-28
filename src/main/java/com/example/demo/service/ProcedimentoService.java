@@ -57,6 +57,7 @@ public class ProcedimentoService {
             procedimento.setOdontogramaId(null);
         }
 
+        procedimento.setId(null);
         procedimento.setClinicaId(clinicaId);
         // O Jackson preenche o campo direto, sem passar pelo setter: normaliza as faces aqui.
         procedimento.setFaces(procedimento.facesInformadas());

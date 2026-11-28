@@ -19,6 +19,7 @@ public class EstoqueService {
     private EstoqueRepository estoqueRepository;
 
     public Estoque criar(Estoque estoque) {
+        estoque.setId(null);
         estoque.setClinicaId(AuthContextHelper.currentClinicaId());
         estoque.setCreatedAt(LocalDateTime.now());
         estoque.setUpdatedAt(LocalDateTime.now());

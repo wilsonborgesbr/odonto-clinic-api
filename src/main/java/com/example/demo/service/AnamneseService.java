@@ -23,6 +23,9 @@ public class AnamneseService {
     @Autowired
     private PacienteRepository pacienteRepository;
 
+    @Autowired
+    private VinculoClinicaValidator vinculos;
+
     private Clock relogio = Clock.systemUTC();
 
     public Anamnese criar(Anamnese anamnese) {
@@ -36,6 +39,9 @@ public class AnamneseService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado.");
         }
 
+        vinculos.dentista(anamnese.getDentistaId(), null, clinicaId);
+
+        anamnese.setId(null);
         anamnese.setClinicaId(clinicaId);
         anamnese.setDataPreenchimento(FusoBrasil.hoje(relogio));
         anamnese.setCreatedAt(LocalDateTime.now());

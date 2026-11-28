@@ -47,6 +47,9 @@ public class AgendamentoService {
     private ProcedimentoService procedimentoService;
 
     @Autowired
+    private VinculoClinicaValidator vinculos;
+
+    @Autowired
     private ApplicationEventPublisher eventPublisher;
 
     public Agendamento criar(Agendamento agendamento) {
@@ -60,6 +63,8 @@ public class AgendamentoService {
                 .filter(d -> Boolean.TRUE.equals(d.getAtivo()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dentista não encontrado."));
 
+        vinculos.procedimento(agendamento.getProcedimentoId(), null, clinicaId);
+
         List<Agendamento> conflitos = agendamentoRepository.findConflitos(
                 clinicaId,
                 agendamento.getDentistaId(),
@@ -71,6 +76,7 @@ public class AgendamentoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dentista já possui agendamento neste horário.");
         }
 
+        agendamento.setId(null);
         agendamento.setClinicaId(clinicaId);
         agendamento.setStatus(StatusAgendamentoEnum.AGENDADO);
         agendamento.setCreatedAt(LocalDateTime.now());
@@ -183,9 +189,14 @@ public class AgendamentoService {
     }
 
     public Agendamento atualizar(String id, Agendamento dadosAtualizados) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
         Agendamento existente = agendamentoRepository
-                .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
+                .findByIdAndClinicaId(id, clinicaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Agendamento não encontrado."));
+
+        vinculos.paciente(dadosAtualizados.getPacienteId(), existente.getPacienteId(), clinicaId);
+        vinculos.dentista(dadosAtualizados.getDentistaId(), existente.getDentistaId(), clinicaId);
+        vinculos.procedimento(dadosAtualizados.getProcedimentoId(), existente.getProcedimentoId(), clinicaId);
 
         existente.setPacienteId(dadosAtualizados.getPacienteId());
         existente.setDentistaId(dadosAtualizados.getDentistaId());

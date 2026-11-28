@@ -48,6 +48,9 @@ class DataDeNegocioEmJvmUtcTest {
     @Mock OdontogramaRepository odontogramaRepository;
     @Mock PacienteRepository pacienteRepository;
 
+    @Mock
+    private VinculoClinicaValidator vinculos;
+
     @InjectMocks ContaPagarService contaPagarService;
     @InjectMocks AnamneseService anamneseService;
     @InjectMocks OdontogramaService odontogramaService;

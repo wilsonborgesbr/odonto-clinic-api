@@ -39,6 +39,7 @@ public class DocumentoService {
                 .filter(Paciente::getAtivo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Paciente não encontrado ou inativo."));
 
+        documento.setId(null);
         documento.setClinicaId(clinicaId);
         documento.setDataUpload(LocalDateTime.now());
         return documentoRepository.save(documento);

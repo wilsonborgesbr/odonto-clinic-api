@@ -27,6 +27,9 @@ public class ContaReceberService {
     @Autowired
     private PacienteRepository pacienteRepository;
 
+    @Autowired
+    private VinculoClinicaValidator vinculos;
+
     private Clock relogio = Clock.systemUTC();
 
     public ContaReceber criar(ContaReceber conta) {
@@ -40,6 +43,9 @@ public class ContaReceberService {
                 .filter(Paciente::getAtivo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
 
+        vinculos.procedimento(conta.getProcedimentoId(), null, clinicaId);
+
+        conta.setId(null);
         conta.setClinicaId(clinicaId);
         conta.setValorPago(0.0);
         conta.setCreatedAt(LocalDateTime.now());
@@ -138,6 +144,7 @@ public class ContaReceberService {
             contaExistente.setPacienteId(dadosAtualizados.getPacienteId());
         }
 
+        vinculos.procedimento(dadosAtualizados.getProcedimentoId(), contaExistente.getProcedimentoId(), clinicaId);
         contaExistente.setProcedimentoId(dadosAtualizados.getProcedimentoId());
         contaExistente.setDescricao(dadosAtualizados.getDescricao());
         contaExistente.setValorTotal(dadosAtualizados.getValorTotal());
