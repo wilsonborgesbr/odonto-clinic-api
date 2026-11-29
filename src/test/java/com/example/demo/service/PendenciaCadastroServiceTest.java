@@ -213,7 +213,7 @@ class PendenciaCadastroServiceTest {
     }
 
     private void autenticarCom(Set<PermissaoEnum> permissoes) {
-        User user = User.builder().id("u").clinicaId(TEST_CLINICA_ID).role(RoleEnum.PROPRIETARIO)
+        User user = User.builder().id("u").clinicaId(TEST_CLINICA_ID).role(RoleEnum.ADMINISTRADOR)
                 .permissoes(permissoes).ativo(true).build();
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));

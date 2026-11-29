@@ -1,0 +1,251 @@
+package com.example.demo.controller;
+
+import com.example.demo.email.EmailService;
+import com.example.demo.enums.TipoTokenAuthEnum;
+import com.example.demo.model.Clinica;
+import com.example.demo.model.Convenio;
+import com.example.demo.model.Dentista;
+import com.example.demo.model.Funcionario;
+import com.example.demo.model.Paciente;
+import com.example.demo.model.User;
+import com.example.demo.repository.UserRepository;
+import com.example.demo.service.AuthTokenService;
+import com.example.demo.service.RateLimitService;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.mongodb.core.index.IndexInfo;
+import org.springframework.data.mongodb.core.index.MongoPersistentEntityIndexResolver;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+
+/**
+ * Quem saiu de uma clínica abre a própria, com o mesmo e-mail, CPF e CRO: as clínicas são isoladas. Tudo pela API, com
+ * os índices únicos declarados no código criados de verdade (o projeto não os cria sozinho).
+ * Usa um banco temporário próprio (derrubado ao final); é ignorado sem Mongo local.
+ */
+@SpringBootTest(properties = "spring.mongodb.uri=mongodb://localhost:27017/tmp_teste_outra_clinica")
+@AutoConfigureMockMvc
+@EnabledIf("mongoLocalDisponivel")
+class MesmaPessoaEmOutraClinicaIntegracaoTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String EMAIL = "dra.ana@teste.com";
+    private static final String CPF = "529.982.247-25";
+    private static final String CRO = "CRO-SP 12345";
+
+    static boolean mongoLocalDisponivel() {
+        try (java.net.Socket socket = new java.net.Socket()) {
+            socket.connect(new java.net.InetSocketAddress("localhost", 27017), 500);
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired MongoTemplate mongo;
+    @Autowired UserRepository userRepository;
+    @Autowired AuthTokenService authTokenService;
+    @Autowired RateLimitService rateLimitService;
+    @MockitoBean EmailService emailService;
+
+    private String donoA;
+    private String dentistaA;
+    private User usuariaA;
+
+    @AfterAll
+    static void derrubarBanco(@Autowired MongoTemplate mongo) {
+        mongo.getDb().drop();
+    }
+
+    private MockHttpServletResponse chamar(HttpMethod metodo, String url, String token, Object corpo) throws Exception {
+        var req = request(metodo, url).contentType(MediaType.APPLICATION_JSON);
+        if (corpo != null) {
+            req.content(JSON.writeValueAsString(corpo));
+        }
+        if (token != null) {
+            req.header("Authorization", "Bearer " + token);
+        }
+        MockHttpServletResponse r = mvc.perform(req).andReturn().getResponse();
+        r.setCharacterEncoding("UTF-8");
+        return r;
+    }
+
+    private JsonNode ok(int status, MockHttpServletResponse r) throws Exception {
+        assertEquals(status, r.getStatus(), r.getContentAsString());
+        return r.getContentAsString().isEmpty() ? null : JSON.readTree(r.getContentAsString());
+    }
+
+    private MockHttpServletResponse registrar(String codigo, String email, String senha) throws Exception {
+        return chamar(HttpMethod.POST, "/auth/register-clinica", null, Map.of("clinicaCodigo", codigo, "clinicaNome", "Clínica " + codigo,
+                "emailContato", email, "adminNome", "Dra. Ana", "adminEmail", email, "adminPassword", senha));
+    }
+
+    private static Map<String, Object> dadosDentista() {
+        return new LinkedHashMap<>(Map.of("nomeCompleto", "Ana Souza", "cro", CRO, "cpf", CPF, "email", EMAIL, "sexo", "FEMININO"));
+    }
+
+    private static Map<String, Object> dadosFuncionario() {
+        return new LinkedHashMap<>(Map.of("nomeCompleto", "Ana Souza", "cpf", CPF, "email", EMAIL, "sexo", "FEMININO", "cargo", "OUTRO"));
+    }
+
+    private static Map<String, Object> dadosPaciente() {
+        return Map.of("nomeCompleto", "Ana Souza", "cpf", CPF, "sexo", "FEMININO", "tipoPaciente", "PARTICULAR",
+                "dataNascimento", "1990-01-01", "telefoneCelular", "(11) 99999-8888");
+    }
+
+    private MockHttpServletResponse login(String codigo, String senha) throws Exception {
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("email", EMAIL, "password", senha));
+        if (codigo != null) {
+            m.put("clinicaCodigo", codigo);
+        }
+        return chamar(HttpMethod.POST, "/auth/login", null, m);
+    }
+
+    /** Clínica A, com a dentista cadastrada, convidada e com a conta ativada, tudo pela API. */
+    @BeforeEach
+    void dentistaTrabalhaNaClinicaA() throws Exception {
+        mongo.getDb().drop();
+        var resolver = new MongoPersistentEntityIndexResolver(mongo.getConverter().getMappingContext());
+        for (Class<?> tipo : List.of(User.class, Clinica.class, Dentista.class, Funcionario.class, Paciente.class, Convenio.class)) {
+            resolver.resolveIndexFor(tipo).forEach(i -> mongo.indexOps(tipo).createIndex(i));
+        }
+        assertTrue(unicos(User.class).contains("email_clinica_unique"));
+        assertTrue(unicos(Dentista.class).containsAll(List.of("clinica_cpf_unique", "clinica_cro_unique")));
+        for (String chave : List.of("login:email:" + EMAIL, "login:ip:127.0.0.1", "validar-codigo:email:" + EMAIL, "validar-codigo:ip:127.0.0.1")) {
+            rateLimitService.esquecer(chave);
+        }
+
+        donoA = ok(201, registrar("clinica-a", "dono.a@teste.com", "senhaDoDono1")).get("token").asString();
+        dentistaA = ok(201, chamar(HttpMethod.POST, "/api/dentistas", donoA, dadosDentista())).get("id").asString();
+        ok(201, chamar(HttpMethod.POST, "/api/funcionarios", donoA, dadosFuncionario()));
+        ok(201, chamar(HttpMethod.POST, "/api/pacientes", donoA, dadosPaciente()));
+        String usuarioId = ok(201, chamar(HttpMethod.POST, "/api/usuarios", donoA,
+                Map.of("name", "Dra. Ana", "email", EMAIL, "role", "DENTISTA", "dentistaId", dentistaA))).get("id").asString();
+        usuariaA = userRepository.findById(usuarioId).orElseThrow();
+        String convite = authTokenService.emitir(usuarioId, usuariaA.getClinicaId(), TipoTokenAuthEnum.ATIVACAO_CONTA,
+                Duration.ofHours(1), "ip").token();
+        ok(200, chamar(HttpMethod.POST, "/auth/ativar-conta", null, Map.of("token", convite, "novaSenha", "senhaNaA1")));
+        ok(200, login("clinica-a", "senhaNaA1"));
+    }
+
+    private List<String> unicos(Class<?> tipo) {
+        return mongo.indexOps(tipo).getIndexInfo().stream().filter(IndexInfo::isUnique).map(IndexInfo::getName).toList();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cadastro inativado", "usuário inativado", "ainda ativa na clínica A"})
+    void abreAPropriaClinicaComOsMesmosDados(String situacao) throws Exception {
+        switch (situacao) {
+            case "cadastro inativado" -> ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
+            case "usuário inativado" -> ok(204, chamar(HttpMethod.DELETE, "/api/usuarios/" + usuariaA.getId(), donoA, null));
+            default -> { }
+        }
+        boolean aindaNaA = situacao.startsWith("ainda");
+
+        JsonNode registro = ok(201, registrar("clinica-b", EMAIL, "senhaNaB1"));
+        String donaB = registro.get("token").asString();
+        JsonNode eu = ok(200, chamar(HttpMethod.GET, "/api/usuarios/me", donaB, null));
+        assertEquals("PROPRIETARIO", eu.get("role").asString());
+        assertEquals(EMAIL, eu.get("email").asString());
+        assertNotEquals(usuariaA.getId(), eu.get("id").asString());
+
+        // Cadastra a si mesma como dentista e funcionária, com o mesmo CPF, CRO e e-mail.
+        ok(201, chamar(HttpMethod.POST, "/api/dentistas", donaB, dadosDentista()));
+        ok(201, chamar(HttpMethod.POST, "/api/funcionarios", donaB, dadosFuncionario()));
+        ok(201, chamar(HttpMethod.POST, "/api/pacientes", donaB, dadosPaciente()));
+
+        // Entra na B; na A só se ainda trabalhar lá.
+        ok(200, login("clinica-b", "senhaNaB1"));
+        assertEquals(aindaNaA ? 200 : 401, login("clinica-a", "senhaNaA1").getStatus());
+        JsonNode semCodigo = ok(200, login(null, "senhaNaB1"));
+        assertTrue(semCodigo.hasNonNull("token"), "sem código entra direto na B: " + semCodigo);
+
+        // Isolamento: B não enxerga A.
+        assertEquals(404, chamar(HttpMethod.GET, "/api/dentistas/" + dentistaA, donaB, null).getStatus());
+        assertEquals(1, ok(200, chamar(HttpMethod.GET, "/api/usuarios", donaB, null)).size());
+        assertEquals(404, chamar(HttpMethod.PATCH, "/api/usuarios/" + usuariaA.getId() + "/reativar", donaB, null).getStatus());
+    }
+
+    @Test
+    void mesmaSenhaNasDuas_SemCodigoSoOfereceAClinicaOndeAindaEntra() throws Exception {
+        ok(201, registrar("clinica-b", EMAIL, "senhaNaA1"));
+        assertEquals("SELECAO_CLINICA", ok(200, login(null, "senhaNaA1")).get("status").asString(), "ativa nas duas: escolhe");
+
+        ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
+        assertTrue(ok(200, login(null, "senhaNaA1")).hasNonNull("token"), "só a B");
+    }
+
+    @Test
+    void recuperacaoDeSenhaNaB_NaoMexeNaContaDaA() throws Exception {
+        ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
+        ok(201, registrar("clinica-b", EMAIL, "senhaNaB1"));
+        User donaB = userRepository.findByEmail(EMAIL).stream().filter(u -> !u.getId().equals(usuariaA.getId())).findFirst().orElseThrow();
+        String senhaDaA = userRepository.findById(usuariaA.getId()).orElseThrow().getPassword();
+        String codigo = authTokenService.emitirComCodigo(donaB.getId(), donaB.getClinicaId(), TipoTokenAuthEnum.RESET_SENHA,
+                Duration.ofMinutes(5), Duration.ofMinutes(5), "ip").codigo();
+
+        JsonNode v = ok(200, chamar(HttpMethod.POST, "/auth/validar-codigo-recuperacao", null, Map.of("email", EMAIL, "codigo", codigo)));
+        String ticket = v.properties().stream().map(Map.Entry::getValue).filter(JsonNode::isString)
+                .map(JsonNode::asString).filter(s -> s.length() > 40).findFirst().orElseThrow();
+        ok(200, chamar(HttpMethod.POST, "/auth/redefinir-senha", null, Map.of("token", ticket, "novaSenha", "outraNaB1")));
+
+        ok(200, login("clinica-b", "outraNaB1"));
+        assertEquals(senhaDaA, userRepository.findById(usuariaA.getId()).orElseThrow().getPassword());
+    }
+
+    @Test
+    void controle_NaMesmaClinicaOsDadosContinuamOcupadosMesmoInativos() throws Exception {
+        ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
+        Map<String, Object> outroCro = dadosDentista();
+        outroCro.put("cro", "CRO-SP 99999");
+        assertTrue(chamar(HttpMethod.POST, "/api/dentistas", donoA, outroCro).getContentAsString().contains("CPF já cadastrado nesta clínica."));
+        Map<String, Object> outroCpf = dadosDentista();
+        outroCpf.put("cpf", "111.444.777-35");
+        assertTrue(chamar(HttpMethod.POST, "/api/dentistas", donoA, outroCpf).getContentAsString().contains("CRO já cadastrado nesta clínica."));
+        assertEquals(400, chamar(HttpMethod.POST, "/api/usuarios", donoA, Map.of("name", "X", "email", EMAIL, "role", "DENTISTA")).getStatus());
+    }
+
+    /** Só o código da clínica é único em todo o sistema. */
+    @Test
+    void controle_CodigoDaClinicaEGlobal() throws Exception {
+        assertTrue(registrar("clinica-a", EMAIL + "." + UUID.randomUUID(), "senhaNaB1").getContentAsString().contains("Código de clínica já em uso."));
+    }
+
+    /** Diagnóstico: um índice único antigo, só por CPF, esquecido no banco, seria uma barreira entre clínicas. */
+    @Test
+    void controle_IndiceGlobalDeCpfSobrandoNoBancoBloquearia() throws Exception {
+        ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
+        mongo.indexOps(Dentista.class).createIndex(new Index().on("cpf", Sort.Direction.ASC).unique().named("cpf_1"));
+
+        String donaB = ok(201, registrar("clinica-b", EMAIL, "senhaNaB1")).get("token").asString();
+
+        MockHttpServletResponse r = chamar(HttpMethod.POST, "/api/dentistas", donaB, dadosDentista());
+        assertEquals(400, r.getStatus(), r.getContentAsString());
+        assertTrue(r.getContentAsString().contains("CPF já cadastrado nesta clínica."), r.getContentAsString());
+    }
+}

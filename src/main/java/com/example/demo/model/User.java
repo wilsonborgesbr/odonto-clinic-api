@@ -60,7 +60,7 @@ public class User implements UserDetails {
 
     /**
      * Permissões explícitas — quando nulo/vazio, usa-se as permissões padrão do role.
-     * Quando preenchido, sobrescreve as padrões (proprietário customizou).
+     * Quando preenchido, sobrescreve as padrões (proprietário customizou), menos em PROPRIETARIO e SOCIO.
      */
     private Set<PermissaoEnum> permissoes;
 
@@ -120,10 +120,13 @@ public class User implements UserDetails {
     }
 
     /**
-     * Permissões efetivas = customizadas se existirem, senão padrões do role.
+     * Permissões efetivas = todas para PROPRIETARIO e SOCIO; nos demais, customizadas se existirem, senão padrões do role.
      * Método também usado no login pra popular claims do JWT.
      */
     public Set<PermissaoEnum> permissoesEfetivas() {
+        if (temAcessoTotal()) {
+            return EnumSet.allOf(PermissaoEnum.class);
+        }
         if (permissoes != null && !permissoes.isEmpty()) {
             return EnumSet.copyOf(permissoes);
         }
@@ -133,6 +136,11 @@ public class User implements UserDetails {
         return EnumSet.noneOf(PermissaoEnum.class);
     }
 
+    /** Proprietário ou sócio. */
+    public boolean temAcessoTotal() {
+        return role != null && role.temAcessoTotal();
+    }
+
     /** Legado sem o campo conta como confirmado. */
     public boolean emailEstaConfirmado() {
         return !Boolean.FALSE.equals(emailConfirmado);
@@ -140,6 +148,16 @@ public class User implements UserDetails {
 
     public boolean contaBloqueada() {
         return statusConta == StatusContaEnum.BLOQUEADO;
+    }
+
+    /** Convidado que ainda não definiu a própria senha ({@code password} nulo). */
+    public boolean pendenteAtivacao() {
+        return statusConta == StatusContaEnum.PENDENTE_ATIVACAO;
+    }
+
+    /** Só a conta; o cadastro vinculado e quem chama isto estão em {@code AcessoUsuarioService}. */
+    public boolean podeEntrar() {
+        return Boolean.TRUE.equals(ativo) && !contaBloqueada() && !pendenteAtivacao();
     }
 
     @Override public String getPassword() { return password; }

@@ -12,4 +12,7 @@ public interface ClinicaRepository extends MongoRepository<Clinica, String> {
     Optional<Clinica> findByCodigo(String codigo);
 
     boolean existsByCodigo(String codigo);
+
+    /** Conferido a cada requisição: clínica inativa (ou sem o campo) perde o acesso, como no login. */
+    boolean existsByIdAndAtivoTrue(String id);
 }

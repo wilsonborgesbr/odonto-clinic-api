@@ -32,4 +32,8 @@ public interface UserRepository extends MongoRepository<User, String> {
 
     /** Lista todos os usuários de uma clínica (para tela de gestão). */
     List<User> findByClinicaId(String clinicaId);
+
+    List<User> findByClinicaIdAndFuncionarioId(String clinicaId, String funcionarioId);
+
+    List<User> findByClinicaIdAndDentistaId(String clinicaId, String dentistaId);
 }

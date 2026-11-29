@@ -21,5 +21,11 @@ public interface DentistaRepository extends MongoRepository<Dentista, String> {
     @Query(value = "{ 'clinicaId': ?0, 'ativo': true }", collation = ColacaoPtBr.JSON)
     Page<Dentista> findByClinicaIdAndAtivoTrue(String clinicaId, Pageable pageable);
 
+    /** Sem o campo {@code ativo} também conta: não aparece entre os ativos. */
+    @Query(value = "{ 'clinicaId': ?0, 'ativo': { $ne: true } }", collation = ColacaoPtBr.JSON)
+    Page<Dentista> findInativosDaClinica(String clinicaId, Pageable pageable);
+
     Optional<Dentista> findByIdAndClinicaId(String id, String clinicaId);
+
+    boolean existsByIdAndClinicaIdAndAtivoFalse(String id, String clinicaId);
 }

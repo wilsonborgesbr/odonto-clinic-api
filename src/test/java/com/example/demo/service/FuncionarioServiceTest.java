@@ -33,6 +33,9 @@ class FuncionarioServiceTest {
     @Mock
     private PacienteRepository pacienteRepository;
 
+    @Mock
+    private VinculoClinicaValidator vinculos;
+
     @InjectMocks
     private FuncionarioService funcionarioService;
 

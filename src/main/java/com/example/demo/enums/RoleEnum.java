@@ -6,7 +6,7 @@ import java.util.Set;
 /**
  * Papel do usuário dentro da clínica.
  * Cada role possui um conjunto padrão de permissões — que o proprietário
- * pode sobrescrever no cadastro individual do usuário.
+ * pode sobrescrever no cadastro individual do usuário, menos em PROPRIETARIO e SOCIO.
  */
 public enum RoleEnum {
 
@@ -81,6 +81,11 @@ public enum RoleEnum {
 
     RoleEnum(Set<PermissaoEnum> permissoesPadrao) {
         this.permissoesPadrao = permissoesPadrao;
+    }
+
+    /** Sempre com todas as permissões: a lista personalizada não se aplica. */
+    public boolean temAcessoTotal() {
+        return this == PROPRIETARIO || this == SOCIO;
     }
 
     public Set<PermissaoEnum> permissoesPadrao() {

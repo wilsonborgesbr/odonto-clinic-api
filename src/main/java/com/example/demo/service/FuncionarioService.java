@@ -1,6 +1,8 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.FuncionarioListagemDTO;
+import com.example.demo.enums.SituacaoCadastroEnum;
+import com.example.demo.googlecalendar.ConexaoGoogleService;
 import com.example.demo.model.Funcionario;
 import com.example.demo.repository.FuncionarioRepository;
 import com.example.demo.security.AuthContextHelper;
@@ -21,6 +23,9 @@ public class FuncionarioService {
     @Autowired
     private FuncionarioRepository funcionarioRepository;
 
+    @Autowired
+    private ConexaoGoogleService conexaoGoogleService;
+
     public Funcionario criar(Funcionario funcionario) {
         FormatadorTexto.normalizar(funcionario);
         String clinicaId = AuthContextHelper.currentClinicaId();
@@ -28,6 +33,7 @@ public class FuncionarioService {
             throw cpfDuplicado();
         }
 
+        funcionario.setId(null);
         funcionario.setClinicaId(clinicaId);
         funcionario.setAtivo(true);
         funcionario.setCreatedAt(LocalDateTime.now());
@@ -53,9 +59,17 @@ public class FuncionarioService {
         }
     }
 
-    public Page<FuncionarioListagemDTO> listarTodos(Pageable pageable) {
-        return funcionarioRepository
-                .findByClinicaIdAndAtivoTrue(AuthContextHelper.currentClinicaId(), pageable)
+    /** Sem situação (ou ATIVOS) lista os ativos; INATIVOS é só para proprietário ou sócio, quem pode reativar. */
+    public Page<FuncionarioListagemDTO> listarTodos(SituacaoCadastroEnum situacao, Pageable pageable) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        boolean inativos = situacao == SituacaoCadastroEnum.INATIVOS;
+        if (inativos && !AuthContextHelper.currentUser().temAcessoTotal()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o proprietário ou sócio pode visualizar cadastros inativos.");
+        }
+        Page<Funcionario> pagina = inativos
+                ? funcionarioRepository.findInativosDaClinica(clinicaId, pageable)
+                : funcionarioRepository.findByClinicaIdAndAtivoTrue(clinicaId, pageable);
+        return pagina
                 .map(FuncionarioListagemDTO::new);
     }
 
@@ -89,17 +103,29 @@ public class FuncionarioService {
         return salvar(existente);
     }
 
+    /** Só proprietário ou sócio: inativar tira o acesso e desconecta o Google de quem está vinculado ao cadastro. */
     public void deletar(String id) {
+        exigirDono("inativar");
+        String clinicaId = AuthContextHelper.currentClinicaId();
         Funcionario f = funcionarioRepository
-                .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
+                .findByIdAndClinicaId(id, clinicaId)
                 .filter(Funcionario::getAtivo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
         f.setAtivo(false);
         f.setUpdatedAt(LocalDateTime.now());
         funcionarioRepository.save(f);
+        conexaoGoogleService.desconectarDoFuncionario(clinicaId, id);
     }
 
+    private static void exigirDono(String acao) {
+        if (!AuthContextHelper.currentUser().temAcessoTotal()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o proprietário ou sócio pode " + acao + " um funcionário.");
+        }
+    }
+
+    /** Só proprietário ou sócio: reativar devolve o acesso de quem está vinculado ao cadastro. */
     public Funcionario reativar(String id) {
+        exigirDono("reativar");
         Funcionario f = funcionarioRepository
                 .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado."));

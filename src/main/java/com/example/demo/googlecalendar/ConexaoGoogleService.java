@@ -5,15 +5,18 @@ import com.example.demo.dto.GoogleCalendarDTOs.AuthUrlResponse;
 import com.example.demo.dto.GoogleCalendarDTOs.ConexaoResponse;
 import com.example.demo.dto.GoogleCalendarDTOs.StatusResponse;
 import com.example.demo.enums.PermissaoEnum;
+import com.example.demo.enums.RoleEnum;
 import com.example.demo.enums.SyncStatusGoogleEnum;
 import com.example.demo.enums.EscopoGoogleCalendarEnum;
 import com.example.demo.model.GoogleCalendarConexao;
 import com.example.demo.model.GoogleCalendarEvento;
 import com.example.demo.model.User;
+import com.example.demo.repository.ClinicaRepository;
 import com.example.demo.repository.DentistaRepository;
 import com.example.demo.repository.GoogleCalendarConexaoRepository;
 import com.example.demo.repository.GoogleCalendarEventoRepository;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.AcessoUsuarioService;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,8 +37,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Ciclo de vida da conexão: autorizar (OAuth), consultar, desconectar e pausar quando o dono retira a permissão. */
@@ -61,6 +66,10 @@ public class ConexaoGoogleService {
     private GoogleCalendarEventoRepository eventoRepository;
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private ClinicaRepository clinicaRepository;
+    @Autowired
+    private AcessoUsuarioService acessoUsuarioService;
     @Autowired
     private DentistaRepository dentistaRepository;
     @Autowired
@@ -181,6 +190,9 @@ public class ConexaoGoogleService {
         try {
             User user = userRepository.findById(dados.get().userId())
                     .filter(u -> dados.get().clinicaId().equals(u.getClinicaId()))
+                    // Rota aberta (sem JWT): o SecurityFilter não conferiu o acesso
+                    .filter(acessoUsuarioService::podeEntrar)
+                    .filter(u -> clinicaRepository.existsByIdAndAtivoTrue(u.getClinicaId()))
                     .orElse(null);
             if (user == null) {
                 return Resultado.erro("usuario_invalido");
@@ -280,7 +292,7 @@ public class ConexaoGoogleService {
      * Desconectar remove TUDO da clínica da conta Google: primeiro apaga no Google cada evento criado pelo Bokka
      * (síncrono; 404/410 contam como já removido; uma falha é registrada e não interrompe as demais), depois
      * os vínculos e a conexão, e por fim para o canal e revoga o token em segundo plano. É o único fluxo que
-     * remove a conexão (além de inativar o usuário): pausar (dono retira a permissão) mantém os eventos.
+     * remove a conexão (além de inativar o usuário ou o cadastro dele): pausar (dono retira a permissão) mantém os eventos.
      */
     public void desconectar(User user) {
         GoogleCalendarConexao conexao = conexaoRepository.findByClinicaIdAndUserId(user.getClinicaId(), user.getId())
@@ -289,7 +301,7 @@ public class ConexaoGoogleService {
     }
 
     /**
-     * Mesma limpeza para quando o dono inativa o usuário (ex-funcionário não mantém dados da clínica no Google dele).
+     * Mesma limpeza para quando o dono inativa o usuário ou o cadastro dele (ex-funcionário não mantém dados da clínica no Google dele).
      * Nunca lança: a inativação do usuário não pode falhar por causa do Google.
      *
      * @return true se havia conexão e ela foi removida
@@ -375,7 +387,7 @@ public class ConexaoGoogleService {
     }
 
     /**
-     * Chamado depois que o proprietário/sócio muda o escopo do usuário. A conexão passa a seguir o novo escopo.
+     * Chamado depois que o escopo ou o dentista vinculado ao usuário muda. A conexão passa a seguir os novos.
      * Ao RESTRINGIR (todos → só os meus) os eventos que deixaram de valer saem da agenda Google antes de responder
      * (privacidade); ao ampliar, o envio dos demais roda em segundo plano. Nunca lança.
      */
@@ -388,7 +400,9 @@ public class ConexaoGoogleService {
             EscopoGoogleCalendarEnum novo = user.escopoGoogleEfetivo();
             EscopoGoogleCalendarEnum atual = existente.get().getEscopo() != null
                     ? existente.get().getEscopo() : EscopoGoogleCalendarEnum.SOMENTE_PROPRIO;
-            if (novo == atual) {
+            boolean mesmoDentista = !novo.exigeDentista()
+                    || Objects.equals(existente.get().getDentistaId(), user.getDentistaId());
+            if (novo == atual && mesmoDentista) {
                 return;
             }
             Update update = new Update().set("escopo", novo).set("updatedAt", LocalDateTime.now());
@@ -414,12 +428,12 @@ public class ConexaoGoogleService {
     }
 
     /**
-     * Chamado quando o dono retira a permissão (ou inativa o usuário): a conexão passa a PAUSADO_PELO_DONO na hora
+     * Chamado quando o dono retira a permissão: a conexão passa a PAUSADO_PELO_DONO na hora
      * e o canal de notificação é parado no Google em segundo plano.
      *
      * @return true se havia uma conexão ativa e ela foi pausada
      */
-    public boolean pausarPorPerdaDePermissao(String clinicaId, String userId) {
+    public boolean pausar(String clinicaId, String userId) {
         Optional<GoogleCalendarConexao> conexao = conexaoRepository.findByClinicaIdAndUserId(clinicaId, userId);
         if (conexao.isEmpty() || conexao.get().getSyncStatus() != SyncStatusGoogleEnum.ATIVO) {
             return false;
@@ -435,6 +449,30 @@ public class ConexaoGoogleService {
         GoogleCalendarConexao paraEncerrar = conexao.get();
         executor.execute(() -> canalService.encerrar(paraEncerrar));
         return true;
+    }
+
+    /** Cadastro de funcionário inativado: desconecta todos os usuários vinculados a ele. Nunca lança. */
+    public void desconectarDoFuncionario(String clinicaId, String funcionarioId) {
+        desconectarVinculados(clinicaId, () -> userRepository.findByClinicaIdAndFuncionarioId(clinicaId, funcionarioId));
+    }
+
+    /** Cadastro de dentista inativado: desconecta todos os usuários vinculados a ele. Nunca lança. */
+    public void desconectarDoDentista(String clinicaId, String dentistaId) {
+        desconectarVinculados(clinicaId, () -> userRepository.findByClinicaIdAndDentistaId(clinicaId, dentistaId));
+    }
+
+    /**
+     * O proprietário que recebe a agenda da clínica inteira continua conectado: ele não perde o acesso com o cadastro,
+     * e o escopo dele não depende do dentista vinculado.
+     */
+    private void desconectarVinculados(String clinicaId, Supplier<List<User>> vinculados) {
+        try {
+            vinculados.get().stream()
+                    .filter(u -> u.getRole() != RoleEnum.PROPRIETARIO || u.escopoGoogleEfetivo().exigeDentista())
+                    .forEach(u -> desconectarDoUsuario(clinicaId, u.getId()));
+        } catch (RuntimeException e) {
+            log.error("Falha ao buscar os vinculados para desconectar o Google Calendar: {}", e.getMessage());
+        }
     }
 
     /** O usuário pode desmarcar a permissão de agenda na tela do Google; sem ela não há o que sincronizar. */

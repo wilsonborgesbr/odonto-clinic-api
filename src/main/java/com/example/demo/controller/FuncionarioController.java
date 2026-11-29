@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.enums.SituacaoCadastroEnum;
 import com.example.demo.model.Funcionario;
 import com.example.demo.dto.FuncionarioListagemDTO;
 import com.example.demo.service.FuncionarioService;
@@ -31,8 +32,9 @@ public class FuncionarioController {
 
     @GetMapping
     public ResponseEntity<Page<FuncionarioListagemDTO>> listarTodos(
+            @RequestParam(required = false) SituacaoCadastroEnum situacao,
             @PageableDefault(size = 10, sort = "nomeCompleto") Pageable pageable) {
-        Page<FuncionarioListagemDTO> funcionarios = funcionarioService.listarTodos(pageable);
+        Page<FuncionarioListagemDTO> funcionarios = funcionarioService.listarTodos(situacao, pageable);
         return ResponseEntity.ok(funcionarios);
     }
 

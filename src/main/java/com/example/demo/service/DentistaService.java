@@ -1,6 +1,8 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.DentistaListagemDTO;
+import com.example.demo.enums.SituacaoCadastroEnum;
+import com.example.demo.googlecalendar.ConexaoGoogleService;
 import com.example.demo.model.Dentista;
 import com.example.demo.repository.DentistaRepository;
 import com.example.demo.security.AuthContextHelper;
@@ -21,11 +23,15 @@ public class DentistaService {
     @Autowired
     private DentistaRepository dentistaRepository;
 
+    @Autowired
+    private ConexaoGoogleService conexaoGoogleService;
+
     public Dentista criar(Dentista dentista) {
         FormatadorTexto.normalizar(dentista);
         String clinicaId = AuthContextHelper.currentClinicaId();
         validarDuplicidade(dentista, null, clinicaId);
 
+        dentista.setId(null);
         dentista.setClinicaId(clinicaId);
         dentista.setAtivo(true);
         dentista.setCreatedAt(LocalDateTime.now());
@@ -59,9 +65,17 @@ public class DentistaService {
         }
     }
 
-    public Page<DentistaListagemDTO> listarTodos(Pageable pageable) {
-        return dentistaRepository
-                .findByClinicaIdAndAtivoTrue(AuthContextHelper.currentClinicaId(), pageable)
+    /** Sem situação (ou ATIVOS) lista os ativos; INATIVOS é só para proprietário ou sócio, quem pode reativar. */
+    public Page<DentistaListagemDTO> listarTodos(SituacaoCadastroEnum situacao, Pageable pageable) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        boolean inativos = situacao == SituacaoCadastroEnum.INATIVOS;
+        if (inativos && !AuthContextHelper.currentUser().temAcessoTotal()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o proprietário ou sócio pode visualizar cadastros inativos.");
+        }
+        Page<Dentista> pagina = inativos
+                ? dentistaRepository.findInativosDaClinica(clinicaId, pageable)
+                : dentistaRepository.findByClinicaIdAndAtivoTrue(clinicaId, pageable);
+        return pagina
                 .map(DentistaListagemDTO::new);
     }
 
@@ -94,17 +108,29 @@ public class DentistaService {
         return salvar(dentistaExistente);
     }
 
+    /** Só proprietário ou sócio: inativar tira o acesso e desconecta o Google de quem está vinculado ao cadastro. */
     public void deletar(String id) {
+        exigirDono("inativar");
+        String clinicaId = AuthContextHelper.currentClinicaId();
         Dentista d = dentistaRepository
-                .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
+                .findByIdAndClinicaId(id, clinicaId)
                 .filter(Dentista::getAtivo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dentista não encontrado."));
         d.setAtivo(false);
         d.setUpdatedAt(LocalDateTime.now());
         dentistaRepository.save(d);
+        conexaoGoogleService.desconectarDoDentista(clinicaId, id);
     }
 
+    private static void exigirDono(String acao) {
+        if (!AuthContextHelper.currentUser().temAcessoTotal()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o proprietário ou sócio pode " + acao + " um dentista.");
+        }
+    }
+
+    /** Só proprietário ou sócio: reativar devolve o acesso de quem está vinculado ao cadastro. */
     public Dentista reativar(String id) {
+        exigirDono("reativar");
         Dentista d = dentistaRepository
                 .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dentista não encontrado."));
