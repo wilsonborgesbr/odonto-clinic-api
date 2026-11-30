@@ -9,6 +9,8 @@ import com.example.demo.enums.StatusContaEnum;
 import com.example.demo.model.Clinica;
 import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
+import com.example.demo.repository.DentistaRepository;
+import com.example.demo.repository.FuncionarioRepository;
 import com.example.demo.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +47,9 @@ class LoginServiceTest {
     private TokenService tokenService;
     @Spy
     private RateLimitService rateLimitService = new RateLimitService();
+    @Spy
+    private AcessoUsuarioService acessoUsuarioService = new AcessoUsuarioService(
+            mock(FuncionarioRepository.class), mock(DentistaRepository.class));
 
     @InjectMocks
     private LoginService service;
@@ -145,7 +150,8 @@ class LoginServiceTest {
         when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(c));
         when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(pendente));
 
-        falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "qualquer"), IP));
+        assertEquals("Sua conta ainda não foi ativada. Use o link do convite enviado ao seu e-mail.",
+                falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "qualquer"), IP)).getReason());
     }
 
     // ───────────── sem código da clínica ─────────────

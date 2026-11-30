@@ -74,6 +74,12 @@ public class AuthTokenService {
      */
     public TokenEmitido emitir(String userId, String clinicaId, TipoTokenAuthEnum tipo, Duration validade,
                                String ipSolicitacao) {
+        return emitir(userId, clinicaId, tipo, validade, ipSolicitacao, null);
+    }
+
+    /** {@code emitidoPor}: id de quem emitiu para outra pessoa (convite). */
+    public TokenEmitido emitir(String userId, String clinicaId, TipoTokenAuthEnum tipo, Duration validade,
+                               String ipSolicitacao, String emitidoPor) {
         byte[] bytes = new byte[TAMANHO_TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -90,6 +96,7 @@ public class AuthTokenService {
                 .criadoEm(agora)
                 .expiraEm(expiraEm)
                 .ipSolicitacao(ipSolicitacao)
+                .emitidoPor(emitidoPor)
                 .build());
         return new TokenEmitido(token, expiraEm);
     }

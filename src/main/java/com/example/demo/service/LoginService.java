@@ -35,6 +35,8 @@ public class LoginService {
     static final Duration JANELA = Duration.ofMinutes(15);
 
     static final String MSG_CREDENCIAIS = "Credenciais inválidas.";
+    static final String MSG_CONVITE_PENDENTE =
+            "Sua conta ainda não foi ativada. Use o link do convite enviado ao seu e-mail.";
     static final String MSG_LIMITE = "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
     static final String MSG_TICKET = "Ticket inválido ou expirado. Faça login novamente.";
 
@@ -50,6 +52,9 @@ public class LoginService {
 
     @Autowired
     private UserLookupService userLookupService;
+
+    @Autowired
+    private AcessoUsuarioService acessoUsuarioService;
 
     @Autowired
     private TokenService tokenService;
@@ -81,9 +86,12 @@ public class LoginService {
             throw falhar(chaveEmail, chaveIp, "Clínica não encontrada.");
         }
 
-        User user = userLookupService.buscarPorEmail(data.getEmail(), clinica.getId())
-                .filter(this::podeEntrar)
-                .orElse(null);
+        User conta = userLookupService.buscarPorEmail(data.getEmail(), clinica.getId()).orElse(null);
+        if (conta != null && acessoUsuarioService.podeAtivar(conta)) {
+            encoder.matches(data.getPassword(), hashFalso);
+            throw falhar(chaveEmail, chaveIp, MSG_CONVITE_PENDENTE);
+        }
+        User user = conta != null && acessoUsuarioService.podeEntrar(conta) ? conta : null;
         if (user == null) {
             encoder.matches(data.getPassword(), hashFalso);
             throw falhar(chaveEmail, chaveIp, MSG_CREDENCIAIS);
@@ -108,7 +116,7 @@ public class LoginService {
                     .filter(c -> Boolean.TRUE.equals(c.getAtivo()))
                     .collect(Collectors.toMap(Clinica::getId, Function.identity()));
             for (User conta : contas) {
-                if (podeEntrar(conta) && porId.containsKey(conta.getClinicaId())) {
+                if (porId.containsKey(conta.getClinicaId()) && acessoUsuarioService.podeEntrar(conta)) {
                     candidatos.add(conta);
                     clinicasAtivas.put(conta.getClinicaId(), porId.get(conta.getClinicaId()));
                 }
@@ -161,7 +169,7 @@ public class LoginService {
 
         User user = userRepository.findAllById(userIds).stream()
                 .filter(u -> clinicaId.equals(u.getClinicaId()))
-                .filter(this::podeEntrar)
+                .filter(acessoUsuarioService::podeEntrar)
                 .findFirst()
                 .orElse(null);
         Clinica clinica = user == null ? null : clinicaRepository.findById(user.getClinicaId())
@@ -172,10 +180,6 @@ public class LoginService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, MSG_TICKET);
         }
         return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
-    }
-
-    private boolean podeEntrar(User u) {
-        return Boolean.TRUE.equals(u.getAtivo()) && !u.contaBloqueada();
     }
 
     private boolean senhaConfere(String senha, User user) {

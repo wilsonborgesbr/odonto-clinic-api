@@ -47,6 +47,9 @@ public class AuthToken {
 
     private String ipSolicitacao;
 
+    /** Id de quem pediu a emissão para outra pessoa (convite); nulo quando o próprio usuário pediu. */
+    private String emitidoPor;
+
     /** HMAC-SHA256 (chave do servidor, sal + código). Nulo se o token não tem código numérico. */
     private String codigoHash;
 

@@ -11,6 +11,8 @@ import com.example.demo.model.AuthToken;
 import com.example.demo.model.Clinica;
 import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
+import com.example.demo.repository.DentistaRepository;
+import com.example.demo.repository.FuncionarioRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.service.AuthTokenService.CodigoEmitido;
 import com.example.demo.service.AuthTokenService.TokenEmitido;
@@ -63,6 +65,9 @@ class ValidarCodigoRecuperacaoTest {
     private EmailDispatcher dispatcher = new EmailDispatcher(Runnable::run);
     @Spy
     private RateLimitService rateLimitService = new RateLimitService();
+    @Spy
+    private AcessoUsuarioService acessoUsuarioService = new AcessoUsuarioService(
+            mock(FuncionarioRepository.class), mock(DentistaRepository.class));
 
     @InjectMocks
     private RecuperacaoSenhaService service;

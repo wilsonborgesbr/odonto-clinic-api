@@ -17,6 +17,7 @@ import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.util.FormatadorTexto;
+import com.example.demo.util.LimiteSenha;
 import com.example.demo.util.FusoBrasil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -79,6 +80,9 @@ public class RecuperacaoSenhaService {
 
     @Autowired
     private UserLookupService userLookupService;
+
+    @Autowired
+    private AcessoUsuarioService acessoUsuarioService;
 
     @Autowired
     private RateLimitService rateLimitService;
@@ -152,24 +156,44 @@ public class RecuperacaoSenhaService {
     public ValidarTokenResponseDTO validarToken(ValidarTokenRequestDTO dto) {
         TipoTokenAuthEnum tipo = parseTipo(dto.getTipo());
         AuthToken token = authTokenService.validar(dto.getToken(), tipo);
-        User user = userRepository.findById(token.getUserId()).orElseThrow(this::invalido);
-        Clinica clinica = clinicaRepository.findById(user.getClinicaId()).orElseThrow(this::invalido);
-        return new ValidarTokenResponseDTO(true, user.getName(), clinica.getNome(), clinica.getCodigo());
+        boolean convite = tipo == TipoTokenAuthEnum.ATIVACAO_CONTA;
+        User user = userRepository.findById(token.getUserId())
+                .filter(convite ? acessoUsuarioService::podeAtivar : acessoUsuarioService::podeEntrar)
+                .orElseThrow(this::invalido);
+        Clinica clinica = clinicaAtiva(user);
+        return new ValidarTokenResponseDTO(true, user.getName(), clinica.getNome(), clinica.getCodigo(),
+                convite ? nomeConvidante(token, user) : null);
     }
 
     public MensagemDTO redefinir(RedefinirSenhaDTO dto) {
+        LimiteSenha.exigir("novaSenha", dto.getNovaSenha());
         AuthToken consumido = authTokenService.consumir(dto.getToken(), TipoTokenAuthEnum.RESET_SENHA);
         User user = userRepository.findById(consumido.getUserId())
-                .filter(this::podeEntrar)
+                .filter(acessoUsuarioService::podeEntrar)
                 .orElseThrow(this::invalido);
+        Clinica clinica = clinicaAtiva(user);
 
         user.setPassword(encoder.encode(dto.getNovaSenha()));
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
         authTokenService.invalidarPendentes(user.getId(), TipoTokenAuthEnum.RESET_SENHA);
 
-        clinicaRepository.findById(user.getClinicaId()).ifPresent(clinica -> enviarAlerta(user, clinica));
+        enviarAlerta(user, clinica);
         return new MensagemDTO("Senha alterada com sucesso.");
+    }
+
+    private String nomeConvidante(AuthToken token, User convidado) {
+        return Optional.ofNullable(token.getEmitidoPor())
+                .flatMap(userRepository::findById)
+                .filter(u -> convidado.getClinicaId().equals(u.getClinicaId()))
+                .map(User::getName)
+                .orElse(null);
+    }
+
+    private Clinica clinicaAtiva(User user) {
+        return clinicaRepository.findById(user.getClinicaId())
+                .filter(c -> Boolean.TRUE.equals(c.getAtivo()))
+                .orElseThrow(this::invalido);
     }
 
     private record Alvo(User user, Clinica clinica) {}
@@ -183,12 +207,12 @@ public class RecuperacaoSenhaService {
         if (!codigo.isEmpty()) {
             Optional<Clinica> clinica = clinicaRepository.findByCodigo(codigo).filter(c -> Boolean.TRUE.equals(c.getAtivo()));
             clinica.flatMap(c -> userLookupService.buscarPorEmail(email, c.getId())
-                            .filter(this::podeEntrar)
+                            .filter(acessoUsuarioService::podeEntrar)
                             .map(u -> new Alvo(u, c)))
                     .ifPresent(alvos::add);
             return alvos;
         }
-        List<User> contas = userLookupService.buscarContasPorEmail(email).stream().filter(this::podeEntrar).toList();
+        List<User> contas = userLookupService.buscarContasPorEmail(email).stream().filter(acessoUsuarioService::podeEntrar).toList();
         if (contas.isEmpty()) {
             return alvos;
         }
@@ -256,10 +280,6 @@ public class RecuperacaoSenhaService {
         } catch (IllegalArgumentException | NullPointerException e) {
             throw invalido();
         }
-    }
-
-    private boolean podeEntrar(User u) {
-        return Boolean.TRUE.equals(u.getAtivo()) && !u.contaBloqueada();
     }
 
     private String vazioSeNulo(String valor) {
