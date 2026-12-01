@@ -22,11 +22,13 @@ class EmailTemplateServiceTest {
         v.put("codigoFormatado", "849 201");
         v.put("validadeCodigo", "15 minutos");
         v.put("dataHora", "22/10/2026 às 10:15");
+        v.put("nomeConvidante", "Dra. Tainah");
+        v.put("codigoClinica", "tainah");
         return v;
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"reset-senha", "confirmar-email-dono", "senha-alterada-alerta"})
+    @ValueSource(strings = {"reset-senha", "confirmar-email-dono", "senha-alterada-alerta", "convite-ativacao"})
     void renderizar_TemplatesDoDesignerSemPlaceholderSobrando(String template) {
         String html = service.renderizar(template, variaveis());
 
@@ -36,7 +38,7 @@ class EmailTemplateServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"reset-senha", "confirmar-email-dono", "senha-alterada-alerta"})
+    @ValueSource(strings = {"reset-senha", "confirmar-email-dono", "senha-alterada-alerta", "convite-ativacao"})
     void renderizarTexto_VersaoTextoLimpaComUmLinkEmLinhaPropria(String template) {
         String texto = service.renderizarTexto(template, variaveis());
         String link = "http://localhost:5173/redefinir-senha?token=abc&c=tainah";
@@ -87,7 +89,7 @@ class EmailTemplateServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"reset-senha", "confirmar-email-dono", "senha-alterada-alerta"})
+    @ValueSource(strings = {"reset-senha", "confirmar-email-dono", "senha-alterada-alerta", "convite-ativacao"})
     void renderizar_HtmlSemPreheaderEscondidoESoComOIconeDaMarca(String template) {
         String html = service.renderizar(template, variaveis());
 
@@ -97,6 +99,23 @@ class EmailTemplateServiceTest {
         assertTrue(html.contains("src=\"https://app.bokka.com.br/email/bokka-k2-96.png\""));
         assertTrue(html.contains("width=\"40\" height=\"40\" alt=\"\""));
         assertFalse(html.toLowerCase().contains("text-transform:uppercase"));
+    }
+
+    /** Cabeçalho com a marca, estilos e rodapé: um e-mail novo não pode sair fora do padrão. */
+    @ParameterizedTest
+    @ValueSource(strings = {"confirmar-email-dono", "senha-alterada-alerta", "convite-ativacao"})
+    void renderizar_MesmoLayoutDoEmailDeReset(String template) {
+        String padrao = service.renderizar("reset-senha", variaveis());
+        String html = service.renderizar(template, variaveis());
+
+        assertEquals(trecho(padrao, "<style>", "</style>"), trecho(html, "<style>", "</style>"));
+        assertEquals(trecho(padrao, "<body", "<h1"), trecho(html, "<body", "<h1"));
+        assertEquals(trecho(padrao, "Bokka &middot;", "</html>"), trecho(html, "Bokka &middot;", "</html>"));
+    }
+
+    private static String trecho(String html, String inicio, String fim) {
+        int i = html.indexOf(inicio);
+        return html.substring(i, html.indexOf(fim, i)).replace("\r\n", "\n");
     }
 
     @Test

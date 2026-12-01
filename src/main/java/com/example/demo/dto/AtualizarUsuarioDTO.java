@@ -28,6 +28,10 @@ public class AtualizarUsuarioDTO {
     /** Escopo da agenda Google deste usuário; só o proprietário/sócio pode alterar. Se null, mantém o atual. */
     private com.example.demo.enums.EscopoGoogleCalendarEnum escopoGoogleCalendar;
 
-    /** Opcional — se preenchido, redefine a senha do usuário. */
+    /** Vínculo com o cadastro: null mantém o atual, vazio remove. */
+    private String funcionarioId;
+    private String dentistaId;
+
+    /** Opcional — se preenchido, redefine a senha do usuário. Recusado enquanto o convite está pendente. */
     private String novaSenha;
 }

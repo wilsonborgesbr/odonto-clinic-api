@@ -1,0 +1,19 @@
+Seu convite para o Bokka
+
+Olá, ${nome}!
+
+${nomeConvidante} convidou você para acessar o sistema da clínica ${nomeClinica}.
+
+Código da clínica para entrar: ${codigoClinica}
+
+Para definir a sua senha e ativar a conta, abra este link:
+
+${link}
+
+Este link vale por ${validade} e só pode ser usado uma vez. Depois disso, peça um novo convite à clínica.
+
+Não conhece esta clínica? Pode ignorar este e-mail. Sem a ativação, ninguém entra com este endereço.
+
+--
+Você recebeu este e-mail porque uma clínica criou um acesso no Bokka com este endereço.
+Bokka · Sistema de Gestão Odontológica · Suporte: suporte@bokka.com.br

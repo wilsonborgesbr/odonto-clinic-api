@@ -5,7 +5,6 @@ import com.example.demo.enums.RoleEnum;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.Set;
@@ -20,10 +19,6 @@ public class CriarUsuarioDTO {
     @Email(message = "E-mail inválido")
     private String email;
 
-    @NotBlank(message = "Senha é obrigatória")
-    @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
-    private String password;
-
     @NotNull(message = "Cargo é obrigatório")
     private RoleEnum role;
 
@@ -32,4 +27,8 @@ public class CriarUsuarioDTO {
 
     /** Escopo da agenda Google deste usuário; só o proprietário/sócio pode alterar. Se null, mantém o atual. */
     private com.example.demo.enums.EscopoGoogleCalendarEnum escopoGoogleCalendar;
+
+    /** Vínculo opcional com o cadastro da pessoa; inativar o cadastro tira o acesso. */
+    private String funcionarioId;
+    private String dentistaId;
 }

@@ -677,6 +677,34 @@ class GoogleCalendarSincronizacaoIntegracaoTest {
         assertEquals(1, fake.eventosAtivosDa(ana.google()).size(), "ao ampliar, o que já existia chega (em segundo plano)");
     }
 
+    private MvcResult trocarDentistaPelaApi(String token, String userId, String dentistaId) throws Exception {
+        User alvo = userRepository.findById(userId).orElseThrow();
+        return s.put(token, "/api/usuarios/" + userId,
+                "{\"name\":\"" + alvo.getName() + "\",\"email\":\"" + alvo.getEmail() + "\",\"role\":\"DENTISTA\""
+                        + ",\"permissoes\":[\"DASHBOARD\",\"AGENDAMENTOS\",\"INTEGRACAO_GOOGLE_CALENDAR\"],\"dentistaId\":\"" + dentistaId + "\"}");
+    }
+
+    @Test
+    void trocarODentistaVinculado_AConexaoPassaASeguirONovo_AntesDeResponder() throws Exception {
+        Cenario k = cenario();
+        Profissional ana = profissional(k.clinica(), "Dra. Ana");
+        String caio = s.criarDentista(k.clinica(), "Dr. Caio", true);
+        String daAna = criarAgendamento(k.clinica(), k.paciente(), ana.dentistaId(), h(9, 0), h(9, 30), null);
+        String doCaio = criarAgendamento(k.clinica(), k.paciente(), caio, h(10, 0), h(10, 30), null);
+        esperarEvento(ana.conexaoId(), daAna);
+
+        MvcResult r = trocarDentistaPelaApi(k.clinica().donoToken(), ana.usuario().id(), caio);
+
+        assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        assertEquals(caio, s.conexao(ana.conexaoId()).getDentistaId());
+        assertEquals(1, fake.eventosAtivosDa(ana.google()).size(), "sai a consulta da Ana, entra a do Caio");
+        esperarEvento(ana.conexaoId(), doCaio);
+        assertEquals(0, mongo.count(new Query(Criteria.where("conexaoId").is(ana.conexaoId()).and("agendamentoId").is(daAna)), GoogleCalendarEvento.class));
+
+        assertEquals(200, trocarDentistaPelaApi(k.clinica().donoToken(), ana.usuario().id(), "").getResponse().getStatus());
+        assertEquals(0, fake.eventosAtivosDa(ana.google()).size(), "sem dentista vinculado, nada fica no Google");
+    }
+
     @Test
     void restringirOEscopo_ApagaDoGoogleOQueDeixouDeValer_AntesDeResponder() throws Exception {
         Cenario k = cenario();
@@ -1039,6 +1067,83 @@ class GoogleCalendarSincronizacaoIntegracaoTest {
     }
 
     @Test
+    void inativarCadastro_ApagaOsEventosDoGoogle_EReativarReconectaDoZeroSemTrazerOsAntigos() throws Exception {
+        Cenario k = cenario();
+        Profissional ana = profissional(k.clinica(), "Dra. Ana");
+        String passado = criarAgendamento(k.clinica(), k.paciente(), ana.dentistaId(),
+                LocalDateTime.now().plusDays(1).withHour(7).withMinute(0).withSecond(0).withNano(0),
+                LocalDateTime.now().plusDays(1).withHour(7).withMinute(30).withSecond(0).withNano(0), null);
+        String futuro = criarAgendamento(k.clinica(), k.paciente(), ana.dentistaId(), h(10, 0), h(10, 30), null);
+        esperarEvento(ana.conexaoId(), passado);
+        esperarEvento(ana.conexaoId(), futuro);
+        String eventoAntigo = eventoId(ana.conexaoId(), futuro);
+        mongo.updateFirst(new Query(Criteria.where("id").is(passado)),
+                new Update().set("dataHoraInicio", LocalDateTime.now().minusDays(30)).set("dataHoraFim", LocalDateTime.now().minusDays(30).plusMinutes(30)),
+                com.example.demo.model.Agendamento.class);
+
+        assertEquals(204, s.delete(k.clinica().donoToken(), "/api/dentistas/" + ana.dentistaId()).getResponse().getStatus());
+
+        assertEquals(0, fake.eventosAtivosDa(ana.google()).size(), "nada da clínica fica no Google de quem saiu, nem o histórico");
+        assertNull(s.conexao(ana.conexaoId()));
+        assertEquals(0, mongo.count(new Query(Criteria.where("conexaoId").is(ana.conexaoId())), GoogleCalendarEvento.class));
+        assertEquals(2, fake.eventosAtivosDa(k.googleDono()).size(), "a agenda da clínica continua");
+        assertNotNull(agendamento(futuro), "o agendamento no Bokka continua");
+
+        // Volta: mesmo usuário, mesmo e-mail, mesma conta Google.
+        assertEquals(200, s.chamar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch("/api/dentistas/" + ana.dentistaId() + "/reativar"), k.clinica().donoToken(), null).getResponse().getStatus());
+        var status = json(s.get(ana.usuario().token(), "/api/google-calendar/status"));
+        assertTrue(status.get("conexao") == null || status.get("conexao").isNull(), "reativar não reconecta sozinho");
+        assertTrue(status.get("podeConectar").asBoolean());
+        String nova = conectarEEsperar(ana.usuario(), k.clinica(), ana.google());
+        assertNotEquals(ana.conexaoId(), nova);
+        esperarSemMudanca();
+        assertEquals(0, fake.eventosAtivosDa(ana.google()).size(), "reconectar não traz nada de volta");
+
+        // "Sincronizar agora" envia só os agendamentos de hoje em diante, como eventos novos.
+        assertEquals(202, s.post(ana.usuario().token(), "/api/google-calendar/sincronizar", null).getResponse().getStatus());
+        aguardarFimDaSincronizacaoManual(ana.usuario().token());
+        assertEquals(1, fake.eventosAtivosDa(ana.google()).size());
+        assertNotEquals(eventoAntigo, eventoId(nova, futuro));
+        assertTrue(fake.evento(eventoAntigo).cancelado, "o evento antigo continua apagado");
+    }
+
+    @Test
+    void inativarCadastro_VoltarComCadastroNovo_MesmoUsuarioEMesmaContaGoogle() throws Exception {
+        Cenario k = cenario();
+        Profissional ana = profissional(k.clinica(), "Dra. Ana");
+        assertEquals(204, s.delete(k.clinica().donoToken(), "/api/dentistas/" + ana.dentistaId()).getResponse().getStatus());
+        User user = userRepository.findById(ana.usuario().id()).orElseThrow();
+
+        // O e-mail continua sendo do usuário antigo: não nasce um segundo usuário com ele.
+        MvcResult duplicado = s.post(k.clinica().donoToken(), "/api/usuarios",
+                "{\"name\":\"Ana\",\"email\":\"" + user.getEmail() + "\",\"role\":\"DENTISTA\"}");
+        assertEquals(400, duplicado.getResponse().getStatus());
+
+        // Vincular o usuário ao cadastro novo devolve o acesso e permite reconectar.
+        String novoCadastro = s.criarDentista(k.clinica(), "Dra. Ana", true);
+        assertEquals(403, s.get(ana.usuario().token(), "/api/usuarios/me").getResponse().getStatus());
+        assertEquals(200, trocarDentistaPelaApi(k.clinica().donoToken(), user.getId(), novoCadastro).getResponse().getStatus());
+        String nova = conectarEEsperar(ana.usuario(), k.clinica(), ana.google());
+        assertEquals(novoCadastro, s.conexao(nova).getDentistaId());
+        assertEquals(0, fake.eventosAtivosDa(ana.google()).size());
+    }
+
+    @Test
+    void inativarCadastro_FalhaNoGoogleNaoImpedeAInativacao() throws Exception {
+        Cenario k = cenario();
+        Profissional ana = profissional(k.clinica(), "Dra. Ana");
+        String a = criarAgendamento(k.clinica(), k.paciente(), ana.dentistaId(), h(9, 0), h(9, 30), null);
+        esperarEvento(ana.conexaoId(), a);
+        fake.falharExclusaoDe(eventoId(ana.conexaoId(), a), new GoogleApiException(500, "backendError"));
+
+        assertEquals(204, s.delete(k.clinica().donoToken(), "/api/dentistas/" + ana.dentistaId()).getResponse().getStatus());
+
+        assertNull(s.conexao(ana.conexaoId()), "a conexão sai mesmo assim (o evento que falhou foi registrado em log)");
+        assertEquals(403, s.get(ana.usuario().token(), "/api/usuarios/me").getResponse().getStatus());
+    }
+
+    @Test
     void inativarUsuario_FalhaNoGoogleNaoImpedeAInativacao() throws Exception {
         Cenario k = cenario();
         Profissional ana = profissional(k.clinica(), "Dra. Ana");
@@ -1160,6 +1265,35 @@ class GoogleCalendarSincronizacaoIntegracaoTest {
         esperarSemMudanca();
 
         assertEquals(h(10, 0), agendamento(id).getDataHoraInicio());
+    }
+
+    @Test
+    void emAtendimento_AceitoPelaApiMantemOEventoOcupaOHorarioENaoAceitaHorarioDoGoogle() throws Exception {
+        Cenario k = cenario();
+        String id = criarAgendamento(k.clinica(), k.paciente(), k.dentista(), h(10, 0), h(10, 30), null);
+        esperarEvento(k.conexaoDono(), id);
+
+        MvcResult edicao = editarAgendamento(k.clinica(), id, k.paciente(), k.dentista(), h(10, 0), h(10, 30), "EM_ATENDIMENTO");
+        assertEquals(200, edicao.getResponse().getStatus());
+        assertEquals("EM_ATENDIMENTO", json(edicao).get("status").asString());
+        assertEquals(StatusAgendamentoEnum.EM_ATENDIMENTO, agendamento(id).getStatus());
+
+        MvcResult lista = s.get(k.clinica().donoToken(), "/api/agendamentos/status/EM_ATENDIMENTO");
+        assertEquals(200, lista.getResponse().getStatus());
+        assertTrue(lista.getResponse().getContentAsString().contains(id));
+
+        MvcResult conflito = s.post(k.clinica().donoToken(), "/api/agendamentos",
+                corpoAgendamento(k.paciente(), k.dentista(), h(10, 15), h(10, 45), "AGENDADO", null));
+        assertEquals(409, conflito.getResponse().getStatus());
+
+        fake.usuarioEditaHorario(eventoId(k.conexaoDono(), id), h(15, 0), h(15, 30));
+        notificar(k.conexaoDono(), "exists");
+        esperarSemMudanca();
+        assertEquals(h(10, 0), agendamento(id).getDataHoraInicio(), "consulta em andamento não é remarcada pelo Google");
+        assertFalse(fake.evento(eventoId(k.conexaoDono(), id)).cancelado);
+
+        editarAgendamento(k.clinica(), id, k.paciente(), k.dentista(), h(10, 0), h(10, 30), "REALIZADO");
+        assertEquals(StatusAgendamentoEnum.REALIZADO, agendamento(id).getStatus());
     }
 
     @Test

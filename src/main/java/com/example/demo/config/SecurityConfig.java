@@ -1,10 +1,13 @@
 package com.example.demo.config;
 
+import com.example.demo.enums.PermissaoEnum;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,12 +20,26 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    private static final String AGENDAMENTOS = PermissaoEnum.AGENDAMENTOS.name();
+    private static final String PACIENTES = PermissaoEnum.PACIENTES.name();
+    private static final String ANAMNESE = PermissaoEnum.ANAMNESE.name();
+    private static final String DOCUMENTOS = PermissaoEnum.DOCUMENTOS.name();
+    private static final String ODONTOGRAMA = PermissaoEnum.ODONTOGRAMA.name();
+    private static final String ESTOQUE = PermissaoEnum.ESTOQUE.name();
+    private static final String PROCEDIMENTOS = PermissaoEnum.PROCEDIMENTOS.name();
+    private static final String DENTISTAS = PermissaoEnum.DENTISTAS.name();
+    private static final String FUNCIONARIOS = PermissaoEnum.FUNCIONARIOS.name();
+    private static final String CONVENIOS = PermissaoEnum.CONVENIOS.name();
+    private static final String AUDITORIA_FINANCEIRA = PermissaoEnum.AUDITORIA_FINANCEIRA.name();
 
     @Autowired
     private SecurityFilter securityFilter;
@@ -31,7 +48,8 @@ public class SecurityConfig {
     private List<String> origensPermitidas;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolvedorDeErros) throws Exception {
         return httpSecurity
                 // Habilita CORS usando o bean corsConfigurationSource() abaixo
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -48,6 +66,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/auth/validar-token").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/validar-codigo-recuperacao").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/redefinir-senha").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/ativar-conta").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/confirmar-email").permitAll()
                         // Retorno do OAuth do Google (navegador, sem JWT; autenticado pelo state assinado)
                         .requestMatchers(HttpMethod.GET, "/api/google-calendar/callback").permitAll()
@@ -55,8 +74,42 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/public/webhooks/google-calendar").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/agendamentos/**").hasAuthority(AGENDAMENTOS)
+                        // Nome e ficha do paciente também são lidos pela agenda, pelo odontograma e pelo financeiro
+                        .requestMatchers(HttpMethod.GET, "/api/pacientes", "/api/pacientes/resumo")
+                                .hasAnyAuthority(PACIENTES, AGENDAMENTOS, AUDITORIA_FINANCEIRA)
+                        .requestMatchers(HttpMethod.GET, "/api/pacientes/*").hasAnyAuthority(PACIENTES, AGENDAMENTOS, ODONTOGRAMA)
+                        .requestMatchers("/api/pacientes/**").hasAuthority(PACIENTES)
+                        .requestMatchers("/api/anamneses/**").hasAuthority(ANAMNESE)
+                        .requestMatchers("/api/documentos/**").hasAuthority(DOCUMENTOS)
+                        // Cadastrar item no estoque lança a despesa da compra
+                        .requestMatchers(HttpMethod.POST, "/api/contas-pagar").hasAnyAuthority(AUDITORIA_FINANCEIRA, ESTOQUE)
+                        .requestMatchers("/api/contas-pagar/**", "/api/contas-receber/**").hasAuthority(AUDITORIA_FINANCEIRA)
+                        // O financeiro mostra o valor investido em estoque
+                        .requestMatchers(HttpMethod.GET, "/api/estoque/**").hasAnyAuthority(ESTOQUE, AUDITORIA_FINANCEIRA)
+                        .requestMatchers("/api/estoque/**").hasAuthority(ESTOQUE)
+                        // Altera os dois: o procedimento e o odontograma
+                        .requestMatchers(HttpMethod.POST, "/api/procedimentos/*/vincular-odontograma")
+                                .hasAllAuthorities(PROCEDIMENTOS, ODONTOGRAMA)
+                        // A tela do odontograma lista os procedimentos, e a de procedimentos lê o odontograma
+                        .requestMatchers(HttpMethod.GET, "/api/procedimentos/**", "/api/odontogramas/**")
+                                .hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA)
+                        .requestMatchers("/api/procedimentos/**").hasAuthority(PROCEDIMENTOS)
+                        .requestMatchers("/api/odontogramas/**").hasAuthority(ODONTOGRAMA)
+                        // A agenda escolhe o dentista pela lista
+                        .requestMatchers(HttpMethod.GET, "/api/dentistas").hasAnyAuthority(DENTISTAS, AGENDAMENTOS)
+                        .requestMatchers("/api/dentistas/**").hasAuthority(DENTISTAS)
+                        .requestMatchers("/api/funcionarios/**").hasAuthority(FUNCIONARIOS)
+                        // O cadastro do paciente escolhe o convênio; a ficha (também aberta pela agenda) mostra o nome
+                        .requestMatchers(HttpMethod.GET, "/api/convenios").hasAnyAuthority(CONVENIOS, PACIENTES)
+                        .requestMatchers(HttpMethod.GET, "/api/convenios/*").hasAnyAuthority(CONVENIOS, PACIENTES, AGENDAMENTOS)
+                        .requestMatchers("/api/convenios/**").hasAuthority(CONVENIOS)
                         .anyRequest().authenticated() // Qualquer outra requisição precisa de um token válido
                 )
+                // Logado sem permissão: 403 no formato padrão da API, com "mensagem" (a sessão continua válida)
+                .exceptionHandling(erros -> erros.accessDeniedHandler((request, response, e) ->
+                        resolvedorDeErros.resolveException(request, response, null,
+                                new ResponseStatusException(HttpStatus.FORBIDDEN, "Sem permissão para acessar este recurso."))))
                 // Adicionamos nosso filtro antes do filtro padrão do Spring Security
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

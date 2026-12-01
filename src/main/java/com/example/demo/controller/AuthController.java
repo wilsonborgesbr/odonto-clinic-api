@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.AtivarContaDTO;
 import com.example.demo.dto.AuthResponseDTO;
 import com.example.demo.dto.ConfirmarEmailDTO;
 import com.example.demo.dto.ConfirmarEmailResponseDTO;
@@ -24,8 +25,10 @@ import com.example.demo.repository.ClinicaRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthContextHelper;
 import com.example.demo.util.FormatadorTexto;
+import com.example.demo.util.LimiteSenha;
 import com.example.demo.service.AuthTokenService;
 import com.example.demo.service.ConfirmacaoEmailService;
+import com.example.demo.service.ConviteUsuarioService;
 import com.example.demo.service.LoginService;
 import com.example.demo.service.RecuperacaoSenhaService;
 import com.example.demo.service.UserLookupService;
@@ -33,6 +36,7 @@ import com.example.demo.service.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -67,6 +71,9 @@ public class AuthController {
 
     @Autowired
     private ConfirmacaoEmailService confirmacaoEmailService;
+
+    @Autowired
+    private ConviteUsuarioService conviteUsuarioService;
 
     @Autowired
     private AuthTokenService authTokenService;
@@ -111,6 +118,12 @@ public class AuthController {
         return ResponseEntity.ok(recuperacaoSenhaService.redefinir(data));
     }
 
+    /** Convidado define a senha, a conta passa a ATIVO e já entra. */
+    @PostMapping("/ativar-conta")
+    public ResponseEntity<AuthResponseDTO> ativarConta(@RequestBody @Valid AtivarContaDTO data) {
+        return ResponseEntity.ok(conviteUsuarioService.ativar(data));
+    }
+
     @PostMapping("/confirmar-email")
     public ResponseEntity<ConfirmarEmailResponseDTO> confirmarEmail(@RequestBody @Valid ConfirmarEmailDTO data) {
         return ResponseEntity.ok(new ConfirmarEmailResponseDTO(confirmacaoEmailService.confirmar(data.getToken())));
@@ -128,6 +141,7 @@ public class AuthController {
     @PostMapping("/register-clinica")
     public ResponseEntity<AuthResponseDTO> registerClinica(@RequestBody @Valid RegisterClinicaRequestDTO data,
                                                            HttpServletRequest request) {
+        LimiteSenha.exigir("adminPassword", data.getAdminPassword());
         String codigo = data.getClinicaCodigo().toLowerCase();
 
         if (clinicaRepository.existsByCodigo(codigo)) {
@@ -146,7 +160,12 @@ public class AuthController {
                 .updatedAt(LocalDateTime.now())
                 .build();
         FormatadorTexto.normalizar(clinica);
-        Clinica salva = clinicaRepository.save(clinica);
+        Clinica salva;
+        try {
+            salva = clinicaRepository.save(clinica);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código de clínica já em uso.");
+        }
 
         String encrypted = new BCryptPasswordEncoder().encode(data.getAdminPassword());
         User proprietario = User.builder()
@@ -198,7 +217,11 @@ public class AuthController {
         }
 
         currentUser.setUpdatedAt(LocalDateTime.now());
-        userRepository.save(currentUser);
+        try {
+            userRepository.save(currentUser);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+        }
 
         Clinica clinica = clinicaRepository.findById(currentUser.getClinicaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Clínica não encontrada."));

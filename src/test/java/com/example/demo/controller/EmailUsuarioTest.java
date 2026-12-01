@@ -12,6 +12,7 @@ import com.example.demo.repository.ClinicaRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.service.TenantTestSupport;
 import com.example.demo.service.ConfirmacaoEmailService;
+import com.example.demo.service.ConviteUsuarioService;
 import com.example.demo.service.TokenService;
 import com.example.demo.service.UserLookupService;
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +46,8 @@ class EmailUsuarioTest {
     private TokenService tokenService;
     @Mock
     private ConfirmacaoEmailService confirmacaoEmailService;
+    @Mock
+    private ConviteUsuarioService conviteUsuarioService;
 
     @InjectMocks
     private UsuarioController usuarioController;
@@ -68,10 +71,9 @@ class EmailUsuarioTest {
         CriarUsuarioDTO dto = new CriarUsuarioDTO();
         dto.setName("Novo");
         dto.setEmail("  Novo@X.COM ");
-        dto.setPassword("123456");
         dto.setRole(RoleEnum.RECEPCIONISTA);
 
-        UsuarioDTO criado = usuarioController.criar(dto).getBody();
+        UsuarioDTO criado = usuarioController.criar(dto, new MockHttpServletRequest()).getBody();
 
         assertEquals("novo@x.com", criado.getEmail());
         ArgumentCaptor<User> salvo = ArgumentCaptor.forClass(User.class);
@@ -86,7 +88,7 @@ class EmailUsuarioTest {
         dto.setEmail("DUP@x.com");
         dto.setRole(RoleEnum.RECEPCIONISTA);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> usuarioController.criar(dto));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> usuarioController.criar(dto, new MockHttpServletRequest()));
 
         assertEquals("E-mail já cadastrado nesta clínica.", ex.getReason());
         verify(userRepository, never()).save(any());
@@ -103,7 +105,7 @@ class EmailUsuarioTest {
         dto.setEmail("Ana@X.com");
         dto.setRole(RoleEnum.RECEPCIONISTA);
 
-        usuarioController.atualizar("u2", dto);
+        usuarioController.atualizar("u2", dto, new MockHttpServletRequest());
 
         assertEquals("ana@x.com", legado.getEmail());
         verify(userLookupService, never()).emailEmUso(any(), any());

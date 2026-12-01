@@ -3,19 +3,27 @@ package com.example.demo.controller;
 import com.example.demo.dto.AtualizarPreferenciasDTO;
 import com.example.demo.dto.AtualizarUsuarioDTO;
 import com.example.demo.dto.CriarUsuarioDTO;
+import com.example.demo.dto.MensagemDTO;
 import com.example.demo.dto.UsuarioDTO;
+import com.example.demo.dto.VinculoDisponivelDTO;
 import com.example.demo.enums.EscopoGoogleCalendarEnum;
 import com.example.demo.enums.PermissaoEnum;
 import com.example.demo.enums.RoleEnum;
+import com.example.demo.enums.StatusContaEnum;
 import com.example.demo.googlecalendar.ConexaoGoogleService;
 import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthContextHelper;
+import com.example.demo.service.ConviteUsuarioService;
 import com.example.demo.service.UserLookupService;
+import com.example.demo.service.VinculoUsuarioService;
 import com.example.demo.util.FormatadorTexto;
+import com.example.demo.util.LimiteSenha;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -30,6 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -54,6 +63,12 @@ public class UsuarioController {
     @Autowired
     private ConexaoGoogleService conexaoGoogleService;
 
+    @Autowired
+    private ConviteUsuarioService conviteUsuarioService;
+
+    @Autowired
+    private VinculoUsuarioService vinculoUsuarioService;
+
     /**
      * Só proprietário ou sócio concede a integração com o Google Calendar. Vale também para o que chega por
      * cargo: virar SOCIO traz todas as permissões, inclusive esta.
@@ -61,18 +76,35 @@ public class UsuarioController {
     private void exigirDonoParaConceder(User ator, Set<PermissaoEnum> antes, Set<PermissaoEnum> depois) {
         boolean concedida = depois.contains(PermissaoEnum.INTEGRACAO_GOOGLE_CALENDAR)
                 && !antes.contains(PermissaoEnum.INTEGRACAO_GOOGLE_CALENDAR);
-        boolean ehDono = ator.getRole() == RoleEnum.PROPRIETARIO || ator.getRole() == RoleEnum.SOCIO;
-        if (concedida && !ehDono) {
+        if (concedida && !ehDono(ator)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Somente o proprietário ou sócio pode conceder a integração com o Google Calendar.");
+                    "Somente o proprietário ou sócio pode conceder a integração com o Google Agenda.");
+        }
+    }
+
+    private static boolean ehDono(User ator) {
+        return ator.temAcessoTotal();
+    }
+
+    /** Editar, rebaixar, inativar e reativar: trocar e-mail ou senha de um sócio daria o acesso total dele. */
+    private void exigirDonoParaAlterarSocio(User ator, User alvo) {
+        if (alvo.getRole() == RoleEnum.SOCIO && !ehDono(ator)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o proprietário ou sócio pode alterar um sócio.");
+        }
+    }
+
+    /** {@code cargoAtual} nulo na criação. */
+    private void exigirDonoParaPromoverASocio(User ator, RoleEnum cargoAtual, RoleEnum novo) {
+        if (novo == RoleEnum.SOCIO && cargoAtual != RoleEnum.SOCIO && !ehDono(ator)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Somente o proprietário ou sócio pode atribuir o cargo de sócio.");
         }
     }
 
     private void exigirDonoParaMudarEscopo(User ator, EscopoGoogleCalendarEnum atual, EscopoGoogleCalendarEnum novo) {
-        boolean ehDono = ator.getRole() == RoleEnum.PROPRIETARIO || ator.getRole() == RoleEnum.SOCIO;
-        if (novo != null && novo != atual && !ehDono) {
+        if (novo != null && novo != atual && !ehDono(ator)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Somente o proprietário ou sócio pode definir o escopo da agenda Google de um usuário.");
+                    "Somente o proprietário ou sócio pode definir quais consultas vão para o Google Agenda de um usuário.");
         }
     }
 
@@ -91,6 +123,13 @@ public class UsuarioController {
                 .map(UsuarioDTO::from)
                 .toList();
         return ResponseEntity.ok(lista);
+    }
+
+    /** Cadastros que ainda podem ser vinculados a um usuário; só id, nome e tipo. */
+    @GetMapping("/vinculos")
+    public ResponseEntity<List<VinculoDisponivelDTO>> vinculosDisponiveis() {
+        requireGestaoUsuarios();
+        return ResponseEntity.ok(vinculoUsuarioService.disponiveis(AuthContextHelper.currentClinicaId()));
     }
 
     @GetMapping("/me")
@@ -134,8 +173,9 @@ public class UsuarioController {
                 Boolean.TRUE.equals(existente.getAtivo()) ? "Não foi possível atualizar as preferências." : "Usuário inativo.");
     }
 
+    /** A conta nasce pendente, sem senha: o convidado define a dele pelo link do e-mail. */
     @PostMapping
-    public ResponseEntity<UsuarioDTO> criar(@RequestBody @Valid CriarUsuarioDTO dto) {
+    public ResponseEntity<UsuarioDTO> criar(@RequestBody @Valid CriarUsuarioDTO dto, HttpServletRequest request) {
         requireGestaoUsuarios();
         String clinicaId = AuthContextHelper.currentClinicaId();
 
@@ -149,32 +189,45 @@ public class UsuarioController {
         }
 
         User ator = AuthContextHelper.currentUser();
-        Set<PermissaoEnum> permissoesDoNovo = (dto.getPermissoes() != null && !dto.getPermissoes().isEmpty())
-                ? EnumSet.copyOf(dto.getPermissoes())
-                : dto.getRole().permissoesPadrao();
-        exigirDonoParaConceder(ator, EnumSet.noneOf(PermissaoEnum.class), permissoesDoNovo);
+        exigirDonoParaPromoverASocio(ator, null, dto.getRole());
         exigirDonoParaMudarEscopo(ator, EscopoGoogleCalendarEnum.SOMENTE_PROPRIO, dto.getEscopoGoogleCalendar());
 
-        String encoded = new BCryptPasswordEncoder().encode(dto.getPassword());
+        String funcionarioId = vazioParaNulo(dto.getFuncionarioId());
+        String dentistaId = vazioParaNulo(dto.getDentistaId());
+        if (funcionarioId != null) {
+            vinculoUsuarioService.conferirFuncionario(funcionarioId, null, clinicaId);
+        }
+        if (dentistaId != null) {
+            vinculoUsuarioService.conferirDentista(dentistaId, null, clinicaId);
+        }
+
         User novo = User.builder()
                 .name(dto.getName())
                 .email(email)
-                .password(encoded)
                 .clinicaId(clinicaId)
                 .role(dto.getRole())
                 .permissoes(dto.getPermissoes())
                 .escopoGoogleCalendar(dto.getEscopoGoogleCalendar())
+                .funcionarioId(funcionarioId)
+                .dentistaId(dentistaId)
                 .ativo(true)
+                .emailConfirmado(false)
+                .statusConta(StatusContaEnum.PENDENTE_ATIVACAO)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        User salvo = userRepository.save(novo);
+        exigirDonoParaConceder(ator, EnumSet.noneOf(PermissaoEnum.class), novo.permissoesEfetivas());
+
+        conviteUsuarioService.registrarEnvio(clinicaId, null);
+        User salvo = salvar(novo);
+        conviteUsuarioService.enviar(salvo, ator, request.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).body(UsuarioDTO.from(salvo));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UsuarioDTO> atualizar(@PathVariable String id, @RequestBody @Valid AtualizarUsuarioDTO dto) {
+    public ResponseEntity<UsuarioDTO> atualizar(@PathVariable String id, @RequestBody @Valid AtualizarUsuarioDTO dto,
+                                                HttpServletRequest request) {
         requireGestaoUsuarios();
         String clinicaId = AuthContextHelper.currentClinicaId();
         User currentUser = AuthContextHelper.currentUser();
@@ -195,6 +248,15 @@ public class UsuarioController {
         if (!editandoProprietario && dto.getRole() == RoleEnum.PROPRIETARIO) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Só existe um proprietário por clínica.");
         }
+        exigirDonoParaAlterarSocio(currentUser, user);
+        exigirDonoParaPromoverASocio(currentUser, user.getRole(), dto.getRole());
+
+        boolean trocaSenha = dto.getNovaSenha() != null && !dto.getNovaSenha().isBlank();
+        LimiteSenha.exigir("novaSenha", dto.getNovaSenha());
+        if (trocaSenha && user.pendenteAtivacao()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "A senha deve ser definida pelo próprio usuário pelo link de convite enviado por e-mail.");
+        }
 
         String email = FormatadorTexto.email(dto.getEmail());
         if (!user.getEmail().equalsIgnoreCase(email) && userLookupService.emailEmUso(email, clinicaId)) {
@@ -202,6 +264,8 @@ public class UsuarioController {
         }
 
         Set<PermissaoEnum> permissoesAntes = user.permissoesEfetivas();
+        boolean reconvidar = user.pendenteAtivacao() && Boolean.TRUE.equals(user.getAtivo())
+                && !user.getEmail().equalsIgnoreCase(email);
 
         user.setName(dto.getName());
         user.setEmail(email);
@@ -215,20 +279,85 @@ public class UsuarioController {
             user.setEscopoGoogleCalendar(dto.getEscopoGoogleCalendar());
         }
 
-        if (dto.getNovaSenha() != null && !dto.getNovaSenha().isBlank()) {
+        boolean dentistaMudou = aplicarVinculos(user, dto, currentUser, permissoesAntes);
+
+        if (trocaSenha) {
             user.setPassword(new BCryptPasswordEncoder().encode(dto.getNovaSenha()));
         }
         user.setUpdatedAt(LocalDateTime.now());
 
-        User salvo = userRepository.save(user);
+        if (reconvidar) {
+            conviteUsuarioService.registrarEnvio(clinicaId, user.getId());
+        }
+        User salvo = salvar(user);
+        if (reconvidar) {
+            // O link antigo está na caixa do endereço anterior
+            conviteUsuarioService.enviar(salvo, currentUser, request.getRemoteAddr());
+        }
         if (permissoesAntes.contains(PermissaoEnum.INTEGRACAO_GOOGLE_CALENDAR)
                 && !permissoesDepois.contains(PermissaoEnum.INTEGRACAO_GOOGLE_CALENDAR)) {
-            conexaoGoogleService.pausarPorPerdaDePermissao(clinicaId, salvo.getId());
+            conexaoGoogleService.pausar(clinicaId, salvo.getId());
         }
-        if (dto.getEscopoGoogleCalendar() != null) {
+        if (dto.getEscopoGoogleCalendar() != null || dentistaMudou) {
             conexaoGoogleService.aplicarNovoEscopo(salvo);
         }
         return ResponseEntity.ok(UsuarioDTO.from(salvo));
+    }
+
+    /** @return se o dentista vinculado mudou */
+    private boolean aplicarVinculos(User user, AtualizarUsuarioDTO dto, User ator, Set<PermissaoEnum> permissoesAntes) {
+        String funcionarioId = dto.getFuncionarioId() == null ? user.getFuncionarioId() : vazioParaNulo(dto.getFuncionarioId());
+        String dentistaId = dto.getDentistaId() == null ? user.getDentistaId() : vazioParaNulo(dto.getDentistaId());
+        boolean funcionarioMudou = !Objects.equals(funcionarioId, user.getFuncionarioId());
+        boolean dentistaMudou = !Objects.equals(dentistaId, user.getDentistaId());
+
+        if ((funcionarioMudou || dentistaMudou) && !ehDono(ator)) {
+            if (user.getId().equals(ator.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Somente o proprietário ou sócio pode alterar o próprio vínculo.");
+            }
+            boolean google = permissoesAntes.contains(PermissaoEnum.INTEGRACAO_GOOGLE_CALENDAR)
+                    || user.permissoesEfetivas().contains(PermissaoEnum.INTEGRACAO_GOOGLE_CALENDAR);
+            if (dentistaMudou && google) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Somente o proprietário ou sócio pode alterar o dentista vinculado a usuários com Google Agenda.");
+            }
+        }
+        if (funcionarioMudou && funcionarioId != null) {
+            vinculoUsuarioService.conferirFuncionario(funcionarioId, user.getId(), user.getClinicaId());
+        }
+        if (dentistaMudou && dentistaId != null) {
+            vinculoUsuarioService.conferirDentista(dentistaId, user.getId(), user.getClinicaId());
+        }
+        user.setFuncionarioId(funcionarioId);
+        user.setDentistaId(dentistaId);
+        return dentistaMudou;
+    }
+
+    /** Cadastros simultâneos passam juntos pela checagem de e-mail; quem decide é o índice único. */
+    private User salvar(User user) {
+        try {
+            return userRepository.save(user);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+        }
+    }
+
+    private static String vazioParaNulo(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
+    @PostMapping("/{id}/reenviar-convite")
+    public ResponseEntity<MensagemDTO> reenviarConvite(@PathVariable String id, HttpServletRequest request) {
+        requireGestaoUsuarios();
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        User ator = AuthContextHelper.currentUser();
+
+        User user = userRepository.findById(id)
+                .filter(u -> clinicaId.equals(u.getClinicaId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
+        exigirDonoParaAlterarSocio(ator, user);
+        return ResponseEntity.ok(conviteUsuarioService.reenviar(user, ator, request.getRemoteAddr()));
     }
 
     @DeleteMapping("/{id}")
@@ -243,6 +372,7 @@ public class UsuarioController {
         if (user.getRole() == RoleEnum.PROPRIETARIO) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível inativar o proprietário.");
         }
+        exigirDonoParaAlterarSocio(AuthContextHelper.currentUser(), user);
         if (user.getId().equals(AuthContextHelper.currentUserId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível inativar a si mesmo.");
         }
@@ -250,6 +380,7 @@ public class UsuarioController {
         user.setAtivo(false);
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
+        conviteUsuarioService.invalidar(user);
         conexaoGoogleService.desconectarDoUsuario(clinicaId, user.getId());
         return ResponseEntity.noContent().build();
     }
@@ -262,6 +393,8 @@ public class UsuarioController {
         User user = userRepository.findById(id)
                 .filter(u -> clinicaId.equals(u.getClinicaId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
+
+        exigirDonoParaAlterarSocio(AuthContextHelper.currentUser(), user);
 
         user.setAtivo(true);
         user.setUpdatedAt(LocalDateTime.now());

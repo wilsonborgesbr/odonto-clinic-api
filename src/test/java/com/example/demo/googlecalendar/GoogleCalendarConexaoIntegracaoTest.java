@@ -252,7 +252,11 @@ class GoogleCalendarConexaoIntegracaoTest {
 
         assertEquals(200, s.get(comVinculo.token(), "/api/google-calendar/auth-url?tipo=PROFISSIONAL_INDIVIDUAL").getResponse().getStatus());
         assertEquals(400, s.get(semVinculo.token(), "/api/google-calendar/auth-url?tipo=PROFISSIONAL_INDIVIDUAL").getResponse().getStatus());
-        assertEquals(400, s.get(dentistaInativo.token(), "/api/google-calendar/auth-url?tipo=PROFISSIONAL_INDIVIDUAL").getResponse().getStatus());
+        assertEquals(403, s.get(dentistaInativo.token(), "/api/google-calendar/auth-url?tipo=PROFISSIONAL_INDIVIDUAL").getResponse().getStatus(),
+                "com o cadastro inativo o usuário nem entra");
+        Usuario donoComDentistaInativo = s.criarUsuario(c, RoleEnum.PROPRIETARIO, null, s.criarDentista(c, "Dr. Dono", false));
+        assertEquals(400, s.get(donoComDentistaInativo.token(), "/api/google-calendar/auth-url").getResponse().getStatus(),
+                "o proprietário entra, mas não conecta com dentista inativo");
         assertEquals(400, s.get(vinculoDeOutraClinica.token(), "/api/google-calendar/auth-url?tipo=PROFISSIONAL_INDIVIDUAL").getResponse().getStatus(),
                 "dentista de outra clínica não vale");
         assertEquals(200, s.get(c.donoToken(), "/api/google-calendar/auth-url").getResponse().getStatus(), "o dono tem dentista vinculado");
@@ -379,6 +383,40 @@ class GoogleCalendarConexaoIntegracaoTest {
 
         assertTrue(cb.getResponse().getHeader("Location").endsWith("motivo=falha_google"), cb.getResponse().getHeader("Location"));
         assertNull(s.conexaoDoUsuario(c, new Usuario(c.donoId(), null)));
+    }
+
+    @Test
+    void callback_PerdeuOAcessoDuranteOFluxo_RecusaSemTrocarOCodigo() throws Exception {
+        for (String caso : new String[]{"conta desativada", "conta bloqueada", "funcionario inativo", "clinica inativa", "controle"}) {
+            Clinica c = s.registrar();
+            Usuario recepcao = s.criarUsuario(c, RoleEnum.RECEPCIONISTA, COM_GOOGLE, null);
+            Document funcionario = new Document("clinicaId", c.id()).append("cpf", "cpf-" + GcalTestSupport.unico()).append("ativo", true);
+            mongo.getCollection("funcionarios").insertOne(funcionario);
+            User user = userRepository.findById(recepcao.id()).orElseThrow();
+            user.setEscopoGoogleCalendar(EscopoGoogleCalendarEnum.TODOS_DA_CLINICA);
+            user.setFuncionarioId(funcionario.getObjectId("_id").toHexString());
+            userRepository.save(user);
+            String state = GcalTestSupport.estadoDa(json(s.get(recepcao.token(), "/api/google-calendar/auth-url")).get("url").asString());
+            long trocas = fake.contar("trocarCodigo");
+
+            switch (caso) {
+                case "conta desativada" -> { user.setAtivo(false); userRepository.save(user); }
+                case "conta bloqueada" -> { user.setStatusConta(com.example.demo.enums.StatusContaEnum.BLOQUEADO); userRepository.save(user); }
+                case "funcionario inativo" -> mongo.getCollection("funcionarios").updateOne(
+                        new Document("_id", funcionario.getObjectId("_id")), new Document("$set", new Document("ativo", false)));
+                case "clinica inativa" -> mongo.updateFirst(
+                        org.springframework.data.mongodb.core.query.Query.query(org.springframework.data.mongodb.core.query.Criteria.where("id").is(c.id())),
+                        new org.springframework.data.mongodb.core.query.Update().set("ativo", false), com.example.demo.model.Clinica.class);
+                default -> { }
+            }
+            MvcResult cb = mvc.perform(get("/api/google-calendar/callback").param("code", "code:" + email()).param("state", state)).andReturn();
+
+            boolean controle = caso.equals("controle");
+            assertEquals(controle, cb.getResponse().getHeader("Location").endsWith("googleCalendar=conectado"), caso);
+            assertEquals(!controle, cb.getResponse().getHeader("Location").contains("motivo=usuario_invalido"), caso);
+            assertEquals(controle, s.conexaoDoUsuario(c, recepcao) != null, caso);
+            assertEquals(controle ? trocas + 1 : trocas, fake.contar("trocarCodigo"), caso);
+        }
     }
 
     @Test
@@ -576,7 +614,7 @@ class GoogleCalendarConexaoIntegracaoTest {
         assertEquals(204, s.post(socio.token(), "/api/google-calendar/desconectar", null).getResponse().getStatus());
         GcalTestSupport.esperarSemMudanca();
 
-        assertEquals(0, fake.contar("revogar:"), "revogar derrubaria a conexão da clínica, que usa a mesma conta");
+        assertEquals(0, fake.contar("revogar:ref:" + google), "revogar derrubaria a conexão da clínica, que usa a mesma conta");
         assertNotNull(s.conexaoDoUsuario(c, dono));
     }
 
@@ -660,6 +698,12 @@ class GoogleCalendarConexaoIntegracaoTest {
         assertEquals(403, s.put(admin.token(), "/api/usuarios/" + dentista.id(), corpoUsuario(alvo, RoleEnum.SOCIO, null)).getResponse().getStatus());
         String novoSocio = "{\"name\":\"Novo\",\"email\":\"novo-" + GcalTestSupport.unico() + "@teste.com\",\"password\":\"senha123\",\"role\":\"SOCIO\"}";
         assertEquals(403, s.post(admin.token(), "/api/usuarios", novoSocio).getResponse().getStatus());
+        // a lista parcial não limita o sócio, então também não serve de atalho
+        Set<PermissaoEnum> parcial = Set.of(PermissaoEnum.DASHBOARD);
+        assertEquals(403, s.put(admin.token(), "/api/usuarios/" + dentista.id(), corpoUsuario(alvo, RoleEnum.SOCIO, parcial)).getResponse().getStatus());
+        String socioParcial = novoSocio.replace("}", ",\"permissoes\":[\"DASHBOARD\"]}");
+        assertEquals(403, s.post(admin.token(), "/api/usuarios", socioParcial).getResponse().getStatus());
+        assertEquals(201, s.post(c.donoToken(), "/api/usuarios", socioParcial).getResponse().getStatus());
         String comPermissao = "{\"name\":\"Novo\",\"email\":\"novo-" + GcalTestSupport.unico() + "@teste.com\",\"password\":\"senha123\",\"role\":\"DENTISTA\","
                 + "\"permissoes\":[\"DASHBOARD\",\"INTEGRACAO_GOOGLE_CALENDAR\"]}";
         assertEquals(403, s.post(admin.token(), "/api/usuarios", comPermissao).getResponse().getStatus());
@@ -704,6 +748,103 @@ class GoogleCalendarConexaoIntegracaoTest {
         assertNull(s.conexao(id).getSyncToken());
         assertEquals("PAUSADO_PELO_DONO", json(s.get(dentista.token(), "/api/google-calendar/status")).get("conexao").get("syncStatus").asString());
         assertNotNull(s.conexao(id), "pausar não apaga a conexão");
+    }
+
+    private String criarFuncionario(Clinica c) {
+        Document f = new Document("clinicaId", c.id()).append("cpf", "cpf-" + GcalTestSupport.unico()).append("ativo", true);
+        mongo.getCollection("funcionarios").insertOne(f);
+        return f.getObjectId("_id").toHexString();
+    }
+
+    private Usuario comEscopoDaClinica(Clinica c, RoleEnum role, String funcionarioId) {
+        Usuario u = s.criarUsuario(c, role, COM_GOOGLE, null);
+        User user = userRepository.findById(u.id()).orElseThrow();
+        user.setEscopoGoogleCalendar(EscopoGoogleCalendarEnum.TODOS_DA_CLINICA);
+        user.setFuncionarioId(funcionarioId);
+        userRepository.save(user);
+        return u;
+    }
+
+    @Test
+    void inativarCadastro_DesconectaSoQuemEstaVinculado() throws Exception {
+        Clinica c = s.registrar();
+        String funcionario = criarFuncionario(c);
+        String dentistaId = s.criarDentista(c, "Dra. Ana", true);
+        Usuario recepcao = comEscopoDaClinica(c, RoleEnum.RECEPCIONISTA, funcionario);
+        Usuario ana = s.criarUsuario(c, RoleEnum.DENTISTA, COM_GOOGLE, dentistaId);
+        Usuario semVinculo = comEscopoDaClinica(c, RoleEnum.RECEPCIONISTA, null);
+        String googleRecepcao = email();
+        String googleAna = email();
+        String conexaoRecepcao = s.conectar(recepcao, c, googleRecepcao);
+        String conexaoAna = s.conectar(ana, c, googleAna);
+        String conexaoSemVinculo = s.conectar(semVinculo, c, email());
+        aguardar("canal aberto", () -> s.conexao(conexaoAna).getWebhookWatch() != null);
+        String canal = s.conexao(conexaoAna).getWebhookWatch().getChannelId();
+
+        assertEquals(204, s.delete(c.donoToken(), "/api/funcionarios/" + funcionario).getResponse().getStatus());
+        assertNull(s.conexao(conexaoRecepcao));
+        assertNotNull(s.conexao(conexaoAna));
+
+        assertEquals(204, s.delete(c.donoToken(), "/api/dentistas/" + dentistaId).getResponse().getStatus());
+        assertNull(s.conexao(conexaoAna), "sai antes de responder");
+        aguardar("canal parado no Google", () -> !fake.canalAberto(canal));
+        aguardar("acesso revogado no Google", () -> fake.contar("revogar:ref:" + googleRecepcao) == 1
+                && fake.contar("revogar:ref:" + googleAna) == 1);
+        assertEquals(SyncStatusGoogleEnum.ATIVO, s.conexao(conexaoSemVinculo).getSyncStatus());
+    }
+
+    @Test
+    void inativarCadastro_ConexaoJaPausadaTambemSai() throws Exception {
+        Clinica c = s.registrar();
+        String dentistaId = s.criarDentista(c, "Dra. Ana", true);
+        Usuario ana = s.criarUsuario(c, RoleEnum.DENTISTA, COM_GOOGLE, dentistaId);
+        String google = email();
+        String conexao = s.conectar(ana, c, google);
+        mongo.updateFirst(new org.springframework.data.mongodb.core.query.Query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("id").is(conexao)),
+                new org.springframework.data.mongodb.core.query.Update().set("syncStatus", SyncStatusGoogleEnum.PAUSADO_PELO_DONO),
+                GoogleCalendarConexao.class);
+
+        assertEquals(204, s.delete(c.donoToken(), "/api/dentistas/" + dentistaId).getResponse().getStatus());
+
+        assertNull(s.conexao(conexao));
+        aguardar("acesso revogado no Google", () -> fake.contar("revogar:ref:" + google) == 1);
+    }
+
+    @Test
+    void inativarCadastro_DonoSoPerdeAConexaoQueDependeDoDentista() throws Exception {
+        for (EscopoGoogleCalendarEnum escopo : EscopoGoogleCalendarEnum.values()) {
+            Clinica c = s.registrar();
+            User user = userRepository.findById(c.donoId()).orElseThrow();
+            user.setEscopoGoogleCalendar(escopo);
+            userRepository.save(user);
+            String conexaoDono = s.conectar(new Usuario(c.donoId(), c.donoToken()), c, email());
+            Usuario socio = s.criarUsuario(c, RoleEnum.SOCIO, null, c.donoDentistaId());
+            User socioSalvo = userRepository.findById(socio.id()).orElseThrow();
+            socioSalvo.setEscopoGoogleCalendar(escopo);
+            userRepository.save(socioSalvo);
+            String googleSocio = email();
+            String conexaoSocio = s.conectar(socio, c, googleSocio);
+
+            assertEquals(204, s.delete(c.donoToken(), "/api/dentistas/" + c.donoDentistaId()).getResponse().getStatus());
+
+            assertEquals(escopo == EscopoGoogleCalendarEnum.TODOS_DA_CLINICA, s.conexao(conexaoDono) != null, escopo.name());
+            assertNull(s.conexao(conexaoSocio), "sócio perde o acesso e a conexão: " + escopo);
+            assertEquals(200, s.get(c.donoToken(), "/api/usuarios/me").getResponse().getStatus(), "o dono continua entrando");
+            aguardar("acesso do sócio revogado", () -> fake.contar("revogar:ref:" + googleSocio) == 1);
+        }
+    }
+
+    @Test
+    void inativarCadastro_MesmoIdEmOutraClinicaNaoDesconecta() throws Exception {
+        Clinica c = s.registrar();
+        Clinica outra = s.registrar();
+        String funcionario = criarFuncionario(c);
+        String conexao = s.conectar(comEscopoDaClinica(outra, RoleEnum.RECEPCIONISTA, funcionario), outra, email());
+
+        assertEquals(204, s.delete(c.donoToken(), "/api/funcionarios/" + funcionario).getResponse().getStatus());
+
+        assertEquals(SyncStatusGoogleEnum.ATIVO, s.conexao(conexao).getSyncStatus());
     }
 
     @Test

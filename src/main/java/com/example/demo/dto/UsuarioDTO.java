@@ -2,6 +2,7 @@ package com.example.demo.dto;
 
 import com.example.demo.enums.PermissaoEnum;
 import com.example.demo.enums.RoleEnum;
+import com.example.demo.enums.StatusContaEnum;
 import com.example.demo.model.User;
 import com.example.demo.model.UserPreferences;
 import lombok.AllArgsConstructor;
@@ -23,6 +24,9 @@ public class UsuarioDTO {
     private Set<PermissaoEnum> permissoes;
     private com.example.demo.enums.EscopoGoogleCalendarEnum escopoGoogleCalendar;
     private Boolean ativo;
+    private StatusContaEnum statusConta;
+    private String funcionarioId;
+    private String dentistaId;
     private boolean emailConfirmado;
     private LocalDateTime createdAt;
     private UserPreferences preferences;
@@ -36,6 +40,9 @@ public class UsuarioDTO {
         dto.setPermissoes(user.permissoesEfetivas());
         dto.setEscopoGoogleCalendar(user.escopoGoogleEfetivo());
         dto.setAtivo(user.getAtivo());
+        dto.setStatusConta(user.getStatusConta() != null ? user.getStatusConta() : StatusContaEnum.ATIVO);
+        dto.setFuncionarioId(user.getFuncionarioId());
+        dto.setDentistaId(user.getDentistaId());
         dto.setEmailConfirmado(user.emailEstaConfirmado());
         dto.setCreatedAt(user.getCreatedAt());
         dto.setPreferences(user.getPreferences() != null
