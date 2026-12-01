@@ -28,4 +28,6 @@ public interface DentistaRepository extends MongoRepository<Dentista, String> {
     Optional<Dentista> findByIdAndClinicaId(String id, String clinicaId);
 
     boolean existsByIdAndClinicaIdAndAtivoFalse(String id, String clinicaId);
+
+    long countByClinicaIdAndAtivoTrue(String clinicaId);
 }
