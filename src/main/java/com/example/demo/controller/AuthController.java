@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.AtivarContaDTO;
 import com.example.demo.dto.AuthResponseDTO;
+import com.example.demo.dto.ClinicaDisponivelDTO;
 import com.example.demo.dto.ConfirmarEmailDTO;
 import com.example.demo.dto.ConfirmarEmailResponseDTO;
 import com.example.demo.dto.LoginRequestDTO;
@@ -19,6 +20,7 @@ import com.example.demo.dto.ValidarTokenResponseDTO;
 import com.example.demo.enums.RoleEnum;
 import com.example.demo.enums.StatusContaEnum;
 import com.example.demo.enums.TipoTokenAuthEnum;
+import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.model.Clinica;
 import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
@@ -31,6 +33,7 @@ import com.example.demo.service.AuthTokenService;
 import com.example.demo.service.ConfirmacaoEmailService;
 import com.example.demo.service.ConviteUsuarioService;
 import com.example.demo.service.LoginService;
+import com.example.demo.service.RateLimitService;
 import com.example.demo.service.RecuperacaoSenhaService;
 import com.example.demo.service.UserLookupService;
 import com.example.demo.service.TokenService;
@@ -45,7 +48,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/auth")
@@ -81,6 +86,15 @@ public class AuthController {
 
     @Autowired
     private AssinaturaService assinaturaService;
+
+    @Autowired
+    private RateLimitService rateLimitService;
+
+    static final int MAX_CONSULTAS_CODIGO_POR_IP = 30;
+    static final String MSG_CODIGO_EM_USO = "Código de clínica já em uso.";
+    static final String MSG_LIMITE_CONSULTA_CODIGO = "Muitas consultas seguidas. Aguarde um minuto e tente novamente.";
+    private static final Duration JANELA_CONSULTA_CODIGO = Duration.ofMinutes(1);
+    private static final Pattern CODIGO_CLINICA = Pattern.compile(RegisterClinicaRequestDTO.REGEX_CODIGO);
 
     /**
      * Login: (clinicaCodigo + email + senha). O código da clínica identifica o tenant; o email é único dentro
@@ -138,6 +152,20 @@ public class AuthController {
         return ResponseEntity.ok(confirmacaoEmailService.reenviar(request.getRemoteAddr()));
     }
 
+    /** Checagem ao vivo do formulário de cadastro: diz só se o código está livre, nada sobre a clínica que o usa. */
+    @GetMapping("/clinica-disponivel")
+    public ResponseEntity<ClinicaDisponivelDTO> clinicaDisponivel(@RequestParam(required = false) String codigo,
+                                                                  HttpServletRequest request) {
+        if (!rateLimitService.registrarSePermitido("clinica-disponivel:ip:" + request.getRemoteAddr(),
+                MAX_CONSULTAS_CODIGO_POR_IP, JANELA_CONSULTA_CODIGO)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_CONSULTA_CODIGO);
+        }
+        if (codigo == null || !CODIGO_CLINICA.matcher(codigo).matches()) {
+            throw new CampoInvalidoException("clinicaCodigo", RegisterClinicaRequestDTO.MSG_CODIGO);
+        }
+        return ResponseEntity.ok(new ClinicaDisponivelDTO(!clinicaRepository.existsByCodigo(codigo)));
+    }
+
     /**
      * Auto-cadastro de nova clínica. Cria a Clínica + teste grátis de 7 dias + primeiro User (PROPRIETARIO)
      * numa única chamada. Único endpoint público de escrita além do login.
@@ -149,7 +177,7 @@ public class AuthController {
         String codigo = data.getClinicaCodigo().toLowerCase();
 
         if (clinicaRepository.existsByCodigo(codigo)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código de clínica já em uso.");
+            throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
         }
 
         Clinica clinica = Clinica.builder()
@@ -168,7 +196,7 @@ public class AuthController {
         try {
             salva = clinicaRepository.save(clinica);
         } catch (DuplicateKeyException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código de clínica já em uso.");
+            throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
         }
         // Sem assinatura a clínica seria tratada como cortesia: se o teste grátis não grava, o cadastro não fica
         try {

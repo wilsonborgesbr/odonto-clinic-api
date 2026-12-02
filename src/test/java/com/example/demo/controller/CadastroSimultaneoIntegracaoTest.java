@@ -118,9 +118,18 @@ class CadastroSimultaneoIntegracaoTest {
     }
 
     private void limpo(String mensagem, MockHttpServletResponse r, String... dadosInternos) throws Exception {
+        assertEquals(mensagem, JSON.readTree(r.getContentAsString()).get("mensagem").asString());
+        semDadosInternos(r, dadosInternos);
+    }
+
+    private void limpoNoCampo(String campo, String mensagem, MockHttpServletResponse r, String... dadosInternos) throws Exception {
+        assertEquals(mensagem, JSON.readTree(r.getContentAsString()).get("mensagem").get(campo).asString());
+        semDadosInternos(r, dadosInternos);
+    }
+
+    private void semDadosInternos(MockHttpServletResponse r, String... dadosInternos) throws Exception {
         String corpo = r.getContentAsString();
         assertEquals(400, r.getStatus(), corpo);
-        assertEquals(mensagem, JSON.readTree(corpo).get("mensagem").asString());
         List<String> proibidos = new ArrayList<>(List.of("E11000", "dup key", "tmp_teste", "Exception", "unique", clinicaId));
         proibidos.addAll(List.of(dadosInternos));
         proibidos.forEach(p -> assertFalse(corpo.contains(p), p + " em " + corpo));
@@ -154,7 +163,7 @@ class CadastroSimultaneoIntegracaoTest {
         doReturn(false).when(clinicaRepository).existsByCodigo(anyString());
         String codigo = clinicaRepository.findById(clinicaId).orElseThrow().getCodigo();
         String email = UUID.randomUUID() + "@teste.com";
-        limpo("Código de clínica já em uso.", chamar(HttpMethod.POST, "/auth/register-clinica", null, Map.of("clinicaCodigo", codigo,
+        limpoNoCampo("clinicaCodigo", "Código de clínica já em uso.", chamar(HttpMethod.POST, "/auth/register-clinica", null, Map.of("clinicaCodigo", codigo,
                 "clinicaNome", "X", "adminNome", "X", "adminEmail", email, "adminPassword", "senha123")), email, codigo);
         assertTrue(userRepository.findByEmail(email).isEmpty());
     }

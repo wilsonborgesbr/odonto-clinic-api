@@ -16,11 +16,11 @@ import lombok.Data;
 @Data
 public class RegisterClinicaRequestDTO {
 
+    public static final String REGEX_CODIGO = "^[a-z0-9](?:[a-z0-9-]{2,38}[a-z0-9])$";
+    public static final String MSG_CODIGO = "Código deve ter 4–40 caracteres, minúsculas, números e hífens";
+
     @NotBlank(message = "Código da clínica é obrigatório")
-    @Pattern(
-        regexp = "^[a-z0-9](?:[a-z0-9-]{2,38}[a-z0-9])$",
-        message = "Código deve ter 4–40 caracteres, minúsculas, números e hífens"
-    )
+    @Pattern(regexp = REGEX_CODIGO, message = MSG_CODIGO)
     private String clinicaCodigo;
 
     @NotBlank(message = "Nome da clínica é obrigatório")

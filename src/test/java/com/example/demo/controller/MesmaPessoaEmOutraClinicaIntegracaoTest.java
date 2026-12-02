@@ -233,7 +233,9 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
     /** Só o código da clínica é único em todo o sistema. */
     @Test
     void controle_CodigoDaClinicaEGlobal() throws Exception {
-        assertTrue(registrar("clinica-a", EMAIL + "." + UUID.randomUUID(), "senhaNaB1").getContentAsString().contains("Código de clínica já em uso."));
+        var r = registrar("clinica-a", EMAIL + "." + UUID.randomUUID(), "senhaNaB1");
+        assertEquals(400, r.getStatus());
+        assertEquals("Código de clínica já em uso.", JSON.readTree(r.getContentAsString()).get("mensagem").get("clinicaCodigo").asString());
     }
 
     /** Diagnóstico: um índice único antigo, só por CPF, esquecido no banco, seria uma barreira entre clínicas. */

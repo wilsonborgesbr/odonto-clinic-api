@@ -74,6 +74,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login/selecionar-clinica").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/register-clinica").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/clinica-disponivel").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/recuperar-senha").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/validar-token").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/validar-codigo-recuperacao").permitAll()
