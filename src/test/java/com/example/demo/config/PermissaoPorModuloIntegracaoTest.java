@@ -47,8 +47,9 @@ class PermissaoPorModuloIntegracaoTest {
     private static final String ID = "000000000000000000000001";
 
     /** Só exigem login: cada um confere a permissão por dentro ou é do próprio usuário. */
+    /** /api/assinatura: o resumo é de todo logado e o resto é só de dono/sócio, conferido em AssinaturaFluxoIntegracaoTest. */
     private static final List<String> SEM_REGRA_DE_MODULO = List.of("/api/usuarios", "/api/dashboard", "/api/cadastros",
-            "/api/google-calendar", "/api/public");
+            "/api/google-calendar", "/api/public", "/api/assinatura");
 
     private record Rota(String metodo, String url, Set<PermissaoEnum> permissoes, boolean exigeTodas, boolean soDono) {
         boolean permite(Set<PermissaoEnum> efetivas) {

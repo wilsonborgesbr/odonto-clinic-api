@@ -1,6 +1,9 @@
 package com.example.demo.config;
 
 import com.example.demo.enums.PermissaoEnum;
+import com.example.demo.service.AssinaturaService;
+import com.example.demo.service.PlanoLimiteService;
+import com.example.demo.service.RelogioAssinatura;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +47,15 @@ public class SecurityConfig {
     @Autowired
     private SecurityFilter securityFilter;
 
+    @Autowired
+    private AssinaturaService assinaturaService;
+
+    @Autowired
+    private PlanoLimiteService planoLimiteService;
+
+    @Autowired
+    private RelogioAssinatura relogioAssinatura;
+
     @Value("${app.cors.allowed-origins}")
     private List<String> origensPermitidas;
 
@@ -72,6 +84,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/google-calendar/callback").permitAll()
                         // Notificações do Google Calendar (autenticadas pelos cabeçalhos X-Goog-*)
                         .requestMatchers(HttpMethod.POST, "/api/public/webhooks/google-calendar").permitAll()
+                        // Eventos de cobrança do Asaas (autenticados pelo cabeçalho asaas-access-token)
+                        .requestMatchers(HttpMethod.POST, "/api/public/webhooks/asaas").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/agendamentos/**").hasAuthority(AGENDAMENTOS)
@@ -112,6 +126,9 @@ public class SecurityConfig {
                                 new ResponseStatusException(HttpStatus.FORBIDDEN, "Sem permissão para acessar este recurso."))))
                 // Adicionamos nosso filtro antes do filtro padrão do Spring Security
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
+                // Depois de autenticar: clínica com assinatura bloqueada recebe 402 (não é um @Component, para não rodar duas vezes)
+                .addFilterAfter(new AssinaturaFilter(assinaturaService, planoLimiteService, relogioAssinatura, resolvedorDeErros),
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

@@ -48,6 +48,10 @@ class EmailUsuarioTest {
     private ConfirmacaoEmailService confirmacaoEmailService;
     @Mock
     private ConviteUsuarioService conviteUsuarioService;
+    @Mock
+    private com.example.demo.service.PlanoLimiteService planoLimiteService;
+    @Mock
+    private com.example.demo.service.AssinaturaService assinaturaService;
 
     @InjectMocks
     private UsuarioController usuarioController;

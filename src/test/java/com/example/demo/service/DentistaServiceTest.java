@@ -36,6 +36,9 @@ class DentistaServiceTest {
     @Mock
     private DentistaRepository dentistaRepository;
 
+    @Mock
+    private PlanoLimiteService planoLimiteService;
+
     @InjectMocks
     private DentistaService dentistaService;
 

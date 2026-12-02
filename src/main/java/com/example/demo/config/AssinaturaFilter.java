@@ -1,0 +1,97 @@
+package com.example.demo.config;
+
+import com.example.demo.enums.StatusAssinaturaEnum;
+import com.example.demo.model.Assinatura;
+import com.example.demo.model.User;
+import com.example.demo.service.AssinaturaService;
+import com.example.demo.service.PlanoLimiteService;
+import com.example.demo.service.RelogioAssinatura;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import java.io.IOException;
+import java.util.Set;
+
+/**
+ * Bloqueio por assinatura, separado do {@code Clinica.ativo}: com a cobrança em aberto o dono continua logando para
+ * pagar. Rotas operacionais respondem 402 (o frontend não desloga com 402); sessão e assinatura seguem liberadas.
+ * Também barra, com 403 e mensagem, os módulos que o plano contratado não inclui.
+ */
+public class AssinaturaFilter extends OncePerRequestFilter {
+
+    static final String MSG_TRIAL_EXPIRADO = "Seu período de teste terminou. Escolha um plano para continuar usando o Bokka.";
+    static final String MSG_SUSPENSA = "O acesso da clínica está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
+    static final String MSG_CANCELADA = "A assinatura desta clínica está cancelada. Assine um plano para reativar o acesso.";
+
+    private static final Set<String> LIBERADAS = Set.of("/api/usuarios/me", "/api/usuarios/me/preferences");
+    private static final String[] PREFIXOS_LIBERADOS = {"/api/assinatura", "/api/public/webhooks"};
+
+    private final AssinaturaService assinaturaService;
+    private final PlanoLimiteService planoLimiteService;
+    private final RelogioAssinatura relogio;
+    private final HandlerExceptionResolver resolvedorDeErros;
+
+    public AssinaturaFilter(AssinaturaService assinaturaService, PlanoLimiteService planoLimiteService, RelogioAssinatura relogio,
+                            HandlerExceptionResolver resolvedorDeErros) {
+        this.assinaturaService = assinaturaService;
+        this.planoLimiteService = planoLimiteService;
+        this.relogio = relogio;
+        this.resolvedorDeErros = resolvedorDeErros;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        if (auth == null || !(auth.getPrincipal() instanceof User user) || !caminho.startsWith("/api/") || liberada(caminho)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        Assinatura assinatura = assinaturaService.vigente(user.getClinicaId());
+        StatusAssinaturaEnum status = assinatura.statusEfetivo(relogio.hoje());
+        if (status.bloqueiaAcesso()) {
+            recusar(request, response, HttpStatus.PAYMENT_REQUIRED, mensagem(status));
+            return;
+        }
+        String foraDoPlano = planoLimiteService.moduloBloqueado(assinatura, caminho, request.getMethod());
+        if (foraDoPlano != null) {
+            recusar(request, response, HttpStatus.FORBIDDEN, foraDoPlano);
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+
+    private void recusar(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String mensagem) {
+        resolvedorDeErros.resolveException(request, response, null, new ResponseStatusException(status, mensagem));
+    }
+
+    private static boolean liberada(String caminho) {
+        if (LIBERADAS.contains(caminho)) {
+            return true;
+        }
+        for (String prefixo : PREFIXOS_LIBERADOS) {
+            if (caminho.equals(prefixo) || caminho.startsWith(prefixo + "/")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String mensagem(StatusAssinaturaEnum status) {
+        return switch (status) {
+            case TRIAL_EXPIRADO -> MSG_TRIAL_EXPIRADO;
+            case SUSPENSA -> MSG_SUSPENSA;
+            default -> MSG_CANCELADA;
+        };
+    }
+}

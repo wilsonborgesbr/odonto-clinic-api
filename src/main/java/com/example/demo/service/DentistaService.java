@@ -26,10 +26,14 @@ public class DentistaService {
     @Autowired
     private ConexaoGoogleService conexaoGoogleService;
 
+    @Autowired
+    private PlanoLimiteService planoLimiteService;
+
     public Dentista criar(Dentista dentista) {
         FormatadorTexto.normalizar(dentista);
         String clinicaId = AuthContextHelper.currentClinicaId();
         validarDuplicidade(dentista, null, clinicaId);
+        planoLimiteService.exigirVagaDentista(clinicaId);
 
         dentista.setId(null);
         dentista.setClinicaId(clinicaId);
@@ -131,9 +135,13 @@ public class DentistaService {
     /** Só proprietário ou sócio: reativar devolve o acesso de quem está vinculado ao cadastro. */
     public Dentista reativar(String id) {
         exigirDono("reativar");
+        String clinicaId = AuthContextHelper.currentClinicaId();
         Dentista d = dentistaRepository
-                .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
+                .findByIdAndClinicaId(id, clinicaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dentista não encontrado."));
+        if (!Boolean.TRUE.equals(d.getAtivo())) {
+            planoLimiteService.exigirVagaDentista(clinicaId);
+        }
         d.setAtivo(true);
         d.setUpdatedAt(LocalDateTime.now());
         return dentistaRepository.save(d);

@@ -15,6 +15,7 @@ import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthContextHelper;
 import com.example.demo.service.ConviteUsuarioService;
+import com.example.demo.service.PlanoLimiteService;
 import com.example.demo.service.UserLookupService;
 import com.example.demo.service.VinculoUsuarioService;
 import com.example.demo.util.FormatadorTexto;
@@ -68,6 +69,9 @@ public class UsuarioController {
 
     @Autowired
     private VinculoUsuarioService vinculoUsuarioService;
+
+    @Autowired
+    private PlanoLimiteService planoLimiteService;
 
     /**
      * Só proprietário ou sócio concede a integração com o Google Calendar. Vale também para o que chega por
@@ -218,6 +222,7 @@ public class UsuarioController {
                 .build();
 
         exigirDonoParaConceder(ator, EnumSet.noneOf(PermissaoEnum.class), novo.permissoesEfetivas());
+        planoLimiteService.exigirVagaUsuario(clinicaId);
 
         conviteUsuarioService.registrarEnvio(clinicaId, null);
         User salvo = salvar(novo);
@@ -395,6 +400,9 @@ public class UsuarioController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
 
         exigirDonoParaAlterarSocio(AuthContextHelper.currentUser(), user);
+        if (!Boolean.TRUE.equals(user.getAtivo())) {
+            planoLimiteService.exigirVagaUsuario(clinicaId);
+        }
 
         user.setAtivo(true);
         user.setUpdatedAt(LocalDateTime.now());
