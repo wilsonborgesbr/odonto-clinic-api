@@ -1,5 +1,6 @@
 package com.example.demo.exception;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +80,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatusCode()).body(erro);
     }
 
+    /** Fora do plano: mesma resposta 403 de sempre, mais o {@code codigo} estável para o frontend não depender do texto. */
+    @ExceptionHandler(ForaDoPlanoException.class)
+    public ResponseEntity<ErroPadrao> handleForaDoPlano(ForaDoPlanoException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErroPadrao(LocalDateTime.now(), HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(), ex.getReason(), request.getRequestURI(), ForaDoPlanoException.CODIGO));
+    }
+
     /** A mensagem do Mongo traz coleção, índice e os valores: nunca vai para a resposta. */
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<ErroPadrao> handleDuplicateKey(DuplicateKeyException ex, HttpServletRequest request) {
@@ -116,12 +124,17 @@ public class GlobalExceptionHandler {
                 .body(new ErroPadrao(LocalDateTime.now(), status.value(), status.getReasonPhrase(), mensagem, request.getRequestURI()));
     }
 
-    // Record para a resposta padrão de erro
+    /** Resposta padrão de erro. {@code codigo} só aparece quando há um código estável (ex.: FORA_DO_PLANO). */
     public record ErroPadrao(
             LocalDateTime timestamp,
             int status,
             String erro,
             Object mensagem,
-            String path
-    ) {}
+            String path,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String codigo
+    ) {
+        public ErroPadrao(LocalDateTime timestamp, int status, String erro, Object mensagem, String path) {
+            this(timestamp, status, erro, mensagem, path, null);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package com.example.demo.config;
 
 import com.example.demo.enums.StatusAssinaturaEnum;
+import com.example.demo.exception.ForaDoPlanoException;
 import com.example.demo.model.Assinatura;
 import com.example.demo.model.User;
 import com.example.demo.service.AssinaturaService;
@@ -60,19 +61,19 @@ public class AssinaturaFilter extends OncePerRequestFilter {
         Assinatura assinatura = assinaturaService.vigente(user.getClinicaId());
         StatusAssinaturaEnum status = assinatura.statusEfetivo(relogio.hoje());
         if (status.bloqueiaAcesso()) {
-            recusar(request, response, HttpStatus.PAYMENT_REQUIRED, mensagem(status));
+            recusar(request, response, new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, mensagem(status)));
             return;
         }
         String foraDoPlano = planoLimiteService.moduloBloqueado(assinatura, caminho, request.getMethod());
         if (foraDoPlano != null) {
-            recusar(request, response, HttpStatus.FORBIDDEN, foraDoPlano);
+            recusar(request, response, new ForaDoPlanoException(foraDoPlano));
             return;
         }
         chain.doFilter(request, response);
     }
 
-    private void recusar(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String mensagem) {
-        resolvedorDeErros.resolveException(request, response, null, new ResponseStatusException(status, mensagem));
+    private void recusar(HttpServletRequest request, HttpServletResponse response, ResponseStatusException erro) {
+        resolvedorDeErros.resolveException(request, response, null, erro);
     }
 
     private static boolean liberada(String caminho) {

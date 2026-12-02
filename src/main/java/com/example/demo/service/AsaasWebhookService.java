@@ -173,8 +173,10 @@ public class AsaasWebhookService {
             if (mongoTemplate.findAndModify(query, update, AsaasWebhookEvento.class) != null) {
                 return Reivindicacao.PROCESSAR;
             }
+            // ERRO aqui é a outra entrega falhando entre a nossa tentativa de retomar e esta leitura: não está concluído
             boolean concluido = eventoRepository.findByEventId(eventId)
-                    .map(ev -> !AsaasWebhookEvento.PROCESSANDO.equals(ev.getResultado()))
+                    .map(ev -> !AsaasWebhookEvento.PROCESSANDO.equals(ev.getResultado())
+                            && !AsaasWebhookEvento.ERRO.equals(ev.getResultado()))
                     .orElse(false);
             return concluido ? Reivindicacao.CONCLUIDO : Reivindicacao.EM_ANDAMENTO;
         }

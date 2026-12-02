@@ -38,6 +38,36 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
 
     @Autowired DentistaRepository dentistaRepository;
 
+    private void foraDoPlano(MockHttpServletResponse r, String mensagem) throws Exception {
+        erro(r, 403, mensagem);
+        assertEquals("FORA_DO_PLANO", json(r).get("codigo").asString(), r.getContentAsString());
+    }
+
+    @Test
+    void demaisErrosNaoTrazemCodigo() throws Exception {
+        Clinica c = clinica();
+        ativa(c, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + c.getId(), HOJE.plusDays(10));
+        User dono = usuario(c, RoleEnum.PROPRIETARIO);
+        dentistasAtivos(c, 2);
+        MockHttpServletResponse rebaixar = chamar(HttpMethod.POST, "/api/assinatura/assinar", dono,
+                pedido(PlanoEnum.START, CicloAssinaturaEnum.MENSAL));
+        assertEquals(400, rebaixar.getStatus());
+        assertFalse(json(rebaixar).has("codigo"), rebaixar.getContentAsString());
+
+        User semEstoque = userRepository.save(User.builder().name("R").email(UUID.randomUUID() + "@teste.com").password("x")
+                .clinicaId(c.getId()).role(RoleEnum.RECEPCIONISTA).permissoes(java.util.EnumSet.of(com.example.demo.enums.PermissaoEnum.DASHBOARD))
+                .ativo(true).build());
+        MockHttpServletResponse semPermissao = get("/api/estoque", semEstoque);
+        erro(semPermissao, 403, "Sem permissão para acessar este recurso.");
+        assertFalse(json(semPermissao).has("codigo"));
+
+        Clinica vencida = clinica();
+        assinatura(vencida, b -> b.status(StatusAssinaturaEnum.TRIAL).trialFim(HOJE.minusDays(1)));
+        MockHttpServletResponse bloqueada = get("/api/pacientes", usuario(vencida, RoleEnum.PROPRIETARIO));
+        assertEquals(402, bloqueada.getStatus());
+        assertFalse(json(bloqueada).has("codigo"));
+    }
+
     private MockHttpServletResponse novoDentista(User dono) throws Exception {
         String cro = "CRO-SP " + ThreadLocalRandom.current().nextInt(10000, 99999);
         return chamar(HttpMethod.POST, "/api/dentistas", dono,
@@ -93,16 +123,16 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
         String limiteUsuarios = "O plano Start permite até 2 usuários ativos. Para cadastrar mais, mude para o plano Pro.";
 
         criados(1, () -> novoDentista(dono));
-        erro(novoDentista(dono), 403, limiteDentistas);
+        foraDoPlano(novoDentista(dono), limiteDentistas);
         Dentista parado = dentistaInativo(c);
-        erro(chamar(HttpMethod.PATCH, "/api/dentistas/" + parado.getId() + "/reativar", dono, null), 403, limiteDentistas);
+        foraDoPlano(chamar(HttpMethod.PATCH, "/api/dentistas/" + parado.getId() + "/reativar", dono, null), limiteDentistas);
         assertFalse(dentistaRepository.findById(parado.getId()).orElseThrow().getAtivo());
         assertEquals(1, dentistaRepository.countByClinicaIdAndAtivoTrue(c.getId()));
 
         criados(1, () -> novoUsuario(dono));
-        erro(novoUsuario(dono), 403, limiteUsuarios);
+        foraDoPlano(novoUsuario(dono), limiteUsuarios);
         User saiu = inativo(c);
-        erro(chamar(HttpMethod.PATCH, "/api/usuarios/" + saiu.getId() + "/reativar", dono, null), 403, limiteUsuarios);
+        foraDoPlano(chamar(HttpMethod.PATCH, "/api/usuarios/" + saiu.getId() + "/reativar", dono, null), limiteUsuarios);
         assertFalse(userRepository.findById(saiu.getId()).orElseThrow().getAtivo());
         assertEquals(2, userRepository.countByClinicaIdAndAtivoTrue(c.getId()));
 
@@ -125,11 +155,11 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
         ativa(c, PlanoEnum.START, CicloAssinaturaEnum.ANUAL, "sub_" + c.getId(), HOJE.plusDays(100));
         User dono = usuario(c, RoleEnum.PROPRIETARIO);
 
-        erro(get("/api/estoque", dono), 403, ESTOQUE);
-        erro(get("/api/estoque/abaixo-minimo", dono), 403, ESTOQUE);
-        erro(chamar(HttpMethod.POST, "/api/estoque", dono, "{\"nomeMaterial\":\"Luva\"}"), 403, ESTOQUE);
-        erro(get("/api/google-calendar/auth-url", dono), 403, GOOGLE);
-        erro(chamar(HttpMethod.POST, "/api/google-calendar/sincronizar", dono, null), 403, GOOGLE);
+        foraDoPlano(get("/api/estoque", dono), ESTOQUE);
+        foraDoPlano(get("/api/estoque/abaixo-minimo", dono), ESTOQUE);
+        foraDoPlano(chamar(HttpMethod.POST, "/api/estoque", dono, "{\"nomeMaterial\":\"Luva\"}"), ESTOQUE);
+        foraDoPlano(get("/api/google-calendar/auth-url", dono), GOOGLE);
+        foraDoPlano(chamar(HttpMethod.POST, "/api/google-calendar/sincronizar", dono, null), GOOGLE);
 
         // A tela de Configurações precisa ver a conexão para oferecer o Desconectar
         assertEquals(200, get("/api/google-calendar/status", dono).getStatus());
@@ -147,9 +177,9 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
         User dono = usuario(c, RoleEnum.PROPRIETARIO);
 
         criados(3, () -> novoDentista(dono));
-        erro(novoDentista(dono), 403, "O plano Pro permite até 3 dentistas ativos. Para cadastrar mais, mude para o plano Master.");
+        foraDoPlano(novoDentista(dono), "O plano Pro permite até 3 dentistas ativos. Para cadastrar mais, mude para o plano Master.");
         criados(4, () -> novoUsuario(dono));
-        erro(novoUsuario(dono), 403, "O plano Pro permite até 5 usuários ativos. Para cadastrar mais, mude para o plano Master.");
+        foraDoPlano(novoUsuario(dono), "O plano Pro permite até 5 usuários ativos. Para cadastrar mais, mude para o plano Master.");
         assertEquals(200, get("/api/estoque", dono).getStatus());
         assertEquals(200, get("/api/google-calendar/status", dono).getStatus());
     }
@@ -193,8 +223,8 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
         for (Clinica c : List.of(atrasada, saindo)) {
             User dono = usuario(c, RoleEnum.PROPRIETARIO);
             criados(1, () -> novoDentista(dono));
-            assertEquals(403, novoDentista(dono).getStatus());
-            erro(get("/api/estoque", dono), 403, ESTOQUE);
+            foraDoPlano(novoDentista(dono), "O plano Start permite até 1 dentista ativo. Para cadastrar mais, mude para o plano Pro.");
+            foraDoPlano(get("/api/estoque", dono), ESTOQUE);
         }
     }
 

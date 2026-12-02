@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
 /**
@@ -108,6 +109,31 @@ class AsaasWebhookFalhaDeBancoTest extends AssinaturaTestBase {
         assertEquals(AsaasWebhookEvento.ERRO, eventoRepository.findByEventId(eventId).orElseThrow().getResultado());
 
         assertEquals(200, webhook(corpo).getStatus());
+        assertEquals(HOJE.plusMonths(1), de(c).getAcessoPagoAte());
+        assertEquals(AsaasWebhookEvento.PROCESSADO, eventoRepository.findByEventId(eventId).orElseThrow().getResultado());
+    }
+
+    /**
+     * Duas entregas ao mesmo tempo: a segunda tenta retomar enquanto a primeira ainda está PROCESSANDO (não retoma) e,
+     * antes de ela ler o registro, a primeira falha e marca ERRO. A segunda não pode responder 200 como se estivesse concluído.
+     */
+    @Test
+    void erroGravadoNoMeioDaCorrida_NaoERespondidoComoConcluido() throws Exception {
+        Clinica c = clinica();
+        String sub = "sub_" + UUID.randomUUID();
+        ativa(c, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, sub, HOJE.minusDays(1));
+        String eventId = "evt_" + UUID.randomUUID();
+        String corpo = evento(eventId, "PAYMENT_RECEIVED", pagamento("pay_" + eventId, sub, "cus_" + c.getId(), HOJE, HOJE));
+        eventoRepository.save(AsaasWebhookEvento.builder().eventId(eventId).resultado(AsaasWebhookEvento.ERRO)
+                .recebidoEm(relogio.agora()).build());
+
+        // A tentativa de retomar perde a corrida (viu PROCESSANDO); quando lê o registro, ele já está em ERRO
+        doReturn(null).doCallRealMethod().when(mongoEspiao)
+                .findAndModify(any(Query.class), any(UpdateDefinition.class), eq(AsaasWebhookEvento.class));
+        assertEquals(409, webhook(corpo).getStatus());
+        assertEquals(HOJE.minusDays(1), de(c).getAcessoPagoAte());
+
+        assertEquals(200, webhook(corpo).getStatus(), "a reentrega retoma o ERRO");
         assertEquals(HOJE.plusMonths(1), de(c).getAcessoPagoAte());
         assertEquals(AsaasWebhookEvento.PROCESSADO, eventoRepository.findByEventId(eventId).orElseThrow().getResultado());
     }

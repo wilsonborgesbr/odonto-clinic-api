@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.enums.PlanoEnum;
+import com.example.demo.exception.ForaDoPlanoException;
 import com.example.demo.model.Assinatura;
 import com.example.demo.repository.AssinaturaRepository;
 import com.example.demo.repository.DentistaRepository;
@@ -51,7 +52,7 @@ public class PlanoLimiteService {
         PlanoEnum plano = planoComLimites(clinicaId);
         Integer limite = plano == null ? null : plano.limiteDentistas();
         if (limite != null && dentistaRepository.countByClinicaIdAndAtivoTrue(clinicaId) >= limite) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "O plano " + plano.nome() + " permite até "
+            throw new ForaDoPlanoException("O plano " + plano.nome() + " permite até "
                     + quantidade(limite, "dentista ativo", "dentistas ativos") + sugestao(plano));
         }
     }
@@ -61,7 +62,7 @@ public class PlanoLimiteService {
         PlanoEnum plano = planoComLimites(clinicaId);
         Integer limite = plano == null ? null : plano.limiteUsuarios();
         if (limite != null && userRepository.countByClinicaIdAndAtivoTrue(clinicaId) >= limite) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "O plano " + plano.nome() + " permite até "
+            throw new ForaDoPlanoException("O plano " + plano.nome() + " permite até "
                     + quantidade(limite, "usuário ativo", "usuários ativos") + sugestao(plano));
         }
     }
