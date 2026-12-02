@@ -321,18 +321,8 @@ section[id], article[id] { scroll-margin-top: 24px; }
 .s-cta h2.tit > span { display: block; }
 .s-cta h2.tit > .t2 { display: table; margin-inline: auto; }
 .s-cta h2.tit .t3 { display: inline; }
-html[data-titulo="atual"] .tit .t1 { color: var(--tinta); }
-html[data-titulo="atual"] .tit .t2 { color: var(--branco); }
-html[data-titulo="serifa"] .tit .t1 { color: var(--branco); }
-html[data-titulo="serifa"] .tit .t2 { font-family: "Newsreader", Georgia, serif; font-style: italic; font-weight: 500; color: var(--dentina); letter-spacing: -0.02em; font-size: 1.06em; line-height: .98; }
-html[data-titulo="marca"] .tit .t1 { color: var(--tinta); }
-html[data-titulo="marca"] .tit { line-height: 1.16; }
-html[data-titulo="marca"] .tit .t2 { color: var(--branco); background: var(--azul-fundo); padding: .02em .14em .04em; border-radius: .12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-html[data-titulo="sorriso"] .tit .t1, html[data-titulo="sorriso"] .tit .t2 { color: var(--branco); }
-html[data-titulo="sorriso"] .tit .t3 { color: var(--dentina); }
-html[data-titulo="sorriso"] .tit .t-sorriso { display: block; }
-html[data-titulo="sorriso"] h1.tit { margin-bottom: 36px; }
-html[data-titulo="sorriso"] .s-cta h2.tit { margin-bottom: 18px; }
+.tit .t1 { color: var(--tinta); }
+.tit .t2 { color: var(--branco); }
 .s-tabs { display: flex; justify-content: center; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 32px; padding: 4px; border-radius: 999px; background: #F1F5F9; overflow-x: auto; scrollbar-width: none; }
 .s-tabs::-webkit-scrollbar { display: none; }
 .s-tabs [role="tab"] { flex: none; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent; color: var(--tinta-2); font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; transition: background-color .2s var(--saida), color .2s var(--saida), box-shadow .2s var(--saida); }
