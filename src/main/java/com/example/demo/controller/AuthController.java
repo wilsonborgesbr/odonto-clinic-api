@@ -26,6 +26,7 @@ import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthContextHelper;
 import com.example.demo.util.FormatadorTexto;
 import com.example.demo.util.LimiteSenha;
+import com.example.demo.service.AssinaturaService;
 import com.example.demo.service.AuthTokenService;
 import com.example.demo.service.ConfirmacaoEmailService;
 import com.example.demo.service.ConviteUsuarioService;
@@ -77,6 +78,9 @@ public class AuthController {
 
     @Autowired
     private AuthTokenService authTokenService;
+
+    @Autowired
+    private AssinaturaService assinaturaService;
 
     /**
      * Login: (clinicaCodigo + email + senha). O código da clínica identifica o tenant; o email é único dentro
@@ -135,7 +139,7 @@ public class AuthController {
     }
 
     /**
-     * Auto-cadastro de nova clínica. Cria a Clínica + primeiro User (PROPRIETARIO)
+     * Auto-cadastro de nova clínica. Cria a Clínica + teste grátis de 7 dias + primeiro User (PROPRIETARIO)
      * numa única chamada. Único endpoint público de escrita além do login.
      */
     @PostMapping("/register-clinica")
@@ -165,6 +169,13 @@ public class AuthController {
             salva = clinicaRepository.save(clinica);
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código de clínica já em uso.");
+        }
+        // Sem assinatura a clínica seria tratada como cortesia: se o teste grátis não grava, o cadastro não fica
+        try {
+            assinaturaService.iniciarTrial(salva.getId());
+        } catch (RuntimeException e) {
+            clinicaRepository.deleteById(salva.getId());
+            throw e;
         }
 
         String encrypted = new BCryptPasswordEncoder().encode(data.getAdminPassword());

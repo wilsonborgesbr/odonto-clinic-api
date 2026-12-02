@@ -451,6 +451,17 @@ public class ConexaoGoogleService {
         return true;
     }
 
+    /** A clínica passou para um plano sem Google Agenda: pausa toda conexão ativa dela. Devolve quantas foram pausadas. */
+    public int pausarDaClinica(String clinicaId) {
+        int pausadas = 0;
+        for (GoogleCalendarConexao conexao : conexaoRepository.findByClinicaId(clinicaId)) {
+            if (conexao.getSyncStatus() == SyncStatusGoogleEnum.ATIVO && pausar(clinicaId, conexao.getUserId())) {
+                pausadas++;
+            }
+        }
+        return pausadas;
+    }
+
     /** Cadastro de funcionário inativado: desconecta todos os usuários vinculados a ele. Nunca lança. */
     public void desconectarDoFuncionario(String clinicaId, String funcionarioId) {
         desconectarVinculados(clinicaId, () -> userRepository.findByClinicaIdAndFuncionarioId(clinicaId, funcionarioId));
