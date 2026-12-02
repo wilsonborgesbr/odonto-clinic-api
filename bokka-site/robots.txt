@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bokka.com.br/sitemap.xml

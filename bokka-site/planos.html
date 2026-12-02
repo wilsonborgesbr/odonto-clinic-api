@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="pt-BR" data-titulo="serifa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planos e preços · Bokka</title>
+<meta name="description" content="Planos do Bokka para consultório e clínica odontológica: Start, Pro e Master, com tabela comparativa de recursos. Teste 7 dias grátis.">
+<link rel="canonical" href="https://bokka.com.br/planos">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" sizes="48x48" href="/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<meta name="theme-color" content="#2A6BF2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bokka">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Planos e preços · Bokka">
+<meta property="og:description" content="Planos do Bokka para consultório e clínica odontológica: Start, Pro e Master, com tabela comparativa de recursos. Teste 7 dias grátis.">
+<meta property="og:url" content="https://bokka.com.br/planos">
+<meta property="og:image" content="https://bokka.com.br/assets/og-bokka.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bokka, sistema de gestão para clínicas odontológicas">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Schibsted+Grotesk:wght@700;800&family=Newsreader:ital,opsz,wght@1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/gsap.min.js" defer></script>
+<style>
+.pg-planos .s-planos { padding-top: 48px; }
+.s-comp-sec { padding: 24px 32px 96px; }
+.s-comp { width: 100%; max-width: 1040px; margin: 0 auto; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+.s-comp th, .s-comp td { padding: 14px 16px; border-bottom: 1px solid var(--borda); text-align: center; vertical-align: middle; }
+.s-comp tbody th[scope="row"] { text-align: left; font-weight: 500; color: var(--tinta-2); line-height: 1.45; }
+.s-comp .s-selo-plano { margin-left: 6px; }
+.s-comp thead th { position: sticky; top: 0; z-index: 2; background: var(--branco); border-bottom: 1.5px solid var(--borda-forte); padding: 18px 12px 16px; vertical-align: bottom; transition: top .3s var(--saida); }
+.s-comp-canto { width: 40%; }
+.s-comp-plano { width: 20%; }
+.s-comp-nome { display: block; font-family: "Schibsted Grotesk", var(--ui); font-size: 20px; font-weight: 800; color: var(--tinta); }
+.s-comp-rec { display: inline-flex; align-items: center; height: 22px; margin-bottom: 6px; padding: 0 9px; border-radius: 999px; background: var(--azul); color: var(--branco); font-size: 12px; font-weight: 700; }
+.s-comp-preco { display: block; margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.s-comp-preco small { font-size: 13px; font-weight: 500; color: var(--tinta-3); }
+.s-comp-anual { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--tinta-3); }
+.s-comp .s-comp-pro { background: var(--azul-suave); }
+.s-comp thead .s-comp-pro { background: var(--azul-suave); border-radius: 16px 16px 0 0; }
+.s-comp-grupo th { padding: 28px 16px 10px; text-align: left; font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--tinta); border-bottom: 1.5px solid var(--borda-forte); background: var(--branco); }
+.s-comp-sim { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--azul); color: var(--branco); vertical-align: middle; }
+.s-comp-sim svg { width: 14px; height: 14px; }
+.s-comp-nao { display: inline-block; width: 14px; height: 2px; border-radius: 2px; background: var(--tinta-3); vertical-align: middle; }
+.s-comp-txt { font-weight: 700; color: var(--tinta); }
+.s-comp-pe td { border-bottom: 0; padding-top: 20px; }
+.s-comp-pe .s-comp-pro { border-radius: 0 0 16px 16px; padding-bottom: 20px; }
+.s-comp-cta .btn { width: 100%; min-height: 48px; padding-inline: 10px; font-size: 15px; }
+.s-comp-nota { max-width: 1040px; margin: 24px auto 0; font-size: 15px; line-height: 1.55; color: var(--tinta-2); text-align: center; }
+.s-comp-nota a { color: var(--azul-forte); font-weight: 600; text-underline-offset: 4px; }
+@media (max-width: 860px) { html:has(body > header:not(.some)) .s-comp thead th, html:has(body > header:not(.some)) .s-comp thead { top: var(--alt-header, 68px); } }
+@media (max-width: 767px) {
+  .pg-planos .s-planos { padding-top: 32px; }
+  .s-comp-sec { padding: 8px 16px 64px; }
+  .s-comp, .s-comp thead, .s-comp tbody, .s-comp tfoot { display: block; }
+  .s-comp tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .s-comp th, .s-comp td { padding: 10px 6px; }
+  .s-comp .s-comp-canto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+  .s-comp thead { position: sticky; top: 0; z-index: 2; background: var(--branco); transition: top .3s var(--saida); }
+  .s-comp thead th { position: static; width: auto; padding: 12px 4px 10px; }
+  .s-comp thead .s-comp-pro { border-radius: 12px 12px 0 0; }
+  .s-comp-nome { font-size: 17px; }
+  .s-comp-rec, .s-comp-preco, .s-comp-anual { display: none; }
+  .s-comp tbody th[scope="row"] { grid-column: 1 / -1; padding: 14px 2px 4px; border-bottom: 0; font-size: 15px; font-weight: 600; color: var(--tinta); }
+  .s-comp tbody td { padding: 6px 4px 14px; }
+  .s-comp-grupo th { grid-column: 1 / -1; padding: 28px 2px 10px; }
+  .s-comp-pe { display: none; }
+  .s-comp-nota a { display: inline-flex; align-items: center; min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .s-comp thead, .s-comp thead th { transition: none; } }
+</style>
+</head>
+<body class="pg-planos">
+<header>
+  <nav class="nav" aria-label="Principal">
+    <a class="marca" href="/" aria-label="Bokka, página inicial"><img src="/assets/bokka-icone.svg" alt=""><img src="/assets/bokka-logotipo-escuro.svg" alt="Bokka"></a>
+    <div class="nav-links"><a href="/#funcionalidades">Funcionalidades</a><a href="/planos" aria-current="page">Planos</a><a href="/#integracoes">Integrações</a><a href="/#duvidas">Dúvidas frequentes</a></div>
+    <div class="nav-acoes"><a class="btn btn-texto" href="https://app.bokka.com.br/login">Entrar</a><a class="btn btn-claro" href="https://app.bokka.com.br/registro">Testar grátis</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-mobile" aria-label="Abrir menu"><span class="ic-abre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></span><span class="ic-fecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+  </nav>
+  <nav class="menu-mobile" id="menu-mobile" aria-label="Menu" hidden><a href="/#funcionalidades">Funcionalidades</a><a href="/planos" aria-current="page">Planos</a><a href="/#integracoes">Integrações</a><a href="/#duvidas">Dúvidas frequentes</a><hr><a class="menu-cta" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias</a></nav>
+</header>
+<main>
+<section class="pg-topo" aria-labelledby="planos-titulo">
+  <div class="pg-topo-in">
+    <nav class="pg-trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">/</span><span aria-current="page">Planos</span></nav>
+    <h1 id="planos-titulo">Um plano para cada momento, do consultório à clínica.</h1>
+    <p>Teste 7 dias grátis. Depois, escolha o plano que cabe na sua rotina.</p>
+  </div>
+</section>
+<section class="s-planos" id="planos" aria-labelledby="planos-titulo" data-ciclo="mensal">
+  <h2 class="sr-only">Escolha o seu plano</h2>
+    <div class="s-ciclo" role="group" aria-label="Forma de pagamento dos planos"><button type="button" data-ciclo="mensal" aria-pressed="true">Mensal</button><button type="button" data-ciclo="anual" aria-pressed="false">Anual <span class="s-ciclo-selo">2 meses grátis</span></button></div>
+  <p class="s-ciclo-aviso" aria-live="polite"></p>
+  <div class="s-planos-grade">
+    <div class="s-plano">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Start</h3></div>
+        <p class="s-plano-sub">Para consultório individual</p>
+      </div>
+      <p class="s-preco"><span class="s-moeda">R$</span><span class="s-valor" data-mensal="69,90" data-anual="59,90">69<span class="s-virg">,</span>90</span><span class="s-mes">/mês</span></p>
+      <div class="s-anual-area"><div class="s-anual-box"><span class="s-economia">Economize R$ 120 por ano</span><p class="s-anual-mes s-so-anual"><b>R$ 718,80</b> à vista por ano</p><p class="s-anual-total s-so-anual">No mensal: <s>R$ 838,80</s> por ano</p></div></div>
+      <p class="s-inclui">Inclui:</p>
+      <ul class="s-func-lista"><li data-movel="1"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>1 dentista</span></li><li data-movel="2"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>2 acessos no total</span></li><li data-movel="3"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Agenda, prontuário, odontograma e anamnese</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Confirmação por WhatsApp em 1 clique <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></span></li><li data-movel="4"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Controle de receitas e despesas</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Suporte por e-mail</span></li></ul>
+      <a class="btn s-plano-btn s-plano-btn-sec" href="https://app.bokka.com.br/registro?plano=start">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="s-plano s-plano-destaque">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Pro</h3><span class="s-recomendado">Recomendado</span></div>
+        <p class="s-plano-sub">Para a clínica com equipe</p>
+      </div>
+      <p class="s-preco"><span class="s-moeda">R$</span><span class="s-valor" data-mensal="119,90" data-anual="99,90">119<span class="s-virg">,</span>90</span><span class="s-mes">/mês</span></p>
+      <div class="s-anual-area"><div class="s-anual-box"><span class="s-economia">2 meses grátis</span><p class="s-anual-mes s-so-anual"><b>R$ 1.198,80</b> à vista por ano</p><p class="s-anual-total s-so-anual">No mensal: <s>R$ 1.438,80</s> por ano</p></div></div>
+      <p class="s-inclui">Tudo do Start, mais:</p>
+      <ul class="s-func-lista"><li data-movel="1"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Até 3 dentistas</span></li><li data-movel="2"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>5 acessos no total</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Controle de estoque, com aviso de mínimo e validade</span></li><li data-movel="4"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Sincronização com o Google Agenda, por dentista</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Fluxo de caixa</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Relatório de lucro (DRE) e comissões de dentistas parceiros <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></span></li><li data-movel="3"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Cobrança de pacientes por Pix, boleto e carnê</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Suporte prioritário no WhatsApp</span></li></ul>
+      <a class="btn btn-primario s-plano-btn" href="https://app.bokka.com.br/registro?plano=pro">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="s-plano">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Master</h3></div>
+        <p class="s-plano-sub">Para a clínica que está crescendo</p>
+      </div>
+      <p class="s-preco"><span class="s-moeda">R$</span><span class="s-valor" data-mensal="199,90" data-anual="169,90">199<span class="s-virg">,</span>90</span><span class="s-mes">/mês</span></p>
+      <div class="s-anual-area"><div class="s-anual-box"><span class="s-economia">Economize R$ 360 por ano</span><p class="s-anual-mes s-so-anual"><b>R$ 2.038,80</b> à vista por ano</p><p class="s-anual-total s-so-anual">No mensal: <s>R$ 2.398,80</s> por ano</p></div></div>
+      <p class="s-inclui">Tudo do Pro, mais:</p>
+      <ul class="s-func-lista"><li data-movel="1"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Dentistas ilimitados</span></li><li data-movel="2"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Acessos ilimitados</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Confirmação automática de consultas por WhatsApp <span class="s-selo s-selo-breve s-selo-plano">Em breve</span><small class="s-item-nota">O paciente responde no WhatsApp e a agenda atualiza sozinha.</small></span></li><li data-movel="3"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Relatórios de produtividade e rentabilidade</span></li><li data-movel="4"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Implantação guiada por videochamada</span></li></ul>
+      <a class="btn s-plano-btn s-plano-btn-sec" href="https://app.bokka.com.br/registro?plano=master">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="s-plano s-plano-redes" id="plano-redes">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Redes e Franquias</h3></div>
+        <p class="s-plano-sub">Solução corporativa sob medida</p>
+      </div>
+      <p class="s-preco s-preco-consulta"><span class="s-valor-texto">Sob consulta</span></p>
+      <div class="s-anual-area"><div class="s-redes-box"><span class="s-redes-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></span><p class="s-redes-tit">Migração assistida e suporte dedicado</p><p class="s-redes-linha">Condições sob medida para o contrato anual da sua rede.</p></div></div>
+      <p class="s-inclui">Inclui:</p>
+      <ul class="s-func-lista"><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Proposta para várias unidades</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Condições sob medida para a rede</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Atendimento direto com a equipe Bokka</span></li></ul>
+      <a class="btn s-plano-btn s-plano-btn-sec" href="/suporte">Fale com um especialista<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></a>
+    </div>
+    <p class="s-comparar"><a href="#comparar">Comparar todos os planos na tabela <span class="nw">detalhada<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></a></p>
+    <p class="s-planos-nota">Teste grátis sem cartão de crédito. No plano anual, o pagamento é único e à vista (Pix, cartão ou boleto), sem parcelamento, com contrato de 12 meses.</p>
+    <div class="s-dados" aria-labelledby="dados-titulo">
+      <h3 id="dados-titulo">Seus dados, sob seu controle</h3>
+      <ul>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><div><b>Permissões por cargo e usuário</b><p>Perfis prontos para dentista, recepção e equipe, com ajuste fino de acessos por usuário.</p></div></li>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><div><b>Histórico que não se perde</b><p>Cada registro do odontograma fica guardado, atendimento após atendimento.</p></div></li>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span><div><b>Registro do caixa</b><p>Cada entrada e saída gravada com data.</p></div></li>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></span><div><b>Seus dados são seus</b><p>Se cancelar, você tem um prazo para solicitar a exportação dos seus dados.</p></div></li>
+      </ul>
+      <p class="s-dados-links"><a href="https://app.bokka.com.br/termos">Termos de uso</a> · <a href="https://app.bokka.com.br/privacidade">Política de privacidade</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="s-comp-sec" id="comparar" aria-labelledby="comparar-titulo">
+  <header class="s-cab"><h2 id="comparar-titulo">Compare os planos, recurso por recurso</h2>
+  <p>Tudo o que vem em cada plano, linha por linha. Itens marcados “Em breve” ainda estão em desenvolvimento.</p></header>
+  <table class="s-comp" role="table" aria-labelledby="comparar-titulo">
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col" class="s-comp-canto"><span class="sr-only">Recurso</span></th><th role="columnheader" scope="col" class="s-comp-plano"><span class="s-comp-nome">Start</span><span class="s-comp-preco">R$ 69,90<small>/mês</small></span><span class="s-comp-anual">ou R$ 59,90/mês no anual</span></th><th role="columnheader" scope="col" class="s-comp-plano s-comp-pro"><span class="s-comp-rec">Recomendado</span><span class="s-comp-nome">Pro</span><span class="s-comp-preco">R$ 119,90<small>/mês</small></span><span class="s-comp-anual">ou R$ 99,90/mês no anual</span></th><th role="columnheader" scope="col" class="s-comp-plano"><span class="s-comp-nome">Master</span><span class="s-comp-preco">R$ 199,90<small>/mês</small></span><span class="s-comp-anual">ou R$ 169,90/mês no anual</span></th></tr></thead>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Equipe e acessos</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Dentistas</th><td role="cell"><span class="s-comp-txt">1</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-txt">Até 3</span></td><td role="cell"><span class="s-comp-txt">Ilimitados</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Acessos no total</th><td role="cell"><span class="s-comp-txt">2</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-txt">5</span></td><td role="cell"><span class="s-comp-txt">Ilimitados</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Permissões por cargo e usuário</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Agenda</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Agenda por dentista, com o status de cada consulta</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Horários livres à vista para encaixe</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Sincronização com o Google Agenda, por dentista</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Confirmação por WhatsApp em 1 clique <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Confirmação automática de consultas por WhatsApp <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Prontuário e odontograma</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Prontuário e anamnese</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Odontograma no padrão de cores clínico</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Procedimento ligado ao dente e às faces</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Histórico preservado a cada atendimento</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Financeiro</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Controle de receitas e despesas</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Registro do caixa, com data de cada entrada e saída</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Fluxo de caixa</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Cobrança de pacientes por Pix, boleto e carnê</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Relatório de lucro (DRE) e comissões de dentistas parceiros <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Relatórios de produtividade e rentabilidade</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Estoque</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Controle de estoque: aviso de estoque mínimo, validade, fornecedor e valor de compra</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Suporte e implantação</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Suporte por e-mail</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Suporte prioritário no WhatsApp</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Implantação guiada por videochamada</th><td role="cell"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-nao" aria-hidden="true"></span><span class="sr-only">Não incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tbody role="rowgroup">
+      <tr role="row" class="s-comp-grupo"><th role="rowheader" scope="rowgroup" colspan="4">Seus dados</th></tr>
+      <tr role="row"><th role="rowheader" scope="row">Exportação dos seus dados se cancelar</th><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell" class="s-comp-pro"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td><td role="cell"><span class="s-comp-sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="sr-only">Incluído</span></td></tr>
+    </tbody>
+    <tfoot role="rowgroup" class="s-comp-pe"><tr role="row"><td role="cell" class="s-comp-canto"></td><td role="cell" class="s-comp-cta"><a class="btn s-plano-btn-sec s-plano-btn" href="https://app.bokka.com.br/registro?plano=start" aria-label="Testar o plano Start grátis por 7 dias">Testar grátis</a></td><td role="cell" class="s-comp-cta s-comp-pro"><a class="btn btn-primario s-plano-btn" href="https://app.bokka.com.br/registro?plano=pro" aria-label="Testar o plano Pro grátis por 7 dias">Testar grátis</a></td><td role="cell" class="s-comp-cta"><a class="btn s-plano-btn-sec s-plano-btn" href="https://app.bokka.com.br/registro?plano=master" aria-label="Testar o plano Master grátis por 7 dias">Testar grátis</a></td></tr></tfoot>
+  </table>
+  <p class="s-comp-nota"><b>Redes e Franquias:</b> a proposta é personalizada sob consulta para várias unidades. <a href="#plano-redes">Veja o plano Redes e Franquias</a>.</p>
+</section>
+
+<section class="s-faq" id="duvidas" aria-labelledby="faq-titulo">
+  <header class="s-cab"><h2 id="faq-titulo">Dúvidas sobre os planos</h2></header>
+  <div class="s-faq-lista"><details class="s-faq-item" open><summary>Como funciona o teste grátis?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Você cria a conta direto no site e usa o Bokka completo por 7 dias. Não pedimos cartão de crédito para começar.</p></details><details class="s-faq-item"><summary>O que acontece depois dos 7 dias?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Se você assinar, continua de onde parou. Se não assinar, o acesso fica bloqueado até a assinatura, e seus dados não são apagados na hora.</p></details><details class="s-faq-item"><summary>Posso cancelar quando quiser?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Sim. O cancelamento vale ao fim do período que você já pagou, e você tem um prazo para pedir a exportação dos seus dados.</p></details><details class="s-faq-item"><summary>Quem da clínica pode usar o Bokka?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Quem assina cadastra os dentistas e os funcionários da clínica e define o que cada um pode ver e fazer no sistema.</p></details></div>
+</section>
+
+<section class="s-cta" aria-labelledby="cta-titulo">
+  <div class="s-cta-in">
+    <h2 id="cta-titulo" class="tit"><span class="t1">Menos papel na recepção.</span> <span class="t2">Mais tempo <span class="t3">na cadeira.<svg class="t-sorriso" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 4 C 25 22, 70 22, 97 3" fill="none" stroke="#10B981" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:.09em"/></svg></span></span></h2>
+    <p>Teste o Bokka na sua clínica por 7 dias, com tudo liberado.</p>
+    <a class="btn btn-claro s-cta-btn" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    <p class="s-cta-micro">Sem cartão de crédito. Cancele quando quiser.</p>
+  </div>
+</section>
+</main>
+
+<footer class="s-rodape">
+  <div class="s-rodape-in">
+    <div class="s-rodape-marca"><a class="marca" href="/" aria-label="Bokka, página inicial"><img src="/assets/bokka-icone.svg" alt=""><img src="/assets/bokka-logotipo.svg" alt="Bokka"></a>
+      <p>Gestão para consultórios e clínicas odontológicas.</p></div>
+    <nav aria-label="Rodapé" class="s-rodape-cols">
+      <div><h3>Produto</h3><a href="/#funcionalidades">Funcionalidades</a><a href="/planos" aria-current="page">Planos</a><a href="/#integracoes">Integrações</a><a href="/#duvidas">Dúvidas frequentes</a></div>
+      <div><h3>Conta</h3><a href="https://app.bokka.com.br/login">Entrar</a><a href="https://app.bokka.com.br/registro">Testar grátis</a><a href="/suporte">Suporte</a></div>
+      <div><h3>Legal</h3><a href="https://app.bokka.com.br/termos">Termos de uso</a><a href="https://app.bokka.com.br/privacidade">Política de privacidade</a></div>
+    </nav>
+  </div>
+  <div class="s-rodape-base"><span>© 2026 Bokka. Todos os direitos reservados.</span></div>
+</footer>
+
+<div class="barra-cta" role="region" aria-label="Teste grátis"><a class="btn btn-primario" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias</a></div>
+<script>
+(() => {
+  const h = document.querySelector("body > header");
+  if (!h) return;
+  const mede = () => document.documentElement.style.setProperty("--alt-header", h.offsetHeight + "px");
+  mede();
+  addEventListener("resize", mede);
+})();
+</script>
+<script src="/assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="pt-BR" data-titulo="serifa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bokka · Sistema para clínica e consultório odontológico</title>
+<meta name="description" content="Agenda, prontuário com odontograma, financeiro e estoque da clínica odontológica num lugar só. Teste grátis por 7 dias, sem cartão de crédito.">
+<link rel="canonical" href="https://bokka.com.br/">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" sizes="48x48" href="/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<meta name="theme-color" content="#2A6BF2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bokka">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Bokka · Sistema para clínica e consultório odontológico">
+<meta property="og:description" content="Agenda, prontuário com odontograma, financeiro e estoque da clínica odontológica num lugar só. Teste grátis por 7 dias, sem cartão de crédito.">
+<meta property="og:url" content="https://bokka.com.br/">
+<meta property="og:image" content="https://bokka.com.br/assets/og-bokka.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bokka, sistema de gestão para clínicas odontológicas">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Schibsted+Grotesk:wght@700;800&family=Newsreader:ital,opsz,wght@1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/gsap.min.js" defer></script>
+<style>
+@media (min-width: 861px) { .hoje { width: 308px; } }
+.badge-violeta { background: #EDE9FE; color: #7008E7; }
+</style>
+</head>
+<body>
+<header>
+  <nav class="nav" aria-label="Principal">
+    <a class="marca" href="/" aria-label="Bokka, página inicial"><img src="/assets/bokka-icone.svg" alt=""><img src="/assets/bokka-logotipo-escuro.svg" alt="Bokka"></a>
+    <div class="nav-links"><a href="#funcionalidades">Funcionalidades</a><a href="/planos">Planos</a><a href="#integracoes">Integrações</a><a href="#duvidas">Dúvidas frequentes</a></div>
+    <div class="nav-acoes"><a class="btn btn-texto" href="https://app.bokka.com.br/login">Entrar</a><a class="btn btn-claro" href="https://app.bokka.com.br/registro">Testar grátis</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-mobile" aria-label="Abrir menu"><span class="ic-abre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></span><span class="ic-fecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+  </nav>
+  <nav class="menu-mobile" id="menu-mobile" aria-label="Menu" hidden><a href="#funcionalidades">Funcionalidades</a><a href="/planos">Planos</a><a href="#integracoes">Integrações</a><a href="#duvidas">Dúvidas frequentes</a><hr><a class="menu-cta" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias</a></nav>
+</header>
+<main>
+  <section class="hero" aria-labelledby="titulo" data-cena>
+    <div>
+      <h1 id="titulo" class="tit"><span class="t1">Menos papel na recepção.</span> <em class="t2">Mais tempo <span class="t3">na cadeira.<svg class="t-sorriso" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 4 C 25 22, 70 22, 97 3" fill="none" stroke="#10B981" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:.09em"/></svg></span></em></h1>
+      <p class="apoio" data-entra>A recepção confirma, o dentista atende e o caixa fecha o dia sem papel. Agenda, prontuário com odontograma, cobrança e estoque, tudo no mesmo lugar.</p>
+      <div class="ctas" data-entra>
+        <a class="btn btn-claro" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+        <a class="btn btn-linha-clara" href="/planos">Ver planos</a>
+      </div>
+      <p class="micro" data-entra>Sem cartão de crédito. Cancele quando quiser.</p>
+      <ul class="fatos" data-entra>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Agenda por dentista</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Sincronização com o Google&nbsp;Agenda</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Odontograma no padrão de cores clínico</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>Cobrança por Pix, boleto e carnê</li>
+      </ul>
+      
+    </div>
+
+    <div class="cena">
+      <div class="fundo-azul" data-fundo aria-hidden="true"></div>
+      <figure class="foto" id="foto">
+        <picture id="foto-pic"><source type="image/avif" srcset="/assets/fotos/dentista-atendimento-nate-johnston-1200.avif 1200w, /assets/fotos/dentista-atendimento-nate-johnston.avif 1600w" sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 860px) calc(100vw - 47px), (max-width: 1300px) 46vw, 594px"><source type="image/webp" srcset="/assets/fotos/dentista-atendimento-nate-johnston-1200.webp 1200w, /assets/fotos/dentista-atendimento-nate-johnston.webp 1600w" sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 860px) calc(100vw - 47px), (max-width: 1300px) 46vw, 594px"><img id="foto-img" src="/assets/fotos/dentista-atendimento-nate-johnston-1200.jpg" srcset="/assets/fotos/dentista-atendimento-nate-johnston-1200.jpg 1200w, /assets/fotos/dentista-atendimento-nate-johnston.jpg 1600w" sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 860px) calc(100vw - 47px), (max-width: 1300px) 46vw, 594px" alt="Dentista atendendo um paciente jovem na cadeira" width="1200" height="1500" fetchpriority="high" decoding="async" style="object-position: 35% 40%"></picture>
+        <button type="button" class="foto-pausa" id="foto-pausa" aria-pressed="false" aria-label="Pausar a troca de fotos">
+          <svg class="ic-pausa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+          <svg class="ic-tocar" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+        </button>
+      </figure>
+
+      <div class="flutua toast toast-confirma" role="status">
+        <span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <span>Consulta confirmada<small>Júlia Prado · hoje, 16:30 · Dra. Marina</small></span>
+      </div>
+
+      <div class="flutua cartao pago">
+        <span class="moeda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <span class="txt"><b class="tabular">R$ <span data-conta="350">350</span> de R$ 900</b><span>Pagamento parcial registrado</span><span class="barra" aria-hidden="true"><i data-barra style="--p:.39"></i></span></span>
+      </div>
+
+      <div class="flutua cartao hoje" aria-label="Agenda de hoje (exemplo)">
+        <div class="hoje-topo"><b>Hoje</b><span class="tabular">18 consultas</span></div>
+        <div class="linha" data-linha><time>08:00</time><span class="quem">Ana Souza<small>Limpeza</small></span><span class="badge badge-ok">Confirmada</span></div>
+        <div class="linha" data-linha><time>10:30</time><span class="quem">Rafael Lima<small>Endodontia</small></span><span class="badge badge-violeta"><span class="vivo" aria-hidden="true"></span>Em atendimento</span></div>
+        <div class="linha" data-linha><time>14:00</time><span class="quem">Horário livre<small>Dra. Marina</small></span><span class="badge badge-alerta">Encaixe</span></div>
+      </div>
+    </div>
+  </section>
+
+<section class="s-func s-func-abas" id="funcionalidades" aria-labelledby="func-titulo">
+  <header class="s-cab"><h2 id="func-titulo">Tudo o que a sua clínica usa no dia, num lugar só.</h2>
+  <p>Agenda, prontuário do paciente, odontograma, financeiro e estoque trabalham juntos. O que a recepção registra, o dentista vê.</p></header>
+  <div class="s-tabs" role="tablist" aria-label="Módulos do Bokka"><button type="button" role="tab" id="aba-agenda" aria-controls="painel-agenda" aria-selected="true" tabindex="0">Agenda</button><button type="button" role="tab" id="aba-odontograma" aria-controls="painel-odontograma" aria-selected="false" tabindex="-1">Prontuário e odontograma</button><button type="button" role="tab" id="aba-financeiro" aria-controls="painel-financeiro" aria-selected="false" tabindex="-1">Financeiro</button><button type="button" role="tab" id="aba-estoque" aria-controls="painel-estoque" aria-selected="false" tabindex="-1">Estoque e equipe</button></div>
+  <div class="s-tab-area"><div class="s-tab-painel" role="tabpanel" id="painel-agenda" aria-labelledby="aba-agenda" tabindex="0"><div class="s-func-txt"><h3>Agenda por dentista</h3><p>Cada dentista tem a sua coluna. A recepção marca, confirma e faz encaixes sem sobrepor horários.</p><ul class="s-func-lista"><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Status de cada consulta: agendado, confirmado, em atendimento, concluído, faltou ou cancelado</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Sincronização automática com o Google Agenda</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Confirmação por WhatsApp em 1 clique <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Horários livres à vista para encaixe</li></ul></div><div class="s-func-vis"><div class="s-vis-card s-agenda" aria-label="Exemplo da agenda do dia">
+  <div class="s-vis-topo"><b>Quinta, 27 de novembro</b><span class="s-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Google Agenda</span></div>
+  <div class="s-ag-cols"><span>Dra. Marina</span><span>Dr. Paulo</span></div>
+  <div class="s-ag-grade">
+    <div class="s-ag-linha"><time>08:00</time><span class="s-ev s-ev-ok">Ana Souza<small>Limpeza · Concluído</small></span><span class="s-ev s-ev-info">Bruno Teixeira<small>Avaliação · Confirmado</small></span></div>
+    <div class="s-ag-linha"><time>09:30</time><span class="s-ev s-ev-info">Rafael Lima<small>Endodontia · Confirmado</small></span><span class="s-ev s-ev-falta">Carla Nunes<small>Restauração · Faltou</small></span></div>
+    <div class="s-ag-linha"><time>11:00</time><span class="s-ev s-ev-neutro">Júlia Prado<small>Clareamento · Agendado</small></span><span class="s-ev s-ev-livre">Horário livre<small>Encaixe</small></span></div>
+  </div>
+</div></div></div><div class="s-tab-painel" role="tabpanel" id="painel-odontograma" aria-labelledby="aba-odontograma" tabindex="0" hidden><div class="s-func-txt"><h3>Prontuário e odontograma</h3><p>O prontuário reúne anamnese, documentos, responsável e convênio. O odontograma usa as cores do padrão clínico e guarda o histórico de cada dente.</p><ul class="s-func-lista"><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Procedimento ligado ao dente e às faces</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Vermelho, azul, verde e preto, como no padrão clínico</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Histórico preservado a cada atendimento</li></ul></div><div class="s-func-vis"><div class="s-vis-card s-odonto" aria-label="Exemplo de prontuário com odontograma">
+  <div class="s-abas" role="presentation"><span>Ficha</span><span>Anamnese</span><span>Documentos</span><span class="ativa">Odontograma</span></div>
+  <div class="s-odonto-arco arco"><svg viewBox="0 0 980 440" width="100%" style="display:block;height:auto;aspect-ratio:980 / 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Odontograma anatômico"><defs><linearGradient id="_R_0_-dentin-grad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:var(--odo-dentina-a)"></stop><stop offset="55%" style="stop-color:var(--odo-dentina-b)"></stop><stop offset="100%" style="stop-color:var(--odo-dentina-c)"></stop></linearGradient><linearGradient id="_R_0_-implante-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8794A8"></stop><stop offset="38%" stop-color="#C3CBD7"></stop><stop offset="100%" stop-color="#64748B"></stop></linearGradient><linearGradient id="_R_0_-enamel-upper" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:var(--odo-brilho)" stop-opacity="1"></stop><stop offset="25%" style="stop-color:var(--odo-brilho)" stop-opacity="0.5"></stop><stop offset="60%" style="stop-color:var(--odo-brilho)" stop-opacity="0.05"></stop><stop offset="100%" stop-color="#5C4A2E" stop-opacity="0.28"></stop></linearGradient><linearGradient id="_R_0_-enamel-lower" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" style="stop-color:var(--odo-brilho)" stop-opacity="1"></stop><stop offset="25%" style="stop-color:var(--odo-brilho)" stop-opacity="0.5"></stop><stop offset="60%" style="stop-color:var(--odo-brilho)" stop-opacity="0.05"></stop><stop offset="100%" stop-color="#5C4A2E" stop-opacity="0.28"></stop></linearGradient><radialGradient id="_R_0_-tooth-highlight-upper" cx="35%" cy="30%" r="70%"><stop offset="0%" style="stop-color:var(--odo-brilho)" stop-opacity="0.85"></stop><stop offset="35%" style="stop-color:var(--odo-brilho)" stop-opacity="0.15"></stop><stop offset="100%" style="stop-color:var(--odo-brilho)" stop-opacity="0"></stop></radialGradient><radialGradient id="_R_0_-tooth-highlight-lower" cx="35%" cy="70%" r="70%"><stop offset="0%" style="stop-color:var(--odo-brilho)" stop-opacity="0.85"></stop><stop offset="35%" style="stop-color:var(--odo-brilho)" stop-opacity="0.15"></stop><stop offset="100%" style="stop-color:var(--odo-brilho)" stop-opacity="0"></stop></radialGradient><linearGradient id="_R_0_-gum-upper" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:var(--odo-gengiva-a)" stop-opacity="0.35"></stop><stop offset="55%" style="stop-color:var(--odo-gengiva-b)" stop-opacity="0.8"></stop><stop offset="100%" style="stop-color:var(--odo-gengiva-c)" stop-opacity="0.95"></stop></linearGradient><linearGradient id="_R_0_-gum-lower" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" style="stop-color:var(--odo-gengiva-a)" stop-opacity="0.35"></stop><stop offset="55%" style="stop-color:var(--odo-gengiva-b)" stop-opacity="0.8"></stop><stop offset="100%" style="stop-color:var(--odo-gengiva-c)" stop-opacity="0.95"></stop></linearGradient><linearGradient id="_R_0_-gum-shine-upper" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:var(--odo-gengiva-brilho)" stop-opacity="0.5"></stop><stop offset="40%" style="stop-color:var(--odo-gengiva-brilho)" stop-opacity="0.1"></stop><stop offset="100%" style="stop-color:var(--odo-gengiva-brilho)" stop-opacity="0"></stop></linearGradient><filter id="_R_0_-tooth-shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.4"></feGaussianBlur><feOffset dx="0" dy="1.6" result="offsetblur"></feOffset><feComponentTransfer><feFuncA type="linear" slope="0.32"></feFuncA></feComponentTransfer><feMerge><feMergeNode></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter></defs><path d="M 18,30 L 18,101 Q 35,101 49,107 Q 78,99 107,107 Q 136,99 165,107 Q 194,99 223,107 Q 252,99 281,107 Q 310,99 339,107 Q 368,99 397,107 Q 426,99 455,107 Q 490,99 525,107 Q 554,99 583,107 Q 612,99 641,107 Q 670,99 699,107 Q 728,99 757,107 Q 786,99 815,107 Q 844,99 873,107 Q 902,99 931,107 Q 945,101 962,101 L 962,30 Z" fill="url(#_R_0_-gum-upper)"></path><path d="M 18,30 L 18,101 Q 35,101 49,107 Q 78,99 107,107 Q 136,99 165,107 Q 194,99 223,107 Q 252,99 281,107 Q 310,99 339,107 Q 368,99 397,107 Q 426,99 455,107 Q 490,99 525,107 Q 554,99 583,107 Q 612,99 641,107 Q 670,99 699,107 Q 728,99 757,107 Q 786,99 815,107 Q 844,99 873,107 Q 902,99 931,107 Q 945,101 962,101 L 962,30 Z" fill="url(#_R_0_-gum-shine-upper)" opacity="0.85"></path><path d="M 18,430 L 18,339 Q 35,339 49,333 Q 78,341 107,333 Q 136,341 165,333 Q 194,341 223,333 Q 252,341 281,333 Q 310,341 339,333 Q 368,341 397,333 Q 426,341 455,333 Q 490,341 525,333 Q 554,341 583,333 Q 612,341 641,333 Q 670,341 699,333 Q 728,341 757,333 Q 786,341 815,333 Q 844,341 873,333 Q 902,341 931,333 Q 945,339 962,339 L 962,430 Z" fill="url(#_R_0_-gum-lower)"></path><path d="M 18,430 L 18,339 Q 35,339 49,333 Q 78,341 107,333 Q 136,341 165,333 Q 194,341 223,333 Q 252,341 281,333 Q 310,341 339,333 Q 368,341 397,333 Q 426,341 455,333 Q 490,341 525,333 Q 554,341 583,333 Q 612,341 641,333 Q 670,341 699,333 Q 728,341 757,333 Q 786,341 815,333 Q 844,341 873,333 Q 902,341 931,333 Q 945,339 962,339 L 962,430 Z" fill="url(#_R_0_-gum-shine-upper)" opacity="0.85" transform="translate(0 440) scale(1 -1)"></path><line x1="490" y1="30" x2="490" y2="410" stroke="var(--odo-guia)" stroke-width="0.8" stroke-dasharray="4 4" opacity="0.5"></line><line x1="20" y1="220" x2="960" y2="220" stroke="var(--odo-guia)" stroke-width="0.8" stroke-dasharray="5 4" opacity="0.4"></line><g class="" aria-label="Dente 18"><text x="49" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">18</text><rect x="22" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 36,106
+       C 34,88.34 38.6,69.3 40.6,59.779999999999994
+       C 43.6,71.67999999999999 43.1,88.34 47,106 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.4" pointer-events="none"></path></g><g><path d="M 51,106
+       C 54.9,88.34 54.4,71.67999999999999 57.4,59.779999999999994
+       C 59.4,69.3 64,88.34 62,106 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.4" pointer-events="none"></path></g><path d="M 35,105
+    C 34,126 30,138 32,157.8
+    Q 32,164 39.65,162.12
+    Q 44.325,165 47.5975,162.84
+    L 50.4025,162.84
+    Q 53.675,165 58.35,162.12
+    Q 66,164 66,157.8
+    C 68,138 64,126 63,105 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="1.1" opacity="0.4" pointer-events="none"></path><g pointer-events="none"><line x1="34" y1="111" x2="64" y2="159" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"></line><line x1="64" y1="111" x2="34" y2="159" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"></line></g></g><g class="" aria-label="Dente 17"><text x="107" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">17</text><rect x="80" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 92,106
+     C 89,86.625 92,63 95,53.55
+     C 99,68.25 100.52,86.625 104.52,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 103.52,106
+     C 104,84 105,65.625 107,57.75
+     C 109,65.625 110,84 110.48,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 109.48,106
+     C 113.48,86.625 115,68.25 119,53.55
+     C 122,63 125,86.625 122,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 91,105
+    C 90,126 86,138 88,157.8
+    Q 88,164 96.55,162.12
+    Q 101.775,165 105.4325,162.84
+    L 108.5675,162.84
+    Q 112.225,165 117.45,162.12
+    Q 126,164 126,157.8
+    C 128,138 124,126 123,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 91,105
+    C 90,126 86,138 88,157.8
+    Q 88,164 96.55,162.12
+    Q 101.775,165 105.4325,162.84
+    L 108.5675,162.84
+    Q 112.225,165 117.45,162.12
+    Q 126,164 126,157.8
+    C 128,138 124,126 123,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 91,105
+    C 90,126 86,138 88,157.8
+    Q 88,164 96.55,162.12
+    Q 101.775,165 105.4325,162.84
+    L 108.5675,162.84
+    Q 112.225,165 117.45,162.12
+    Q 126,164 126,157.8
+    C 128,138 124,126 123,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 97.5,161.04 L 116.5,161.04" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 107,158.52 L 107,163.56" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="99.685" cy="161.4" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="114.315" cy="161.4" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="95.6" cy="158.52" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="118.4" cy="158.52" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><g class=""><path d="M 92,172 L 122,172 L 113.6,180.4 L 100.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 92,172 L 100.4,180.4 L 100.4,193.6 L 92,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 122,172 L 122,202 L 113.6,193.6 L 113.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 92,202 L 100.4,193.6 L 113.6,193.6 L 122,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="100.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 16"><text x="165" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">16</text><rect x="138" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 149,106
+     C 146,85.89 149.25,61.31999999999999 152.25,51.492
+     C 156.25,66.78 158.24,85.89 162.24,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 161.24,106
+     C 162,83.16 163,64.05 165,55.86
+     C 167,64.05 168,83.16 168.76,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 167.76,106
+     C 171.76,85.89 173.75,66.78 177.75,51.492
+     C 180.75,61.31999999999999 184,85.89 181,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 148,105
+    C 147,126 143,138 145,157.8
+    Q 145,164 154,162.12
+    Q 159.5,165 163.35,162.84
+    L 166.65,162.84
+    Q 170.5,165 176,162.12
+    Q 185,164 185,157.8
+    C 187,138 183,126 182,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 148,105
+    C 147,126 143,138 145,157.8
+    Q 145,164 154,162.12
+    Q 159.5,165 163.35,162.84
+    L 166.65,162.84
+    Q 170.5,165 176,162.12
+    Q 185,164 185,157.8
+    C 187,138 183,126 182,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 148,105
+    C 147,126 143,138 145,157.8
+    Q 145,164 154,162.12
+    Q 159.5,165 163.35,162.84
+    L 166.65,162.84
+    Q 170.5,165 176,162.12
+    Q 185,164 185,157.8
+    C 187,138 183,126 182,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 155,161.04 L 175,161.04" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 165,158.52 L 165,163.56" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 148,151.8 L 182,151.8 L 179,164 L 151,164 Z" fill="#2563EB" opacity="0.85" stroke="#1D4ED8" stroke-width="0.6" pointer-events="none"></path><path d="M 148,105 C 147,129 145,150 145,162 L 150,162 L 157,108 Z" fill="#2563EB" opacity="0.85" stroke="#1D4ED8" stroke-width="0.6" pointer-events="none"></path><g class=""><path d="M 150,172 L 180,172 L 171.6,180.4 L 158.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 150,172 L 158.4,180.4 L 158.4,193.6 L 150,202 Z" fill="#2563EB" stroke="#1D4ED8" stroke-width="0.8"></path><path d="M 180,172 L 180,202 L 171.6,193.6 L 171.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 150,202 L 158.4,193.6 L 171.6,193.6 L 180,202 Z" fill="#2563EB" stroke="#1D4ED8" stroke-width="0.8"></path><rect x="158.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 15"><text x="223" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">15</text><rect x="196" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 214,106
+       C 215.5,78.225 220,54.425000000000004 223,45.5
+       C 226,54.425000000000004 230.5,78.225 232,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 213,105
+      C 212,129 209,141 210,156
+      Q 212,163 215.2,165
+      Q 220.66,159.6 223,160.5
+      Q 225.34,159.6 230.8,165
+      Q 234,163 236,156
+      C 237,141 234,129 233,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 213,105
+      C 212,129 209,141 210,156
+      Q 212,163 215.2,165
+      Q 220.66,159.6 223,160.5
+      Q 225.34,159.6 230.8,165
+      Q 234,163 236,156
+      C 237,141 234,129 233,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 213,105
+      C 212,129 209,141 210,156
+      Q 212,163 215.2,165
+      Q 220.66,159.6 223,160.5
+      Q 225.34,159.6 230.8,165
+      Q 234,163 236,156
+      C 237,141 234,129 233,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 223,160.05 L 223,164.1" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="217.93" cy="162.3" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="228.07" cy="162.3" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><g class=""><path d="M 208,172 L 238,172 L 229.6,180.4 L 216.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 208,172 L 216.4,180.4 L 216.4,193.6 L 208,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 238,172 L 238,202 L 229.6,193.6 L 229.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 208,202 L 216.4,193.6 L 229.6,193.6 L 238,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="216.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 14"><text x="281" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">14</text><rect x="254" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 271,106
+       C 269,84.175 272.4,60.375 274.4,48.475
+       C 277.4,63.35 276.15,84.175 279,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 283,106
+       C 285.85,84.175 284.6,63.35 287.6,48.475
+       C 289.6,60.375 293,84.175 291,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 270,105
+      C 269,129 266,141 267,156
+      Q 269,163 272.6,165
+      Q 278.48,159.6 281,160.5
+      Q 283.52,159.6 289.4,165
+      Q 293,163 295,156
+      C 296,141 293,129 292,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 270,105
+      C 269,129 266,141 267,156
+      Q 269,163 272.6,165
+      Q 278.48,159.6 281,160.5
+      Q 283.52,159.6 289.4,165
+      Q 293,163 295,156
+      C 296,141 293,129 292,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 270,105
+      C 269,129 266,141 267,156
+      Q 269,163 272.6,165
+      Q 278.48,159.6 281,160.5
+      Q 283.52,159.6 289.4,165
+      Q 293,163 295,156
+      C 296,141 293,129 292,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 281,160.05 L 281,164.1" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 292,105 C 293,129 295,150 295,162 L 290,162 L 286.6,108 Z" fill="#DC2626" opacity="0.85" stroke="#991B1B" stroke-width="0.6" pointer-events="none"></path><g class=""><path d="M 266,172 L 296,172 L 287.6,180.4 L 274.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 266,172 L 274.4,180.4 L 274.4,193.6 L 266,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 296,172 L 296,202 L 287.6,193.6 L 287.6,180.4 Z" fill="#DC2626" stroke="#991B1B" stroke-width="0.8"></path><path d="M 266,202 L 274.4,193.6 L 287.6,193.6 L 296,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="274.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 13"><text x="339" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">13</text><rect x="312" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 330,106
+       C 331.5,73.5 336,45.5 339,35
+       C 342,45.5 346.5,73.5 348,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 329,105
+      C 327,126 326,141 328,156
+      L 339,165
+      L 350,156
+      C 352,141 351,126 349,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 329,105
+      C 327,126 326,141 328,156
+      L 339,165
+      L 350,156
+      C 352,141 351,126 349,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 329,105
+      C 327,126 326,141 328,156
+      L 339,165
+      L 350,156
+      C 352,141 351,126 349,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 334.45,147 L 339,156" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 343.55,147 L 339,156" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="339" cy="165" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><g class=""><path d="M 324,172 L 354,172 L 345.6,180.4 L 332.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 324,172 L 332.4,180.4 L 332.4,193.6 L 324,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 354,172 L 354,202 L 345.6,193.6 L 345.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 324,202 L 332.4,193.6 L 345.6,193.6 L 354,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="332.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 12"><text x="397" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">12</text><rect x="370" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 389,106
+       C 390.25,77.28 394,52.64 397,43.4
+       C 400,52.64 403.75,77.28 405,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 388,105
+      C 387,129 385,150 385,162
+      Q 386,165 388,165
+      L 406,165
+      Q 408,165 409,162
+      C 409,150 407,129 406,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 388,105
+      C 387,129 385,150 385,162
+      Q 386,165 388,165
+      L 406,165
+      Q 408,165 409,162
+      C 409,150 407,129 406,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 388,105
+      C 387,129 385,150 385,162
+      Q 386,165 388,165
+      L 406,165
+      Q 408,165 409,162
+      C 409,150 407,129 406,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 392.2,163 L 401.8,163" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><g class=""><path d="M 382,172 L 412,172 L 403.6,180.4 L 390.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 382,172 L 390.4,180.4 L 390.4,193.6 L 382,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 412,172 L 412,202 L 403.6,193.6 L 403.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 382,202 L 390.4,193.6 L 403.6,193.6 L 412,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="390.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 11"><text x="455" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">11</text><rect x="428" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 445,106
+       C 446.75,75.075 452,48.475 455,38.5
+       C 458,48.475 463.25,75.075 465,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 444,105
+      C 443,129 440,150 440,162
+      Q 441,165 443,165
+      L 467,165
+      Q 469,165 470,162
+      C 470,150 467,129 466,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 444,105
+      C 443,129 440,150 440,162
+      Q 441,165 443,165
+      L 467,165
+      Q 469,165 470,162
+      C 470,150 467,129 466,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 444,105
+      C 443,129 440,150 440,162
+      Q 441,165 443,165
+      L 467,165
+      Q 469,165 470,162
+      C 470,150 467,129 466,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 449,163 L 461,163" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><g class=""><path d="M 440,172 L 470,172 L 461.6,180.4 L 448.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 440,172 L 448.4,180.4 L 448.4,193.6 L 440,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 470,172 L 470,202 L 461.6,193.6 L 461.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 440,202 L 448.4,193.6 L 461.6,193.6 L 470,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="448.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 21"><text x="525" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">21</text><rect x="498" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 515,106
+       C 516.75,75.075 522,48.475 525,38.5
+       C 528,48.475 533.25,75.075 535,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 514,105
+      C 513,129 510,150 510,162
+      Q 511,165 513,165
+      L 537,165
+      Q 539,165 540,162
+      C 540,150 537,129 536,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 514,105
+      C 513,129 510,150 510,162
+      Q 511,165 513,165
+      L 537,165
+      Q 539,165 540,162
+      C 540,150 537,129 536,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 514,105
+      C 513,129 510,150 510,162
+      Q 511,165 513,165
+      L 537,165
+      Q 539,165 540,162
+      C 540,150 537,129 536,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 519,163 L 531,163" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><g class=""><path d="M 510,172 L 540,172 L 531.6,180.4 L 518.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 510,172 L 518.4,180.4 L 518.4,193.6 L 510,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 540,172 L 540,202 L 531.6,193.6 L 531.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 510,202 L 518.4,193.6 L 531.6,193.6 L 540,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="518.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 22"><text x="583" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">22</text><rect x="556" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 575,106
+       C 576.25,77.28 580,52.64 583,43.4
+       C 586,52.64 589.75,77.28 591,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 574,105
+      C 573,129 571,150 571,162
+      Q 572,165 574,165
+      L 592,165
+      Q 594,165 595,162
+      C 595,150 593,129 592,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 574,105
+      C 573,129 571,150 571,162
+      Q 572,165 574,165
+      L 592,165
+      Q 594,165 595,162
+      C 595,150 593,129 592,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 574,105
+      C 573,129 571,150 571,162
+      Q 572,165 574,165
+      L 592,165
+      Q 594,165 595,162
+      C 595,150 593,129 592,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 578.2,163 L 587.8,163" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><g class=""><path d="M 568,172 L 598,172 L 589.6,180.4 L 576.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 568,172 L 576.4,180.4 L 576.4,193.6 L 568,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 598,172 L 598,202 L 589.6,193.6 L 589.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 568,202 L 576.4,193.6 L 589.6,193.6 L 598,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="576.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 23"><text x="641" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">23</text><rect x="614" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 632,106
+       C 633.5,73.5 638,45.5 641,35
+       C 644,45.5 648.5,73.5 650,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 631,105
+      C 629,126 628,141 630,156
+      L 641,165
+      L 652,156
+      C 654,141 653,126 651,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 631,105
+      C 629,126 628,141 630,156
+      L 641,165
+      L 652,156
+      C 654,141 653,126 651,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 631,105
+      C 629,126 628,141 630,156
+      L 641,165
+      L 652,156
+      C 654,141 653,126 651,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 636.45,147 L 641,156" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 645.55,147 L 641,156" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="641" cy="165" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><g class=""><path d="M 626,172 L 656,172 L 647.6,180.4 L 634.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 626,172 L 634.4,180.4 L 634.4,193.6 L 626,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 656,172 L 656,202 L 647.6,193.6 L 647.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 626,202 L 634.4,193.6 L 647.6,193.6 L 656,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="634.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 24"><text x="699" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">24</text><rect x="672" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 689,106
+       C 687,84.175 690.4,60.375 692.4,48.475
+       C 695.4,63.35 694.15,84.175 697,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 701,106
+       C 703.85,84.175 702.6,63.35 705.6,48.475
+       C 707.6,60.375 711,84.175 709,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 688,105
+      C 687,129 684,141 685,156
+      Q 687,163 690.6,165
+      Q 696.48,159.6 699,160.5
+      Q 701.52,159.6 707.4,165
+      Q 711,163 713,156
+      C 714,141 711,129 710,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 688,105
+      C 687,129 684,141 685,156
+      Q 687,163 690.6,165
+      Q 696.48,159.6 699,160.5
+      Q 701.52,159.6 707.4,165
+      Q 711,163 713,156
+      C 714,141 711,129 710,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 688,105
+      C 687,129 684,141 685,156
+      Q 687,163 690.6,165
+      Q 696.48,159.6 699,160.5
+      Q 701.52,159.6 707.4,165
+      Q 711,163 713,156
+      C 714,141 711,129 710,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 699,160.05 L 699,164.1" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 687.1,151.8 L 710.9,151.8 L 708.8,164 L 689.2,164 Z" fill="#059669" opacity="0.85" stroke="#047857" stroke-width="0.6" pointer-events="none"></path><g class=""><path d="M 684,172 L 714,172 L 705.6,180.4 L 692.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 684,172 L 692.4,180.4 L 692.4,193.6 L 684,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 714,172 L 714,202 L 705.6,193.6 L 705.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 684,202 L 692.4,193.6 L 705.6,193.6 L 714,202 Z" fill="#059669" stroke="#047857" stroke-width="0.8"></path><rect x="692.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 25"><text x="757" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">25</text><rect x="730" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 748,106
+       C 749.5,78.225 754,54.425000000000004 757,45.5
+       C 760,54.425000000000004 764.5,78.225 766,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 747,105
+      C 746,129 743,141 744,156
+      Q 746,163 749.2,165
+      Q 754.66,159.6 757,160.5
+      Q 759.34,159.6 764.8,165
+      Q 768,163 770,156
+      C 771,141 768,129 767,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 747,105
+      C 746,129 743,141 744,156
+      Q 746,163 749.2,165
+      Q 754.66,159.6 757,160.5
+      Q 759.34,159.6 764.8,165
+      Q 768,163 770,156
+      C 771,141 768,129 767,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 747,105
+      C 746,129 743,141 744,156
+      Q 746,163 749.2,165
+      Q 754.66,159.6 757,160.5
+      Q 759.34,159.6 764.8,165
+      Q 768,163 770,156
+      C 771,141 768,129 767,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 757,160.05 L 757,164.1" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="751.93" cy="162.3" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="762.07" cy="162.3" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><g class=""><path d="M 742,172 L 772,172 L 763.6,180.4 L 750.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 742,172 L 750.4,180.4 L 750.4,193.6 L 742,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 772,172 L 772,202 L 763.6,193.6 L 763.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 742,202 L 750.4,193.6 L 763.6,193.6 L 772,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="750.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 26"><text x="815" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-sel)" font-family="system-ui, sans-serif" style="user-select:none">26</text><rect x="788" y="30" width="54" height="140" fill="transparent"></rect><rect x="789" y="47.4" width="52" height="120.6" rx="6" fill="none" stroke="var(--odo-sel)" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.7" pointer-events="none"></rect><g><path d="M 799,106
+     C 796,85.89 799.25,61.31999999999999 802.25,51.492
+     C 806.25,66.78 808.24,85.89 812.24,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path><path d="M 799,106
+     C 796,85.89 799.25,61.31999999999999 802.25,51.492
+     C 806.25,66.78 808.24,85.89 812.24,106 Z" fill="none" stroke="#2563EB" stroke-width="1.2" opacity="0.7" transform="translate(0, 0) scale(0.9)" style="transform-origin:815px 77.7px" pointer-events="none"></path></g><g><path d="M 811.24,106
+     C 812,83.16 813,64.05 815,55.86
+     C 817,64.05 818,83.16 818.76,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path><path d="M 811.24,106
+     C 812,83.16 813,64.05 815,55.86
+     C 817,64.05 818,83.16 818.76,106 Z" fill="none" stroke="#2563EB" stroke-width="1.2" opacity="0.7" transform="translate(0, 0) scale(0.9)" style="transform-origin:815px 77.7px" pointer-events="none"></path></g><g><path d="M 817.76,106
+     C 821.76,85.89 823.75,66.78 827.75,51.492
+     C 830.75,61.31999999999999 834,85.89 831,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path><path d="M 817.76,106
+     C 821.76,85.89 823.75,66.78 827.75,51.492
+     C 830.75,61.31999999999999 834,85.89 831,106 Z" fill="none" stroke="#2563EB" stroke-width="1.2" opacity="0.7" transform="translate(0, 0) scale(0.9)" style="transform-origin:815px 77.7px" pointer-events="none"></path></g><path d="M 798,105
+    C 797,126 793,138 795,157.8
+    Q 795,164 804,162.12
+    Q 809.5,165 813.35,162.84
+    L 816.65,162.84
+    Q 820.5,165 826,162.12
+    Q 835,164 835,157.8
+    C 837,138 833,126 832,105 Z" fill="#2563EB" stroke="#1D4ED8" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 805,161.04 L 825,161.04" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 815,158.52 L 815,163.56" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><g class=""><path d="M 800,172 L 830,172 L 821.6,180.4 L 808.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 800,172 L 808.4,180.4 L 808.4,193.6 L 800,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 830,172 L 830,202 L 821.6,193.6 L 821.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 800,202 L 808.4,193.6 L 821.6,193.6 L 830,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="808.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect><rect x="798.5" y="170.5" width="33" height="33" fill="none" stroke="var(--odo-sel)" stroke-width="1.5" rx="2"></rect></g></g><g class="" aria-label="Dente 27"><text x="873" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">27</text><rect x="846" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 858,106
+     C 855,86.625 858,63 861,53.55
+     C 865,68.25 866.52,86.625 870.52,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 869.52,106
+     C 870,84 871,65.625 873,57.75
+     C 875,65.625 876,84 876.48,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 875.48,106
+     C 879.48,86.625 881,68.25 885,53.55
+     C 888,63 891,86.625 888,106 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 857,105
+    C 856,126 852,138 854,157.8
+    Q 854,164 862.55,162.12
+    Q 867.775,165 871.4325,162.84
+    L 874.5675,162.84
+    Q 878.225,165 883.45,162.12
+    Q 892,164 892,157.8
+    C 894,138 890,126 889,105 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 857,105
+    C 856,126 852,138 854,157.8
+    Q 854,164 862.55,162.12
+    Q 867.775,165 871.4325,162.84
+    L 874.5675,162.84
+    Q 878.225,165 883.45,162.12
+    Q 892,164 892,157.8
+    C 894,138 890,126 889,105 Z" fill="url(#_R_0_-enamel-upper)" opacity="0.7" pointer-events="none"></path><path d="M 857,105
+    C 856,126 852,138 854,157.8
+    Q 854,164 862.55,162.12
+    Q 867.775,165 871.4325,162.84
+    L 874.5675,162.84
+    Q 878.225,165 883.45,162.12
+    Q 892,164 892,157.8
+    C 894,138 890,126 889,105 Z" fill="url(#_R_0_-tooth-highlight-upper)" pointer-events="none"></path><path d="M 863.5,161.04 L 882.5,161.04" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 873,158.52 L 873,163.56" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 856.85,151.8 L 889.15,151.8 L 886.3,164 L 859.7,164 Z" fill="#DC2626" opacity="0.85" stroke="#991B1B" stroke-width="0.6" pointer-events="none"></path><g class=""><path d="M 858,172 L 888,172 L 879.6,180.4 L 866.4,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 858,172 L 866.4,180.4 L 866.4,193.6 L 858,202 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 888,172 L 888,202 L 879.6,193.6 L 879.6,180.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 858,202 L 866.4,193.6 L 879.6,193.6 L 888,202 Z" fill="#DC2626" stroke="#991B1B" stroke-width="0.8"></path><rect x="866.4" y="180.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g></g><g class="" aria-label="Dente 28"><text x="931" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">28</text><rect x="904" y="30" width="54" height="140" fill="transparent"></rect><g><path d="M 918,106
+       C 916,88.34 920.6,69.3 922.6,59.779999999999994
+       C 925.6,71.67999999999999 925.1,88.34 929,106 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.5" pointer-events="none"></path></g><g><path d="M 933,106
+       C 936.9,88.34 936.4,71.67999999999999 939.4,59.779999999999994
+       C 941.4,69.3 946,88.34 944,106 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.5" pointer-events="none"></path></g><path d="M 917,105
+    C 916,126 912,138 914,157.8
+    Q 914,164 921.65,162.12
+    Q 926.325,165 929.5975,162.84
+    L 932.4025,162.84
+    Q 935.675,165 940.35,162.12
+    Q 948,164 948,157.8
+    C 950,138 946,126 945,105 Z" fill="#E8ECF0" stroke="var(--cond-preto-stroke)" stroke-dasharray="3 2" stroke-width="1.1" opacity="0.5" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path></g><g class="" aria-label="Dente 48"><rect x="22" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 36,334
+     C 34,351.66 38.6,370.70000000000005 40.6,380.22
+     C 43.6,368.32 43.1,351.66 47,334 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.4" pointer-events="none"></path></g><g><path d="M 51,334
+     C 54.9,351.66 54.4,368.32 57.4,380.22
+     C 59.4,370.70000000000005 64,351.66 62,334 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.4" pointer-events="none"></path></g><path d="M 35,335
+    C 34,314 30,302 32,282.8
+    Q 32,276 39.65,278.12
+    Q 44.325,275 47.5975,277.34
+    L 50.4025,277.34
+    Q 53.675,275 58.35,278.12
+    Q 66,276 66,282.8
+    C 68,302 64,314 63,335 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="1.1" opacity="0.4" pointer-events="none"></path><g pointer-events="none"><line x1="34" y1="281" x2="64" y2="329" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"></line><line x1="64" y1="281" x2="34" y2="329" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"></line></g><text x="49" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">48</text></g><g class="" aria-label="Dente 47"><g class=""><path d="M 92,238 L 122,238 L 113.6,246.4 L 100.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 92,238 L 100.4,246.4 L 100.4,259.6 L 92,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 122,238 L 122,268 L 113.6,259.6 L 113.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 92,268 L 100.4,259.6 L 113.6,259.6 L 122,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="100.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="80" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 92,334
+     C 90,353.375 95.4,374.375 97.4,384.875
+     C 100.4,371.75 100.4,353.375 105,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 109,334
+     C 113.6,353.375 113.6,371.75 116.6,384.875
+     C 118.6,374.375 124,353.375 122,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 91,335
+    C 90,314 86,302 88,282.8
+    Q 88,276 96.55,278.12
+    Q 101.775,275 105.4325,277.34
+    L 108.5675,277.34
+    Q 112.225,275 117.45,278.12
+    Q 126,276 126,282.8
+    C 128,302 124,314 123,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 91,335
+    C 90,314 86,302 88,282.8
+    Q 88,276 96.55,278.12
+    Q 101.775,275 105.4325,277.34
+    L 108.5675,277.34
+    Q 112.225,275 117.45,278.12
+    Q 126,276 126,282.8
+    C 128,302 124,314 123,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 91,335
+    C 90,314 86,302 88,282.8
+    Q 88,276 96.55,278.12
+    Q 101.775,275 105.4325,277.34
+    L 108.5675,277.34
+    Q 112.225,275 117.45,278.12
+    Q 126,276 126,282.8
+    C 128,302 124,314 123,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 97.5,279.29 L 116.5,279.29" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 107,276.56 L 107,282.02" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="99.685" cy="278.9" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="114.315" cy="278.9" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="95.6" cy="282.02" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="118.4" cy="282.02" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><text x="107" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">47</text></g><g class="" aria-label="Dente 46"><g class=""><path d="M 150,238 L 180,238 L 171.6,246.4 L 158.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 150,238 L 158.4,246.4 L 158.4,259.6 L 150,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 180,238 L 180,268 L 171.6,259.6 L 171.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 150,268 L 158.4,259.6 L 171.6,259.6 L 180,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="158.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="138" y="270" width="54" height="140" fill="transparent"></rect><g pointer-events="none"><defs><clipPath id="_R_0_-impl-46"><path d="M 155.65,333 L 174.35,333 L 170.44,386.16 Q 165,394.32000000000005 159.56,386.16 Z"></path></clipPath></defs><path d="M 155.65,333 L 174.35,333 L 170.44,386.16 Q 165,394.32000000000005 159.56,386.16 Z" fill="url(#_R_0_-implante-grad)" stroke="#64748B" stroke-width="0.7" stroke-linejoin="round"></path><g clip-path="url(#_R_0_-impl-46)"><g><line x1="155.20857142857142" y1="341.7942857142857" x2="174.79142857142858" y2="339.39428571428573" stroke="#475569" stroke-opacity="0.5" stroke-width="0.8"></line><line x1="155.20857142857142" y1="342.7942857142857" x2="174.79142857142858" y2="340.39428571428573" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.6"></line></g><g><line x1="155.76714285714286" y1="349.3885714285714" x2="174.23285714285714" y2="346.98857142857145" stroke="#475569" stroke-opacity="0.5" stroke-width="0.8"></line><line x1="155.76714285714286" y1="350.3885714285714" x2="174.23285714285714" y2="347.98857142857145" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.6"></line></g><g><line x1="156.3257142857143" y1="356.98285714285714" x2="173.6742857142857" y2="354.58285714285716" stroke="#475569" stroke-opacity="0.5" stroke-width="0.8"></line><line x1="156.3257142857143" y1="357.98285714285714" x2="173.6742857142857" y2="355.58285714285716" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.6"></line></g><g><line x1="156.8842857142857" y1="364.57714285714286" x2="173.1157142857143" y2="362.1771428571429" stroke="#475569" stroke-opacity="0.5" stroke-width="0.8"></line><line x1="156.8842857142857" y1="365.57714285714286" x2="173.1157142857143" y2="363.1771428571429" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.6"></line></g><g><line x1="157.44285714285715" y1="372.1714285714286" x2="172.55714285714285" y2="369.7714285714286" stroke="#475569" stroke-opacity="0.5" stroke-width="0.8"></line><line x1="157.44285714285715" y1="373.1714285714286" x2="172.55714285714285" y2="370.7714285714286" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.6"></line></g><g><line x1="158.00142857142856" y1="379.7657142857143" x2="171.99857142857144" y2="377.3657142857143" stroke="#475569" stroke-opacity="0.5" stroke-width="0.8"></line><line x1="158.00142857142856" y1="380.7657142857143" x2="171.99857142857144" y2="378.3657142857143" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.6"></line></g></g></g><path d="M 148,335
+    C 147,314 143,302 145,282.8
+    Q 145,276 154,278.12
+    Q 159.5,275 163.35,277.34
+    L 166.65,277.34
+    Q 170.5,275 176,278.12
+    Q 185,276 185,282.8
+    C 187,302 183,314 182,335 Z" fill="#CBD5E1" stroke="#1D4ED8" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 148,335
+    C 147,314 143,302 145,282.8
+    Q 145,276 154,278.12
+    Q 159.5,275 163.35,277.34
+    L 166.65,277.34
+    Q 170.5,275 176,278.12
+    Q 185,276 185,282.8
+    C 187,302 183,314 182,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 155,279.29 L 175,279.29" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 165,276.56 L 165,282.02" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><text x="165" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">46</text></g><g class="" aria-label="Dente 45"><g class=""><path d="M 208,238 L 238,238 L 229.6,246.4 L 216.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 208,238 L 216.4,246.4 L 216.4,259.6 L 208,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 238,238 L 238,268 L 229.6,259.6 L 229.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 208,268 L 216.4,259.6 L 229.6,259.6 L 238,268 Z" fill="#DC2626" stroke="#991B1B" stroke-width="0.8"></path><rect x="216.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="196" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 214,334
+       C 215.5,361.775 220,385.575 223,394.5
+       C 226,385.575 230.5,361.775 232,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 213,335
+      C 212,311 209,299 210,284
+      Q 212,277 215.2,275
+      Q 220.66,280.4 223,279.5
+      Q 225.34,280.4 230.8,275
+      Q 234,277 236,284
+      C 237,299 234,311 233,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 213,335
+      C 212,311 209,299 210,284
+      Q 212,277 215.2,275
+      Q 220.66,280.4 223,279.5
+      Q 225.34,280.4 230.8,275
+      Q 234,277 236,284
+      C 237,299 234,311 233,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 213,335
+      C 212,311 209,299 210,284
+      Q 212,277 215.2,275
+      Q 220.66,280.4 223,279.5
+      Q 225.34,280.4 230.8,275
+      Q 234,277 236,284
+      C 237,299 234,311 233,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 223,279.95 L 223,275.9" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 211.95,288.2 L 234.05,288.2 L 232.1,276 L 213.9,276 Z" fill="#DC2626" opacity="0.85" stroke="#991B1B" stroke-width="0.6" pointer-events="none"></path><text x="223" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">45</text></g><g class="" aria-label="Dente 44"><g class=""><path d="M 266,238 L 296,238 L 287.6,246.4 L 274.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 266,238 L 274.4,246.4 L 274.4,259.6 L 266,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 296,238 L 296,268 L 287.6,259.6 L 287.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 266,268 L 274.4,259.6 L 287.6,259.6 L 296,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="274.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="254" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 271,334
+       C 272.75,361.775 278,385.575 281,394.5
+       C 284,385.575 289.25,361.775 291,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 270,335
+      C 269,311 266,299 267,284
+      Q 269,277 272.6,275
+      Q 278.48,280.4 281,279.5
+      Q 283.52,280.4 289.4,275
+      Q 293,277 295,284
+      C 296,299 293,311 292,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 270,335
+      C 269,311 266,299 267,284
+      Q 269,277 272.6,275
+      Q 278.48,280.4 281,279.5
+      Q 283.52,280.4 289.4,275
+      Q 293,277 295,284
+      C 296,299 293,311 292,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 270,335
+      C 269,311 266,299 267,284
+      Q 269,277 272.6,275
+      Q 278.48,280.4 281,279.5
+      Q 283.52,280.4 289.4,275
+      Q 293,277 295,284
+      C 296,299 293,311 292,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 281,279.95 L 281,275.9" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="275.54" cy="277.7" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="286.46" cy="277.7" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><text x="281" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">44</text></g><g class="" aria-label="Dente 43"><g class=""><path d="M 324,238 L 354,238 L 345.6,246.4 L 332.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 324,238 L 332.4,246.4 L 332.4,259.6 L 324,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 354,238 L 354,268 L 345.6,259.6 L 345.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 324,268 L 332.4,259.6 L 345.6,259.6 L 354,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="332.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="312" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 330,334
+       C 331.5,366.5 336,394.5 339,405
+       C 342,394.5 346.5,366.5 348,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 329,335
+      C 327,314 326,299 328,284
+      L 339,275
+      L 350,284
+      C 352,299 351,314 349,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 329,335
+      C 327,314 326,299 328,284
+      L 339,275
+      L 350,284
+      C 352,299 351,314 349,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 329,335
+      C 327,314 326,299 328,284
+      L 339,275
+      L 350,284
+      C 352,299 351,314 349,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 334.45,293 L 339,284" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 343.55,293 L 339,284" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="339" cy="275" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><text x="339" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">43</text></g><g class="" aria-label="Dente 42"><g class=""><path d="M 382,238 L 412,238 L 403.6,246.4 L 390.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 382,238 L 390.4,246.4 L 390.4,259.6 L 382,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 412,238 L 412,268 L 403.6,259.6 L 403.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 382,268 L 390.4,259.6 L 403.6,259.6 L 412,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="390.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="370" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 389,334
+       C 390.25,362.72 394,387.36 397,396.6
+       C 400,387.36 403.75,362.72 405,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 388,335
+      C 387,311 385,290 385,278
+      Q 386,275 388,275
+      L 406,275
+      Q 408,275 409,278
+      C 409,290 407,311 406,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 388,335
+      C 387,311 385,290 385,278
+      Q 386,275 388,275
+      L 406,275
+      Q 408,275 409,278
+      C 409,290 407,311 406,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 388,335
+      C 387,311 385,290 385,278
+      Q 386,275 388,275
+      L 406,275
+      Q 408,275 409,278
+      C 409,290 407,311 406,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 392.2,277 L 401.8,277" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><text x="397" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">42</text></g><g class="" aria-label="Dente 41"><g class=""><path d="M 440,238 L 470,238 L 461.6,246.4 L 448.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 440,238 L 448.4,246.4 L 448.4,259.6 L 440,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 470,238 L 470,268 L 461.6,259.6 L 461.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 440,268 L 448.4,259.6 L 461.6,259.6 L 470,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="448.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="428" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 445,334
+       C 446.75,364.925 452,391.525 455,401.5
+       C 458,391.525 463.25,364.925 465,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 444,335
+      C 443,311 440,290 440,278
+      Q 441,275 443,275
+      L 467,275
+      Q 469,275 470,278
+      C 470,290 467,311 466,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 444,335
+      C 443,311 440,290 440,278
+      Q 441,275 443,275
+      L 467,275
+      Q 469,275 470,278
+      C 470,290 467,311 466,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 444,335
+      C 443,311 440,290 440,278
+      Q 441,275 443,275
+      L 467,275
+      Q 469,275 470,278
+      C 470,290 467,311 466,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 449,277 L 461,277" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><text x="455" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">41</text></g><g class="" aria-label="Dente 31"><g class=""><path d="M 510,238 L 540,238 L 531.6,246.4 L 518.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 510,238 L 518.4,246.4 L 518.4,259.6 L 510,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 540,238 L 540,268 L 531.6,259.6 L 531.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 510,268 L 518.4,259.6 L 531.6,259.6 L 540,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="518.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="498" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 515,334
+       C 516.75,364.925 522,391.525 525,401.5
+       C 528,391.525 533.25,364.925 535,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 514,335
+      C 513,311 510,290 510,278
+      Q 511,275 513,275
+      L 537,275
+      Q 539,275 540,278
+      C 540,290 537,311 536,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 514,335
+      C 513,311 510,290 510,278
+      Q 511,275 513,275
+      L 537,275
+      Q 539,275 540,278
+      C 540,290 537,311 536,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 514,335
+      C 513,311 510,290 510,278
+      Q 511,275 513,275
+      L 537,275
+      Q 539,275 540,278
+      C 540,290 537,311 536,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 519,277 L 531,277" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><text x="525" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">31</text></g><g class="" aria-label="Dente 32"><g class=""><path d="M 568,238 L 598,238 L 589.6,246.4 L 576.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 568,238 L 576.4,246.4 L 576.4,259.6 L 568,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 598,238 L 598,268 L 589.6,259.6 L 589.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 568,268 L 576.4,259.6 L 589.6,259.6 L 598,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="576.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="556" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 575,334
+       C 576.25,362.72 580,387.36 583,396.6
+       C 586,387.36 589.75,362.72 591,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 574,335
+      C 573,311 571,290 571,278
+      Q 572,275 574,275
+      L 592,275
+      Q 594,275 595,278
+      C 595,290 593,311 592,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 574,335
+      C 573,311 571,290 571,278
+      Q 572,275 574,275
+      L 592,275
+      Q 594,275 595,278
+      C 595,290 593,311 592,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 574,335
+      C 573,311 571,290 571,278
+      Q 572,275 574,275
+      L 592,275
+      Q 594,275 595,278
+      C 595,290 593,311 592,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 578.2,277 L 587.8,277" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><text x="583" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">32</text></g><g class="" aria-label="Dente 33"><g class=""><path d="M 626,238 L 656,238 L 647.6,246.4 L 634.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 626,238 L 634.4,246.4 L 634.4,259.6 L 626,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 656,238 L 656,268 L 647.6,259.6 L 647.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 626,268 L 634.4,259.6 L 647.6,259.6 L 656,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="634.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="614" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 632,334
+       C 633.5,366.5 638,394.5 641,405
+       C 644,394.5 648.5,366.5 650,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 631,335
+      C 629,314 628,299 630,284
+      L 641,275
+      L 652,284
+      C 654,299 653,314 651,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 631,335
+      C 629,314 628,299 630,284
+      L 641,275
+      L 652,284
+      C 654,299 653,314 651,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 631,335
+      C 629,314 628,299 630,284
+      L 641,275
+      L 652,284
+      C 654,299 653,314 651,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 636.45,293 L 641,284" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 645.55,293 L 641,284" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="641" cy="275" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><text x="641" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">33</text></g><g class="" aria-label="Dente 34"><g class=""><path d="M 684,238 L 714,238 L 705.6,246.4 L 692.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 684,238 L 692.4,246.4 L 692.4,259.6 L 684,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 714,238 L 714,268 L 705.6,259.6 L 705.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 684,268 L 692.4,259.6 L 705.6,259.6 L 714,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="692.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="672" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 689,334
+       C 690.75,361.775 696,385.575 699,394.5
+       C 702,385.575 707.25,361.775 709,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 688,335
+      C 687,311 684,299 685,284
+      Q 687,277 690.6,275
+      Q 696.48,280.4 699,279.5
+      Q 701.52,280.4 707.4,275
+      Q 711,277 713,284
+      C 714,299 711,311 710,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 688,335
+      C 687,311 684,299 685,284
+      Q 687,277 690.6,275
+      Q 696.48,280.4 699,279.5
+      Q 701.52,280.4 707.4,275
+      Q 711,277 713,284
+      C 714,299 711,311 710,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 688,335
+      C 687,311 684,299 685,284
+      Q 687,277 690.6,275
+      Q 696.48,280.4 699,279.5
+      Q 701.52,280.4 707.4,275
+      Q 711,277 713,284
+      C 714,299 711,311 710,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 699,279.95 L 699,275.9" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="693.54" cy="277.7" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="704.46" cy="277.7" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><text x="699" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">34</text></g><g class="" aria-label="Dente 35"><g class=""><path d="M 742,238 L 772,238 L 763.6,246.4 L 750.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 742,238 L 750.4,246.4 L 750.4,259.6 L 742,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 772,238 L 772,268 L 763.6,259.6 L 763.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 742,268 L 750.4,259.6 L 763.6,259.6 L 772,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="750.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="730" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 748,334
+       C 749.5,361.775 754,385.575 757,394.5
+       C 760,385.575 764.5,361.775 766,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 747,335
+      C 746,311 743,299 744,284
+      Q 746,277 749.2,275
+      Q 754.66,280.4 757,279.5
+      Q 759.34,280.4 764.8,275
+      Q 768,277 770,284
+      C 771,299 768,311 767,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 747,335
+      C 746,311 743,299 744,284
+      Q 746,277 749.2,275
+      Q 754.66,280.4 757,279.5
+      Q 759.34,280.4 764.8,275
+      Q 768,277 770,284
+      C 771,299 768,311 767,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 747,335
+      C 746,311 743,299 744,284
+      Q 746,277 749.2,275
+      Q 754.66,280.4 757,279.5
+      Q 759.34,280.4 764.8,275
+      Q 768,277 770,284
+      C 771,299 768,311 767,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 757,279.95 L 757,275.9" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><circle cx="751.93" cy="277.7" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><circle cx="762.07" cy="277.7" r="0.9" fill="#FFFFFF" opacity="0.7" pointer-events="none"></circle><text x="757" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">35</text></g><g class="" aria-label="Dente 36"><g class=""><path d="M 800,238 L 830,238 L 821.6,246.4 L 808.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 800,238 L 808.4,246.4 L 808.4,259.6 L 800,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 830,238 L 830,268 L 821.6,259.6 L 821.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 800,268 L 808.4,259.6 L 821.6,259.6 L 830,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><rect x="808.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="788" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 799,334
+     C 797,354.11 802.8,375.95000000000005 804.8,386.87
+     C 807.8,373.22 808.05,354.11 813,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 817,334
+     C 821.95,354.11 822.2,373.22 825.2,386.87
+     C 827.2,375.95000000000005 833,354.11 831,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 798,335
+    C 797,314 793,302 795,282.8
+    Q 795,276 804,278.12
+    Q 809.5,275 813.35,277.34
+    L 816.65,277.34
+    Q 820.5,275 826,278.12
+    Q 835,276 835,282.8
+    C 837,302 833,314 832,335 Z" fill="#2563EB" stroke="#1D4ED8" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 798,335
+    C 797,314 793,302 795,282.8
+    Q 795,276 804,278.12
+    Q 809.5,275 813.35,277.34
+    L 816.65,277.34
+    Q 820.5,275 826,278.12
+    Q 835,276 835,282.8
+    C 837,302 833,314 832,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 805,279.29 L 825,279.29" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 815,276.56 L 815,282.02" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><text x="815" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">36</text></g><g class="" aria-label="Dente 37"><g class=""><path d="M 858,238 L 888,238 L 879.6,246.4 L 866.4,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 858,238 L 866.4,246.4 L 866.4,259.6 L 858,268 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 888,238 L 888,268 L 879.6,259.6 L 879.6,246.4 Z" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></path><path d="M 858,268 L 866.4,259.6 L 879.6,259.6 L 888,268 Z" fill="#2563EB" stroke="#1D4ED8" stroke-width="0.8"></path><rect x="866.4" y="246.4" width="13.2" height="13.2" fill="var(--odo-face-fill)" stroke="var(--odo-face-stroke)" stroke-width="0.8"></rect></g><rect x="846" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 858,334
+     C 856,353.375 861.4,374.375 863.4,384.875
+     C 866.4,371.75 866.4,353.375 871,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><g><path d="M 875,334
+     C 879.6,353.375 879.6,371.75 882.6,384.875
+     C 884.6,374.375 890,353.375 888,334 Z" fill="url(#_R_0_-dentin-grad)" stroke="#B08D5D" stroke-width="0.7" opacity="1" pointer-events="none"></path></g><path d="M 857,335
+    C 856,314 852,302 854,282.8
+    Q 854,276 862.55,278.12
+    Q 867.775,275 871.4325,277.34
+    L 874.5675,277.34
+    Q 878.225,275 883.45,278.12
+    Q 892,276 892,282.8
+    C 894,302 890,314 889,335 Z" fill="var(--odo-dente)" stroke="#B0A78F" stroke-width="1.1" opacity="1" filter="url(#_R_0_-tooth-shadow)" pointer-events="none"></path><path d="M 857,335
+    C 856,314 852,302 854,282.8
+    Q 854,276 862.55,278.12
+    Q 867.775,275 871.4325,277.34
+    L 874.5675,277.34
+    Q 878.225,275 883.45,278.12
+    Q 892,276 892,282.8
+    C 894,302 890,314 889,335 Z" fill="url(#_R_0_-enamel-lower)" opacity="0.7" pointer-events="none"></path><path d="M 857,335
+    C 856,314 852,302 854,282.8
+    Q 854,276 862.55,278.12
+    Q 867.775,275 871.4325,277.34
+    L 874.5675,277.34
+    Q 878.225,275 883.45,278.12
+    Q 892,276 892,282.8
+    C 894,302 890,314 889,335 Z" fill="url(#_R_0_-tooth-highlight-lower)" pointer-events="none"></path><path d="M 863.5,279.29 L 882.5,279.29" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 873,276.56 L 873,282.02" fill="none" stroke="#8A7F5F" stroke-width="0.7" stroke-linecap="round" opacity="0.75" pointer-events="none"></path><path d="M 856.85,288.2 L 889.15,288.2 L 886.3,276 L 859.7,276 Z" fill="#2563EB" opacity="0.85" stroke="#1D4ED8" stroke-width="0.6" pointer-events="none"></path><text x="873" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">37</text></g><g class="" aria-label="Dente 38"><rect x="904" y="270" width="54" height="140" fill="transparent"></rect><g><path d="M 918,334
+     C 916,351.66 920.6,370.70000000000005 922.6,380.22
+     C 925.6,368.32 925.1,351.66 929,334 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.4" pointer-events="none"></path></g><g><path d="M 933,334
+     C 936.9,351.66 936.4,368.32 939.4,380.22
+     C 941.4,370.70000000000005 946,351.66 944,334 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="0.7" opacity="0.4" pointer-events="none"></path></g><path d="M 917,335
+    C 916,314 912,302 914,282.8
+    Q 914,276 921.65,278.12
+    Q 926.325,275 929.5975,277.34
+    L 932.4025,277.34
+    Q 935.675,275 940.35,278.12
+    Q 948,276 948,282.8
+    C 950,302 946,314 945,335 Z" fill="#E8ECF0" stroke="#B0B8C4" stroke-width="1.1" opacity="0.4" pointer-events="none"></path><g pointer-events="none"><line x1="916" y1="281" x2="946" y2="329" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"></line><line x1="946" y1="281" x2="916" y2="329" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"></line></g><text x="931" y="430" text-anchor="middle" font-size="11" font-weight="700" fill="var(--odo-numero)" font-family="system-ui, sans-serif" style="user-select:none">38</text></g></svg></div>
+  <div class="s-legenda"><span><i style="background:#DC2626"></i>Cárie, fratura</span><span><i style="background:#2563EB"></i>Tratamento feito</span><span><i style="background:#059669"></i>Hígido, selante</span><span><i style="background:#111827"></i>Ausente</span></div>
+</div></div></div><div class="s-tab-painel" role="tabpanel" id="painel-financeiro" aria-labelledby="aba-financeiro" tabindex="0" hidden><div class="s-func-txt"><h3>Financeiro sem planilha</h3><p>Contas a receber e a pagar, parcelas e pagamentos parciais no mesmo lugar que a agenda e o prontuário.</p><ul class="s-func-lista"><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Pagamento parcial registrado na conta do paciente</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Parcelas e vencimentos do que você tem a receber e a pagar</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Registro do caixa para conferir o que entrou</li></ul></div><div class="s-func-vis"><div class="s-vis-card s-fin" aria-label="Exemplo do financeiro">
+  <div class="s-vis-topo"><b>A receber</b><span class="s-mini">novembro</span></div>
+  <div class="s-fin-linha"><span>Rafael Lima<small>Endodontia · parcela 2 de 3</small></span><b class="tabular">R$ 300</b><span class="badge badge-ok">Pago</span></div>
+  <div class="s-fin-linha"><span>Júlia Prado<small>Clareamento · Pix</small></span><b class="tabular">R$ 350 <small>de R$ 900</small></b><span class="badge badge-info">Parcial</span></div>
+  <div class="s-fin-linha"><span>Bruno Teixeira<small>Avaliação · cartão</small></span><b class="tabular">R$ 120</b><span class="badge badge-alerta">Vence 30/11</span></div>
+  <div class="s-vis-topo s-sep"><b>A pagar</b></div>
+  <div class="s-fin-linha"><span>Laboratório de prótese<small>2 de 4 parcelas</small></span><b class="tabular">R$ 480</b><span class="badge badge-alerta">Vence 05/12</span></div>
+</div></div></div><div class="s-tab-painel" role="tabpanel" id="painel-estoque" aria-labelledby="aba-estoque" tabindex="0" hidden><div class="s-func-txt"><h3>Estoque e equipe</h3><p>Saiba o que está acabando antes de faltar na cadeira, e decida quem acessa o quê.</p><ul class="s-func-lista"><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Aviso quando um material fica abaixo do mínimo</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Validade, fornecedor e valor de compra de cada item</li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Dentistas e funcionários com permissões definidas por você</li></ul></div><div class="s-func-vis"><div class="s-vis-card s-est" aria-label="Exemplo do estoque">
+  <div class="s-vis-topo"><b>Estoque</b><span class="s-mini">2 itens pedem atenção</span></div>
+  <div class="s-est-linha s-est-alerta"><span>Luvas de procedimento M<small>Mínimo: 5 caixas</small></span><b class="tabular">2 caixas</b><span class="badge badge-perigo">Abaixo do mínimo</span></div>
+  <div class="s-est-linha"><span>Resina composta A2<small>Validade: 03/2027</small></span><b class="tabular">8 seringas</b><span class="badge badge-ok">Ok</span></div>
+  <div class="s-est-linha"><span>Anestésico lidocaína<small>Validade: 12/2026</small></span><b class="tabular">14 tubetes</b><span class="badge badge-alerta">Vence em breve</span></div>
+  <div class="s-vis-topo s-sep"><b>Equipe</b></div>
+  <div class="s-equipe"><span class="avatar" style="background:#EAF1FF;color:#1E56D6">MA</span><span class="avatar" style="background:#D1FAE5;color:#047857">PA</span><span class="avatar" style="background:#FEF3C7;color:#B45309">RE</span><span class="s-mini">3 usuários · cada um com as permissões que você definir</span></div>
+</div></div></div></div>
+</section>
+
+<section class="s-passos" aria-labelledby="passos-titulo">
+  <header class="s-cab"><h2 id="passos-titulo">Teste grátis por 7 dias. Sem cartão de crédito e sem burocracia.</h2></header>
+  <ol class="s-passos-lista">
+    <li><span class="s-num" aria-hidden="true">1</span><h3>Crie a conta</h3><p>Cadastro direto pelo site, sem cartão de crédito. São 7 dias grátis com tudo liberado.</p></li>
+    <li><span class="s-num" aria-hidden="true">2</span><h3>Cadastre sua equipe</h3><p>Cadastre dentistas, funcionários e horários. Você decide o que cada usuário pode ver e fazer.</p></li>
+    <li><span class="s-num" aria-hidden="true">3</span><h3>Atenda</h3><p>Agenda, prontuário, odontograma e financeiro ficam ligados ao mesmo paciente.</p></li>
+  </ol>
+</section>
+
+<section class="dp" aria-labelledby="dp-titulo" aria-roledescription="carrossel">
+  <div class="dp-topo">
+    <span class="dp-selo">Depoimentos</span>
+    <h2 id="dp-titulo">O que estão falando sobre o Sistema Bokka?</h2>
+  </div>
+  <div class="dp-janela"><ul class="dp-trilho"><li class="dp-card" aria-roledescription="slide" aria-label="1 de 4"><span class="dp-aspas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></svg></span><span class="dp-estrelas" role="img" aria-label="5 de 5 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></span><blockquote>“Antes eu fechava o caixa no caderno e sempre faltava alguma coisa. Agora o pagamento parcial fica registrado na ficha e eu sei exatamente quem ainda tem parcela em aberto.”</blockquote><footer><span class="dp-avatar" aria-hidden="true">H</span><span><b>Dra. Helena Moura</b><small>Dentista e dona de clínica</small></span></footer></li><li class="dp-card" aria-roledescription="slide" aria-label="2 de 4"><span class="dp-aspas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></svg></span><span class="dp-estrelas" role="img" aria-label="5 de 5 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></span><blockquote>“A agenda dos três dentistas cabe numa tela só. A recepção parou de marcar um paciente em cima do outro.”</blockquote><footer><span class="dp-avatar" aria-hidden="true">P</span><span><b>Patrícia Souza</b><small>Recepcionista</small></span></footer></li><li class="dp-card" aria-roledescription="slide" aria-label="3 de 4"><span class="dp-aspas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></svg></span><span class="dp-estrelas" role="img" aria-label="5 de 5 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></span><blockquote>“O odontograma usa as cores que eu aprendi na faculdade. Marco o procedimento no dente e ele já fica ligado à consulta.”</blockquote><footer><span class="dp-avatar" aria-hidden="true">A</span><span><b>Dr. André Lima</b><small>Clínico geral</small></span></footer></li><li class="dp-card" aria-roledescription="slide" aria-label="4 de 4"><span class="dp-aspas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></svg></span><span class="dp-estrelas" role="img" aria-label="5 de 5 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></span><blockquote>“O que me convenceu foi a sincronização com o Google Agenda. Vejo meus horários no celular sem abrir outro sistema.”</blockquote><footer><span class="dp-avatar" aria-hidden="true">C</span><span><b>Dra. Camila Rocha</b><small>Ortodontista, atende sozinha</small></span></footer></li></ul></div>
+  <div class="dp-nav">
+    <button type="button" class="dp-seta" data-dp="ant" aria-label="Depoimentos anteriores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <div class="dp-pontos" role="group" aria-label="Páginas de depoimentos"></div>
+    <button type="button" class="dp-seta" data-dp="prox" aria-label="Próximos depoimentos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+  <div class="dp-cta"><a class="btn btn-primario dp-botao" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a></div>
+</section>
+
+<section class="s-planos" id="planos" aria-labelledby="planos-titulo" data-ciclo="mensal">
+  <header class="s-cab"><h2 id="planos-titulo">Um plano para cada momento, do consultório à clínica.</h2>
+  <p>Teste 7 dias grátis. Depois, escolha o plano que cabe na sua rotina.</p></header>
+  <div class="s-ciclo" role="group" aria-label="Forma de pagamento dos planos"><button type="button" data-ciclo="mensal" aria-pressed="true">Mensal</button><button type="button" data-ciclo="anual" aria-pressed="false">Anual <span class="s-ciclo-selo">2 meses grátis</span></button></div>
+  <p class="s-ciclo-aviso" aria-live="polite"></p>
+  <div class="s-planos-grade">
+    <div class="s-plano">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Start</h3></div>
+        <p class="s-plano-sub">Para consultório individual</p>
+      </div>
+      <p class="s-preco"><span class="s-moeda">R$</span><span class="s-valor" data-mensal="69,90" data-anual="59,90">69<span class="s-virg">,</span>90</span><span class="s-mes">/mês</span></p>
+      <div class="s-anual-area"><div class="s-anual-box"><span class="s-economia">Economize R$ 120 por ano</span><p class="s-anual-mes s-so-anual"><b>R$ 718,80</b> à vista por ano</p><p class="s-anual-total s-so-anual">No mensal: <s>R$ 838,80</s> por ano</p></div></div>
+      <p class="s-inclui">Inclui:</p>
+      <ul class="s-func-lista"><li data-movel="1"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>1 dentista</span></li><li data-movel="2"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>2 acessos no total</span></li><li data-movel="3"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Agenda, prontuário, odontograma e anamnese</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Confirmação por WhatsApp em 1 clique <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></span></li><li data-movel="4"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Controle de receitas e despesas</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Suporte por e-mail</span></li></ul>
+      <a class="btn s-plano-btn s-plano-btn-sec" href="https://app.bokka.com.br/registro?plano=start">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="s-plano s-plano-destaque">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Pro</h3><span class="s-recomendado">Recomendado</span></div>
+        <p class="s-plano-sub">Para a clínica com equipe</p>
+      </div>
+      <p class="s-preco"><span class="s-moeda">R$</span><span class="s-valor" data-mensal="119,90" data-anual="99,90">119<span class="s-virg">,</span>90</span><span class="s-mes">/mês</span></p>
+      <div class="s-anual-area"><div class="s-anual-box"><span class="s-economia">2 meses grátis</span><p class="s-anual-mes s-so-anual"><b>R$ 1.198,80</b> à vista por ano</p><p class="s-anual-total s-so-anual">No mensal: <s>R$ 1.438,80</s> por ano</p></div></div>
+      <p class="s-inclui">Tudo do Start, mais:</p>
+      <ul class="s-func-lista"><li data-movel="1"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Até 3 dentistas</span></li><li data-movel="2"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>5 acessos no total</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Controle de estoque, com aviso de mínimo e validade</span></li><li data-movel="4"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Sincronização com o Google Agenda, por dentista</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Fluxo de caixa</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Relatório de lucro (DRE) e comissões de dentistas parceiros <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></span></li><li data-movel="3"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Cobrança de pacientes por Pix, boleto e carnê</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Suporte prioritário no WhatsApp</span></li></ul>
+      <a class="btn btn-primario s-plano-btn" href="https://app.bokka.com.br/registro?plano=pro">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="s-plano">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Master</h3></div>
+        <p class="s-plano-sub">Para a clínica que está crescendo</p>
+      </div>
+      <p class="s-preco"><span class="s-moeda">R$</span><span class="s-valor" data-mensal="199,90" data-anual="169,90">199<span class="s-virg">,</span>90</span><span class="s-mes">/mês</span></p>
+      <div class="s-anual-area"><div class="s-anual-box"><span class="s-economia">Economize R$ 360 por ano</span><p class="s-anual-mes s-so-anual"><b>R$ 2.038,80</b> à vista por ano</p><p class="s-anual-total s-so-anual">No mensal: <s>R$ 2.398,80</s> por ano</p></div></div>
+      <p class="s-inclui">Tudo do Pro, mais:</p>
+      <ul class="s-func-lista"><li data-movel="1"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Dentistas ilimitados</span></li><li data-movel="2"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Acessos ilimitados</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Confirmação automática de consultas por WhatsApp <span class="s-selo s-selo-breve s-selo-plano">Em breve</span><small class="s-item-nota">O paciente responde no WhatsApp e a agenda atualiza sozinha.</small></span></li><li data-movel="3"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Relatórios de produtividade e rentabilidade</span></li><li data-movel="4"><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Implantação guiada por videochamada</span></li></ul>
+      <a class="btn s-plano-btn s-plano-btn-sec" href="https://app.bokka.com.br/registro?plano=master">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="s-plano s-plano-redes">
+      <div class="s-plano-cab">
+        <div class="s-plano-topo"><h3>Redes e Franquias</h3></div>
+        <p class="s-plano-sub">Solução corporativa sob medida</p>
+      </div>
+      <p class="s-preco s-preco-consulta"><span class="s-valor-texto">Sob consulta</span></p>
+      <div class="s-anual-area"><div class="s-redes-box"><span class="s-redes-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></span><p class="s-redes-tit">Migração assistida e suporte dedicado</p><p class="s-redes-linha">Condições sob medida para o contrato anual da sua rede.</p></div></div>
+      <p class="s-inclui">Inclui:</p>
+      <ul class="s-func-lista"><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Proposta para várias unidades</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Condições sob medida para a rede</span></li><li><span class="s-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Atendimento direto com a equipe Bokka</span></li></ul>
+      <a class="btn s-plano-btn s-plano-btn-sec" href="/suporte">Fale com um especialista<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></a>
+    </div>
+    <p class="s-comparar"><a href="/planos#comparar">Comparar todos os planos na tabela <span class="nw">detalhada<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></a></p>
+    <p class="s-planos-nota">Teste grátis sem cartão de crédito. No plano anual, o pagamento é único e à vista (Pix, cartão ou boleto), sem parcelamento, com contrato de 12 meses.</p>
+    <div class="s-dados" aria-labelledby="dados-titulo">
+      <h3 id="dados-titulo">Seus dados, sob seu controle</h3>
+      <ul>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><div><b>Permissões por cargo e usuário</b><p>Perfis prontos para dentista, recepção e equipe, com ajuste fino de acessos por usuário.</p></div></li>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><div><b>Histórico que não se perde</b><p>Cada registro do odontograma fica guardado, atendimento após atendimento.</p></div></li>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span><div><b>Registro do caixa</b><p>Cada entrada e saída gravada com data.</p></div></li>
+        <li><span class="s-dados-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></span><div><b>Seus dados são seus</b><p>Se cancelar, você tem um prazo para solicitar a exportação dos seus dados.</p></div></li>
+      </ul>
+      <p class="s-dados-links"><a href="https://app.bokka.com.br/termos">Termos de uso</a> · <a href="https://app.bokka.com.br/privacidade">Política de privacidade</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="s-integ" id="integracoes" aria-labelledby="integ-titulo">
+  <div class="s-integ-media">
+    <div class="s-integ-m-cab">
+      <h2 id="integ-titulo">Integrações</h2>
+      <p>Funciona com o que você já usa.</p>
+      <a class="s-integ-link" href="mailto:suporte@bokka.com.br?subject=Sugest%C3%A3o%20de%20integra%C3%A7%C3%A3o">Sugerir uma integração</a>
+    </div>
+    <ul class="s-integ-m-lista">
+      <li><span class="s-integ-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
+        <div><h3>Google Agenda <span class="s-selo s-selo-ok">Disponível</span></h3>
+        <p>Sincronização automática com a agenda do Bokka.</p></div></li>
+      <li><span class="s-integ-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>
+        <div><h3>Asaas <span class="s-selo s-selo-ok">Disponível</span></h3>
+        <p>Cobrança por Pix, boleto e carnê direto do financeiro do Bokka.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="s-faq" id="duvidas" aria-labelledby="faq-titulo">
+  <header class="s-cab"><h2 id="faq-titulo">Dúvidas frequentes</h2></header>
+  <div class="s-faq-lista"><details class="s-faq-item" open><summary>Como funciona o teste grátis?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Você cria a conta direto no site e usa o Bokka completo por 7 dias. Não pedimos cartão de crédito para começar.</p></details><details class="s-faq-item"><summary>O que acontece depois dos 7 dias?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Se você assinar, continua de onde parou. Se não assinar, o acesso fica bloqueado até a assinatura, e seus dados não são apagados na hora.</p></details><details class="s-faq-item"><summary>Posso cancelar quando quiser?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Sim. O cancelamento vale ao fim do período que você já pagou, e você tem um prazo para pedir a exportação dos seus dados.</p></details><details class="s-faq-item"><summary>Quem da clínica pode usar o Bokka?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Quem assina cadastra os dentistas e os funcionários da clínica e define o que cada um pode ver e fazer no sistema.</p></details><details class="s-faq-item"><summary>O Bokka sincroniza com o Google Agenda?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Sim. Nas configurações você conecta o Google Agenda, e a sincronização é automática.</p></details><details class="s-faq-item"><summary>Preciso instalar alguma coisa?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Não. O Bokka funciona direto no navegador. Basta acessar com seu e-mail, senha e código da clínica.</p></details><details class="s-faq-item"><summary>O odontograma segue qual padrão?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>O padrão de cores clínico: vermelho para o que precisa de tratamento, azul para o que já foi tratado, verde para dente hígido ou selante, e preto para ausente ou incluso. Cada procedimento fica ligado ao dente e às faces.</p></details><details class="s-faq-item"><summary>Como ficam os dados dos pacientes?<span class="s-faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span></summary><p>Os dados ficam na sua conta, com acesso controlado pelas permissões que você define. Os detalhes estão nos Termos de uso e na Política de privacidade.</p></details></div>
+</section>
+
+<section class="s-cta" aria-labelledby="cta-titulo">
+  <div class="s-cta-in">
+    <h2 id="cta-titulo" class="tit"><span class="t1">Menos papel na recepção.</span> <span class="t2">Mais tempo <span class="t3">na cadeira.<svg class="t-sorriso" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 4 C 25 22, 70 22, 97 3" fill="none" stroke="#10B981" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:.09em"/></svg></span></span></h2>
+    <p>Teste o Bokka na sua clínica por 7 dias, com tudo liberado.</p>
+    <a class="btn btn-claro s-cta-btn" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+    <p class="s-cta-micro">Sem cartão de crédito. Cancele quando quiser.</p>
+  </div>
+</section>
+</main>
+
+<footer class="s-rodape">
+  <div class="s-rodape-in">
+    <div class="s-rodape-marca"><a class="marca" href="/" aria-label="Bokka, página inicial"><img src="/assets/bokka-icone.svg" alt=""><img src="/assets/bokka-logotipo.svg" alt="Bokka"></a>
+      <p>Gestão para consultórios e clínicas odontológicas.</p></div>
+    <nav aria-label="Rodapé" class="s-rodape-cols">
+      <div><h3>Produto</h3><a href="#funcionalidades">Funcionalidades</a><a href="#planos">Planos</a><a href="#integracoes">Integrações</a><a href="#duvidas">Dúvidas frequentes</a></div>
+      <div><h3>Conta</h3><a href="https://app.bokka.com.br/login">Entrar</a><a href="https://app.bokka.com.br/registro">Testar grátis</a><a href="/suporte">Suporte</a></div>
+      <div><h3>Legal</h3><a href="https://app.bokka.com.br/termos">Termos de uso</a><a href="https://app.bokka.com.br/privacidade">Política de privacidade</a></div>
+    </nav>
+  </div>
+  <div class="s-rodape-base"><span>© 2026 Bokka. Todos os direitos reservados.</span></div>
+</footer>
+
+
+<script>
+(() => {
+  const raiz = document.querySelector(".dp");
+  if (!raiz) return;
+  const trilho = raiz.querySelector(".dp-trilho"), cards = [...trilho.children], pontosBox = raiz.querySelector(".dp-pontos");
+  const ant = raiz.querySelector("[data-dp=\"ant\"]"), prox = raiz.querySelector("[data-dp=\"prox\"]");
+  let pos = 0;
+  const porVez = () => +getComputedStyle(trilho).getPropertyValue("--por") || 1;
+  const maximo = () => Math.max(0, cards.length - porVez());
+  const desenhaPontos = () => {
+    pontosBox.innerHTML = "";
+    for (let i = 0; i <= maximo(); i++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dp-ponto";
+      b.setAttribute("aria-label", "Ir para a página " + (i + 1) + " de depoimentos");
+      b.addEventListener("click", () => vai(i));
+      pontosBox.appendChild(b);
+    }
+  };
+  const vai = (n) => {
+    pos = Math.min(Math.max(n, 0), maximo());
+    const passo = cards[0].getBoundingClientRect().width + parseFloat(getComputedStyle(trilho).columnGap || 32);
+    trilho.style.transform = "translateX(" + -pos * passo + "px)";
+    [...pontosBox.children].forEach((p, i) => i === pos ? p.setAttribute("aria-current", "true") : p.removeAttribute("aria-current"));
+    ant.disabled = pos === 0;
+    prox.disabled = pos === maximo();
+    cards.forEach((c, i) => c.setAttribute("aria-hidden", String(i < pos || i >= pos + porVez())));
+  };
+  ant.addEventListener("click", () => vai(pos - 1));
+  prox.addEventListener("click", () => vai(pos + 1));
+  let largura = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth === largura) return;
+    largura = innerWidth;
+    desenhaPontos();
+    vai(pos);
+  });
+  desenhaPontos();
+  vai(0);
+})();
+window.addEventListener("DOMContentLoaded", () => {
+  if (!window.gsap) return;
+  const mm = gsap.matchMedia();
+  mm.add("(prefers-reduced-motion: no-preference)", () => {
+    const cartoes = gsap.utils.toArray(".flutua");
+    if (!cartoes.length) return;
+    const tl = gsap.timeline({
+      paused: true,
+      defaults: { ease: "power2.out" }
+    });
+    tl.from(cartoes, {
+      opacity: 0,
+      y: 12,
+      duration: .4,
+      stagger: .3
+    });
+    gsap.utils.toArray(".toast .ok path").forEach((p) => {
+      const L = p.getTotalLength ? p.getTotalLength() : 24;
+      tl.fromTo(p, {
+        strokeDasharray: L,
+        strokeDashoffset: L
+      }, {
+        strokeDashoffset: 0,
+        duration: .35
+      }, .15);
+    });
+    document.querySelectorAll("[data-conta]").forEach((el) => {
+      const o = { v: 0 }, alvo = +el.dataset.conta;
+      tl.to(o, {
+        v: alvo,
+        duration: .8,
+        onUpdate: () => el.textContent = Math.round(o.v)
+      }, .45);
+    });
+    gsap.utils.toArray("[data-barra]").forEach((el) => tl.from(el, {
+      scaleX: 0,
+      duration: .8
+    }, .45));
+    if (document.querySelector("[data-linha]")) tl.from("[data-linha]", {
+      opacity: 0,
+      duration: .3,
+      stagger: .1
+    }, .75);
+    document.querySelectorAll(".ficha g[aria-label=\"Dente 26\"]").forEach((g) => tl.fromTo(g, { filter: "grayscale(1) opacity(.55)" }, {
+      filter: "grayscale(0) opacity(1)",
+      duration: .5
+    }, .35));
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        tl.play();
+      }
+    }, { rootMargin: "0px 0px -10% 0px" });
+    cartoes.forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  });
+});
+</script>
+<script>
+(() => {
+  const lista = document.querySelector(".s-tabs");
+  if (!lista) return;
+  const abas = [...lista.querySelectorAll("[role=\"tab\"]")];
+  const reduzido = matchMedia("(prefers-reduced-motion: reduce)");
+  const ativa = (a, foco) => {
+    abas.forEach((b) => {
+      const sel = b === a;
+      b.setAttribute("aria-selected", String(sel));
+      b.tabIndex = sel ? 0 : -1;
+      const p = document.getElementById(b.getAttribute("aria-controls"));
+      p.hidden = !sel;
+      if (sel && window.gsap && !reduzido.matches) gsap.fromTo(p, {
+        opacity: 0,
+        y: 8
+      }, {
+        opacity: 1,
+        y: 0,
+        duration: .25,
+        ease: "power2.out",
+        clearProps: "all"
+      });
+    });
+    if (foco) a.focus();
+    a.scrollIntoView({
+      block: "nearest",
+      inline: "nearest"
+    });
+  };
+  abas.forEach((a, i) => {
+    a.addEventListener("click", () => ativa(a));
+    a.addEventListener("keydown", (e) => {
+      const n = {
+        ArrowRight: i + 1,
+        ArrowLeft: i - 1,
+        Home: 0,
+        End: abas.length - 1
+      }[e.key];
+      if (n === undefined) return;
+      e.preventDefault();
+      ativa(abas[(n + abas.length) % abas.length], true);
+    });
+  });
+})();
+</script>
+<script>
+(() => {
+  const FOTOS = [
+    {
+      "src": "/assets/fotos/dentista-atendimento-nate-johnston",
+      "w": 1600,
+      "h": 2e3,
+      "pos": "35% 40%",
+      "alt": "Dentista atendendo um paciente jovem na cadeira"
+    },
+    {
+      "src": "/assets/fotos/dentista-consultorio-laurent-yasiel",
+      "w": 1600,
+      "h": 2400,
+      "pos": "50% 25%",
+      "alt": "Dentista sorrindo no consultório, segurando os instrumentos"
+    },
+    {
+      "src": "/assets/fotos/dentista-clinica-ozkan-guner",
+      "w": 1600,
+      "h": 2400,
+      "pos": "68% 30%",
+      "alt": "Dentista rindo ao lado do paciente na cadeira, numa clínica clara"
+    },
+    {
+      "src": "/assets/fotos/dentista-sorrindo-ozkan-guner",
+      "w": 1600,
+      "h": 2400,
+      "pos": "50% 30%",
+      "alt": "Dentista de óculos sorrindo no consultório"
+    },
+    {
+      "src": "/assets/fotos/dentista-escaneamento-filip-grobgaard",
+      "w": 1600,
+      "h": 2001,
+      "pos": "45% 35%",
+      "posMovel": "45% 10%",
+      "alt": "Dentista mostrando o escaneamento dos dentes na tela para a paciente"
+    },
+    {
+      "src": "/assets/fotos/dentista-lupa-geo-days",
+      "w": 1600,
+      "h": 2133,
+      "pos": "40% 35%",
+      "alt": "Dentista com lupa de aumento examinando a paciente com atenção"
+    },
+    {
+      "src": "/assets/fotos/dentista-atendendo-miguel-joya",
+      "w": 1600,
+      "h": 2400,
+      "pos": "35% 30%",
+      "alt": "Dentista de jaleco azul atendendo um paciente com atenção"
+    },
+    {
+      "src": "/assets/fotos/cirurgiao-lupa-maick-maciel",
+      "w": 1600,
+      "h": 2400,
+      "pos": "50% 28%",
+      "alt": "Cirurgião-dentista com lupa de aumento, concentrado durante o procedimento"
+    },
+    {
+      "src": "/assets/fotos/dentista-cirurgia-jonathan-borba",
+      "w": 1600,
+      "h": 2400,
+      "pos": "50% 26%",
+      "posMovel": "50% 14%",
+      "alt": "Dentista de touca e lupa concentrado durante uma cirurgia"
+    },
+    {
+      "src": "/assets/fotos/dentista-confiante-beatriz-mendez",
+      "w": 1600,
+      "h": 2263,
+      "pos": "50% 22%",
+      "alt": "Dentista de jaleco azul-marinho com os braços cruzados, sorrindo"
+    }
+  ];
+  const foto = document.getElementById("foto"), img = document.getElementById("foto-img"), pausa = document.getElementById("foto-pausa");
+  if (!foto || !img || !pausa) return;
+  const celular = matchMedia("(max-width: 767px)"), reduz = matchMedia("(prefers-reduced-motion: reduce)");
+  const ESPERA = 6e3;
+  const posicao = (f) => celular.matches && f.posMovel || f.pos;
+  let sufixo = null, i = 0, timer = null, pausado = false, naTela = true, sobre = false, trocando = false;
+  const preCarga = new Map();
+  const arquivo = (f) => f.src + sufixo;
+  const defineFormato = () => {
+    if (sufixo !== null) return;
+    const m = (img.currentSrc || "").match(/(-1200)?\.(avif|webp|jpe?g)(?:[?#]|$)/i);
+    sufixo = (m && m[1] ? "-1200" : "") + "." + (m ? m[2].toLowerCase().replace("jpeg", "jpg") : "jpg");
+    agenda();
+  };
+  const fixa = (f) => {
+    const pic = img.closest("picture");
+    if (pic) pic.querySelectorAll("source").forEach((s) => s.remove());
+    img.removeAttribute("srcset");
+    img.removeAttribute("sizes");
+    img.width = f.w;
+    img.height = f.h;
+    img.src = arquivo(f);
+    img.alt = f.alt;
+    img.style.objectPosition = posicao(f);
+  };
+  const troca = (f) => {
+    trocando = true;
+    const src = arquivo(f), nova = preCarga.get(src) || new Image();
+    preCarga.delete(src);
+    if (!nova.getAttribute("src")) nova.src = src;
+    nova.alt = "";
+    nova.className = "foto-nova foto-lenta";
+    nova.style.objectPosition = posicao(f);
+    nova.decode().catch(() => {}).then(() => {
+      foto.insertBefore(nova, pausa);
+      requestAnimationFrame(() => requestAnimationFrame(() => nova.classList.add("entra")));
+      const fim = () => {
+        if (!nova.isConnected) return;
+        fixa(f);
+        nova.remove();
+        trocando = false;
+      };
+      nova.addEventListener("transitionend", (e) => {
+        if (e.propertyName === "opacity") fim();
+      });
+      setTimeout(fim, 3e3);
+    });
+  };
+  const roda = () => !pausado && naTela && !sobre && !document.hidden && !reduz.matches;
+  const agenda = () => {
+    clearTimeout(timer);
+    if (!roda() || sufixo === null) return;
+    const prox = FOTOS[(i + 1) % FOTOS.length], src = arquivo(prox);
+    if (!preCarga.has(src)) {
+      const pre = new Image();
+      pre.src = src;
+      preCarga.set(src, pre);
+    }
+    timer = setTimeout(() => {
+      if (!roda() || trocando) return agenda();
+      i = (i + 1) % FOTOS.length;
+      troca(FOTOS[i]);
+      agenda();
+    }, ESPERA);
+  };
+  pausa.addEventListener("click", () => {
+    pausado = !pausado;
+    pausa.setAttribute("aria-pressed", String(pausado));
+    pausa.setAttribute("aria-label", pausado ? "Retomar a troca de fotos" : "Pausar a troca de fotos");
+    agenda();
+  });
+  celular.addEventListener("change", () => {
+    img.style.objectPosition = posicao(FOTOS[i]);
+  });
+  foto.addEventListener("mouseenter", () => {
+    sobre = true;
+    agenda();
+  });
+  foto.addEventListener("mouseleave", () => {
+    sobre = false;
+    agenda();
+  });
+  document.addEventListener("visibilitychange", agenda);
+  reduz.addEventListener?.("change", agenda);
+  new IntersectionObserver(([en]) => {
+    naTela = en.isIntersecting;
+    agenda();
+  }, { threshold: .2 }).observe(foto);
+  if (img.complete && img.naturalWidth) defineFormato();
+  else {
+    img.addEventListener("load", defineFormato, { once: true });
+    img.addEventListener("error", defineFormato, { once: true });
+  }
+})();
+</script>
+<div class="barra-cta" role="region" aria-label="Teste grátis"><a class="btn btn-primario" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias</a></div>
+<script src="/assets/site.js"></script>
+</body>
+</html>

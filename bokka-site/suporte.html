@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR" data-titulo="serifa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suporte · Bokka</title>
+<meta name="description" content="Fale com o suporte do Bokka por e-mail. Atendimento de segunda a sexta, das 8h às 18h (horário de Brasília).">
+<link rel="canonical" href="https://bokka.com.br/suporte">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" sizes="48x48" href="/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<meta name="theme-color" content="#2A6BF2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bokka">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Suporte · Bokka">
+<meta property="og:description" content="Fale com o suporte do Bokka por e-mail. Atendimento de segunda a sexta, das 8h às 18h (horário de Brasília).">
+<meta property="og:url" content="https://bokka.com.br/suporte">
+<meta property="og:image" content="https://bokka.com.br/assets/og-bokka.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bokka, sistema de gestão para clínicas odontológicas">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Schibsted+Grotesk:wght@700;800&family=Newsreader:ital,opsz,wght@1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+.sup { max-width: 960px; margin: -40px auto 0; padding: 0 32px 96px; position: relative; }
+.sup-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.sup-card { display: flex; flex-direction: column; padding: 32px; border: 1px solid var(--borda); border-radius: 24px; background: var(--branco);
+  box-shadow: 0 24px 48px -28px rgb(11 18 32 / .30); }
+.sup-cab { display: flex; align-items: center; gap: 14px; }
+.sup-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--azul-suave); color: var(--azul-forte); }
+.sup-ic svg { width: 22px; height: 22px; }
+.sup-card h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-family: "Schibsted Grotesk", var(--ui); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.sup-card h2 .s-selo-plano { margin-left: 0; font-family: var(--ui); letter-spacing: 0; }
+.sup-card > p { margin: 16px 0 0; font-size: 16px; line-height: 1.55; color: var(--tinta-2); }
+.sup-acoes { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 24px; }
+.sup-acoes .btn { width: 100%; border-radius: 999px; }
+.pg-topo-in.pg-topo-estreito { max-width: 960px; }
+.sup-email { min-width: 0; }
+.sup-email span { overflow-wrap: anywhere; }
+.sup-card .sup-aviso { min-height: 1.5em; margin: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--verde-tinta); }
+.sup-card-breve { background: #F9FAFB; box-shadow: none; }
+.sup-card-breve .sup-ic { background: var(--verde-suave); color: var(--verde-tinta); }
+.sup-horario { display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 22px 28px; border-radius: 20px; background: var(--azul-suave); }
+.sup-ic-p { background: var(--branco); }
+.sup-ic-p svg { width: 22px; height: 22px; }
+.sup-horario p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--tinta-2); }
+.sup-horario b { display: block; color: var(--tinta); }
+.sup-faq { margin: 28px 0 0; text-align: center; font-size: 15.5px; color: var(--tinta-2); }
+.sup-faq a { color: var(--azul-forte); font-weight: 600; text-underline-offset: 4px; }
+@media (max-width: 767px) {
+  .sup { margin-top: -28px; padding: 0 16px 64px; }
+  .sup-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .sup-card { padding: 24px 20px; border-radius: 20px; }
+  .sup-acoes .btn { min-height: 52px; }
+  .sup-horario { align-items: flex-start; padding: 20px; }
+  .sup-faq a { display: inline-flex; align-items: center; min-height: 48px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <nav class="nav" aria-label="Principal">
+    <a class="marca" href="/" aria-label="Bokka, página inicial"><img src="/assets/bokka-icone.svg" alt=""><img src="/assets/bokka-logotipo-escuro.svg" alt="Bokka"></a>
+    <div class="nav-links"><a href="/#funcionalidades">Funcionalidades</a><a href="/planos">Planos</a><a href="/#integracoes">Integrações</a><a href="/#duvidas">Dúvidas frequentes</a></div>
+    <div class="nav-acoes"><a class="btn btn-texto" href="https://app.bokka.com.br/login">Entrar</a><a class="btn btn-claro" href="https://app.bokka.com.br/registro">Testar grátis</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu-mobile" aria-label="Abrir menu"><span class="ic-abre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></span><span class="ic-fecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button></div>
+  </nav>
+  <nav class="menu-mobile" id="menu-mobile" aria-label="Menu" hidden><a href="/#funcionalidades">Funcionalidades</a><a href="/planos">Planos</a><a href="/#integracoes">Integrações</a><a href="/#duvidas">Dúvidas frequentes</a><hr><a class="menu-cta" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias</a></nav>
+</header>
+<main>
+<section class="pg-topo" aria-labelledby="sup-titulo">
+  <div class="pg-topo-in pg-topo-estreito">
+    <nav class="pg-trilha" aria-label="Você está em"><a href="/">Início</a><span aria-hidden="true">/</span><span aria-current="page">Suporte</span></nav>
+    <h1 id="sup-titulo">Suporte</h1>
+    <p>Já usa o Bokka e precisa de ajuda? Fale com a nossa equipe.</p>
+  </div>
+</section>
+<section class="sup" aria-label="Canais de atendimento">
+  <ul class="sup-cards">
+    <li class="sup-card">
+      <div class="sup-cab"><span class="sup-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></span><h2>E-mail</h2></div>
+      <p>Conte o que aconteceu e, se puder, mande um print da tela, sem dados de pacientes. Isso ajuda a equipe a resolver mais rápido.</p>
+      <div class="sup-acoes">
+        <a class="btn btn-primario sup-email" href="mailto:suporte@bokka.com.br?subject=Suporte%20Bokka"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg><span>suporte@bokka.com.br</span></a>
+        <button type="button" class="btn btn-linha sup-copia" data-email="suporte@bokka.com.br"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copiar e-mail</span></button>
+      </div>
+      <p class="sup-aviso" role="status" aria-live="polite"></p>
+    </li>
+    <li class="sup-card sup-card-breve">
+      <div class="sup-cab"><span class="sup-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></span><h2>WhatsApp <span class="s-selo s-selo-breve s-selo-plano">Em breve</span></h2></div>
+      <p>O atendimento pelo WhatsApp estará disponível em breve. Por enquanto, fale com a nossa equipe por e-mail.</p>
+    </li>
+  </ul>
+  <div class="sup-horario">
+    <span class="sup-ic sup-ic-p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+    <p><b>Horário</b>Atendimento de segunda a sexta, das 8h às 18h (horário de Brasília).</p>
+  </div>
+  <p class="sup-faq">Dúvida rápida? Veja as <a href="/#duvidas">dúvidas frequentes</a>.</p>
+</section>
+</main>
+
+<footer class="s-rodape">
+  <div class="s-rodape-in">
+    <div class="s-rodape-marca"><a class="marca" href="/" aria-label="Bokka, página inicial"><img src="/assets/bokka-icone.svg" alt=""><img src="/assets/bokka-logotipo.svg" alt="Bokka"></a>
+      <p>Gestão para consultórios e clínicas odontológicas.</p></div>
+    <nav aria-label="Rodapé" class="s-rodape-cols">
+      <div><h3>Produto</h3><a href="/#funcionalidades">Funcionalidades</a><a href="/planos">Planos</a><a href="/#integracoes">Integrações</a><a href="/#duvidas">Dúvidas frequentes</a></div>
+      <div><h3>Conta</h3><a href="https://app.bokka.com.br/login">Entrar</a><a href="https://app.bokka.com.br/registro">Testar grátis</a><a href="/suporte" aria-current="page">Suporte</a></div>
+      <div><h3>Legal</h3><a href="https://app.bokka.com.br/termos">Termos de uso</a><a href="https://app.bokka.com.br/privacidade">Política de privacidade</a></div>
+    </nav>
+  </div>
+  <div class="s-rodape-base"><span>© 2026 Bokka. Todos os direitos reservados.</span></div>
+</footer>
+
+<script>
+(() => {
+  const bt = document.querySelector(".sup-copia"), aviso = document.querySelector(".sup-aviso");
+  if (!bt || !aviso) return;
+  let t = null;
+  bt.addEventListener("click", async () => {
+    const email = bt.dataset.email;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(email);
+      ok = true;
+    } catch (e) {
+      const c = document.createElement("textarea");
+      c.value = email;
+      c.setAttribute("readonly", "");
+      c.style.position = "fixed";
+      c.style.opacity = "0";
+      document.body.appendChild(c);
+      c.select();
+      try {
+        ok = document.execCommand("copy");
+      } catch (e2) {}
+      c.remove();
+    }
+    aviso.textContent = ok ? "E-mail copiado: " + email : "Não foi possível copiar. O e-mail é " + email;
+    clearTimeout(t);
+    t = setTimeout(() => {
+      aviso.textContent = "";
+    }, 5e3);
+  });
+})();
+</script>
+<script src="/assets/site.js"></script>
+</body>
+</html>
