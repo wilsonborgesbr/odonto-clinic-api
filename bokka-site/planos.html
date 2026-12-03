@@ -55,6 +55,7 @@
 .s-comp-nota { max-width: 1040px; margin: 24px auto 0; font-size: 15px; line-height: 1.55; color: var(--tinta-2); text-align: center; }
 .s-comp-nota a { color: var(--azul-forte); font-weight: 600; text-underline-offset: 4px; }
 @media (max-width: 860px) { html:has(body > header:not(.some)) .s-comp thead th, html:has(body > header:not(.some)) .s-comp thead { top: var(--alt-header, 68px); } }
+@media (min-width: 861px) { .s-comp thead th { top: var(--alt-header, 88px); } }
 @media (max-width: 767px) {
   .pg-planos .s-planos { padding-top: 32px; }
   .s-comp-sec { padding: 8px 16px 64px; }
@@ -240,15 +241,6 @@
 </footer>
 
 <div class="barra-cta" role="region" aria-label="Teste grátis"><a class="btn btn-primario" href="https://app.bokka.com.br/registro">Testar grátis por 7 dias</a></div>
-<script>
-(() => {
-  const h = document.querySelector("body > header");
-  if (!h) return;
-  const mede = () => document.documentElement.style.setProperty("--alt-header", h.offsetHeight + "px");
-  mede();
-  addEventListener("resize", mede);
-})();
-</script>
 <script src="/assets/site.js"></script>
 </body>
 </html>

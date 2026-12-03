@@ -587,6 +587,10 @@ body > header { background: linear-gradient(90deg, #2A6BF2 0%, #2A6BF2 40%, #174
   .menu-mobile a.menu-cta:hover, .menu-mobile a.menu-cta:focus-visible { background: var(--azul-forte); color: var(--branco); }
 }
 @media (max-width: 860px) and (prefers-reduced-motion: reduce) { body > header { transition: none; } }
+@media (min-width: 861px) {
+  body > header { position: sticky; top: 0; z-index: 60; }
+  html { scroll-padding-top: var(--alt-header, 88px); }
+}
 @media (max-width: 767px) {
   .hero .micro { padding: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 500; }
   .dp-cta { display: none; }

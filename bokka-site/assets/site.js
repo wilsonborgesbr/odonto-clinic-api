@@ -140,6 +140,10 @@
   celular.addEventListener("change", ordena);
   const header = document.querySelector("body > header"), menu = document.getElementById("menu-mobile");
   if (header) {
+    const mede = () => document.documentElement.style.setProperty("--alt-header", header.offsetHeight + "px");
+    mede();
+    if ("ResizeObserver" in window) new ResizeObserver(mede).observe(header);
+    else addEventListener("resize", mede);
     let ultimoY = scrollY, agendado = false;
     const atualiza = () => {
       agendado = false;
