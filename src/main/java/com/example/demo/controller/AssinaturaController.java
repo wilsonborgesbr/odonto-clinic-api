@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.AssinaturaDTOs.AssinarRequest;
 import com.example.demo.dto.AssinaturaDTOs.CheckoutResponse;
+import com.example.demo.dto.AssinaturaDTOs.DadosPagamentoResponse;
 import com.example.demo.dto.AssinaturaDTOs.FaturaResponse;
 import com.example.demo.dto.AssinaturaDTOs.PlanoResponse;
 import com.example.demo.dto.AssinaturaDTOs.ResumoResponse;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,6 +46,12 @@ public class AssinaturaController {
     @GetMapping("/faturas")
     public ResponseEntity<Page<FaturaResponse>> faturas(Pageable pageable) {
         return ResponseEntity.ok(assinaturaService.faturas(AuthContextHelper.currentUser(), pageable));
+    }
+
+    /** Pix e boleto da fatura em aberto para pagar sem sair do Bokka; cartão segue pelo {@code invoiceUrl}. */
+    @GetMapping("/faturas/{id}/pagamento")
+    public ResponseEntity<DadosPagamentoResponse> dadosParaPagar(@PathVariable String id) {
+        return ResponseEntity.ok(assinaturaService.dadosParaPagar(AuthContextHelper.currentUser(), id));
     }
 
     /** 201 com a fatura nova; 200 com a mesma fatura quando o pedido repete um checkout aberto hoje (clique duplo). */

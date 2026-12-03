@@ -2,9 +2,13 @@ package com.example.demo.service;
 
 import com.example.demo.asaas.AsaasApiException;
 import com.example.demo.asaas.AsaasClient;
+import com.example.demo.config.AsaasAsyncConfig;
 import com.example.demo.dto.AssinaturaDTOs.AssinarRequest;
+import com.example.demo.dto.AssinaturaDTOs.Boleto;
 import com.example.demo.dto.AssinaturaDTOs.CheckoutResponse;
+import com.example.demo.dto.AssinaturaDTOs.DadosPagamentoResponse;
 import com.example.demo.dto.AssinaturaDTOs.FaturaResponse;
+import com.example.demo.dto.AssinaturaDTOs.Pix;
 import com.example.demo.dto.AssinaturaDTOs.PlanoResponse;
 import com.example.demo.dto.AssinaturaDTOs.ResumoResponse;
 import com.example.demo.enums.CicloAssinaturaEnum;
@@ -22,6 +26,8 @@ import com.example.demo.util.FormatadorTexto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -42,8 +48,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Assinatura do Bokka pela clínica: teste grátis, contratação pela fatura do Asaas e cancelamento. */
 @Service
@@ -57,7 +70,10 @@ public class AssinaturaService {
     static final String MSG_CPF_CNPJ = "CPF ou CNPJ inválido. Verifique os números digitados.";
     static final String MSG_TELEFONE = "Telefone inválido. Informe o DDD e o número.";
     static final String MSG_NADA_A_CANCELAR = "Não há assinatura paga para cancelar.";
+    static final String MSG_FATURA_NAO_ENCONTRADA = "Fatura não encontrada.";
+    static final String MSG_FATURA_FECHADA = "Esta fatura não está mais em aberto. Atualize a página para ver a situação atual.";
     private static final int TENTATIVAS = 5;
+    private static final String CARTAO = "CREDIT_CARD";
 
     @Autowired
     private AssinaturaRepository assinaturaRepository;
@@ -71,6 +87,12 @@ public class AssinaturaService {
     private RelogioAssinatura relogio;
     @Autowired
     private MongoTemplate mongoTemplate;
+    @Autowired
+    @Qualifier(AsaasAsyncConfig.ASAAS_CONSULTA_EXECUTOR)
+    private Executor consultaExecutor;
+    /** Pix e boleto juntos, em paralelo: abaixo dos 30 s em que o frontend desiste da requisição. */
+    @Value("${asaas.consulta-timeout-ms:22000}")
+    private long consultaTimeoutMs;
 
     /** Contratar e cancelar falam com o Asaas: uma operação por clínica de cada vez (o clique duplo espera e reaproveita). */
     private final Map<String, Object> travas = new ConcurrentHashMap<>();
@@ -102,6 +124,96 @@ public class AssinaturaService {
     public Page<FaturaResponse> faturas(User user, Pageable pageable) {
         exigirGestor(user);
         return cobrancaRepository.findByClinicaIdOrderByDueDateDesc(user.getClinicaId(), pageable).map(FaturaResponse::de);
+    }
+
+    /**
+     * Pix e boleto de uma fatura em aberto, para pagar dentro do Bokka, consultados em paralelo no Asaas. Forma que o
+     * Asaas não oferece, ou que falhou enquanto a outra veio, vem nula (o cartão segue sempre pelo {@code invoiceUrl}).
+     * 503 só quando nenhuma das duas veio e ao menos uma falhou por indisponibilidade.
+     */
+    public DadosPagamentoResponse dadosParaPagar(User user, String paymentId) {
+        exigirGestor(user);
+        AsaasCobranca c = cobrancaRepository.findByClinicaIdAndAsaasPaymentId(user.getClinicaId(), paymentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_FATURA_NAO_ENCONTRADA));
+        if (!c.emAberto()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_FATURA_FECHADA);
+        }
+        if (CARTAO.equals(c.getBillingType())) {
+            return dadosPagamento(c, null, null);
+        }
+
+        long prazo = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(consultaTimeoutMs);
+        CompletableFuture<Forma<AsaasClient.PixQrCode>> pixPendente =
+                consultar("Pix", paymentId, () -> asaasClient.pixQrCode(paymentId));
+        CompletableFuture<Forma<AsaasClient.LinhaDigitavel>> boletoPendente =
+                consultar("boleto", paymentId, () -> asaasClient.linhaDigitavel(paymentId));
+        Forma<AsaasClient.PixQrCode> pix = aguardar(pixPendente, "Pix", paymentId, prazo);
+        Forma<AsaasClient.LinhaDigitavel> boleto = aguardar(boletoPendente, "boleto", paymentId, prazo);
+
+        // As duas consultas com 404: a cobrança já foi removida no Asaas e o webhook ainda não chegou
+        if (pix.situacao() == Situacao.REMOVIDA && boleto.situacao() == Situacao.REMOVIDA) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_FATURA_FECHADA);
+        }
+        if (pix.dados() == null && boleto.dados() == null
+                && (pix.situacao() == Situacao.INDISPONIVEL || boleto.situacao() == Situacao.INDISPONIVEL)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, MSG_INDISPONIVEL);
+        }
+        return dadosPagamento(c, pix.dados(), boleto.dados());
+    }
+
+    private static DadosPagamentoResponse dadosPagamento(AsaasCobranca c, AsaasClient.PixQrCode p, AsaasClient.LinhaDigitavel b) {
+        return new DadosPagamentoResponse(c.getAsaasPaymentId(), c.getValor(), c.getStatus(), c.getDueDate(), c.getInvoiceUrl(),
+                p == null ? null : new Pix(p.encodedImage(), p.payload(), p.expirationDate()),
+                b == null ? null : new Boleto(b.identificationField(), b.barCode(), b.nossoNumero(), c.getBankSlipUrl()));
+    }
+
+    private enum Situacao { OK, RECUSADA, REMOVIDA, INDISPONIVEL }
+
+    private record Forma<T>(T dados, Situacao situacao) {
+        static <T> Forma<T> indisponivel() {
+            return new Forma<>(null, Situacao.INDISPONIVEL);
+        }
+    }
+
+    private <T> CompletableFuture<Forma<T>> consultar(String forma, String paymentId, Supplier<T> chamada) {
+        try {
+            return CompletableFuture.supplyAsync(() -> classificar(forma, paymentId, chamada), consultaExecutor);
+        } catch (RejectedExecutionException e) {
+            log.warn("Fila de consultas ao Asaas cheia; {} da cobrança {} não consultado.", forma, paymentId);
+            return CompletableFuture.completedFuture(Forma.indisponivel());
+        }
+    }
+
+    /** Recusa do Asaas para aquela forma: RECUSADA (404: REMOVIDA). Comunicação, erro dele, chave recusada ou 429: INDISPONIVEL. */
+    private <T> Forma<T> classificar(String forma, String paymentId, Supplier<T> chamada) {
+        try {
+            return new Forma<>(chamada.get(), Situacao.OK);
+        } catch (AsaasApiException e) {
+            int status = e.status();
+            if (status == 0 || status >= 500 || status == 401 || status == 403 || status == 429) {
+                log.warn("Asaas indisponível ao buscar {} da cobrança {}: {}", forma, paymentId, e.getMessage());
+                return Forma.indisponivel();
+            }
+            log.info("Asaas sem {} para a cobrança {}: {}", forma, paymentId, e.getMessage());
+            return new Forma<>(null, e.naoEncontrado() ? Situacao.REMOVIDA : Situacao.RECUSADA);
+        } catch (RuntimeException e) {
+            log.warn("Falha inesperada ao buscar {} da cobrança {} no Asaas: {}", forma, paymentId, e.getClass().getSimpleName());
+            return Forma.indisponivel();
+        }
+    }
+
+    private <T> Forma<T> aguardar(CompletableFuture<Forma<T>> pendente, String forma, String paymentId, long prazoNanos) {
+        try {
+            return pendente.get(Math.max(0, prazoNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            pendente.cancel(true);
+            log.warn("Asaas não respondeu a tempo ao buscar {} da cobrança {}.", forma, paymentId);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            log.warn("Falha ao buscar {} da cobrança {} no Asaas.", forma, paymentId);
+        }
+        return Forma.indisponivel();
     }
 
     // ───────────── cadastro da clínica ─────────────
@@ -233,6 +345,7 @@ public class AssinaturaService {
                     .billingType(c.billingType())
                     .dueDate(c.vencimento())
                     .invoiceUrl(c.invoiceUrl())
+                    .bankSlipUrl(c.bankSlipUrl())
                     .createdAt(relogio.agora())
                     .updatedAt(relogio.agora())
                     .build());

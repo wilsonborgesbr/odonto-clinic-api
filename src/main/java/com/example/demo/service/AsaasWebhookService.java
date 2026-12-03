@@ -91,14 +91,15 @@ public class AsaasWebhookService {
     private enum Reivindicacao { PROCESSAR, CONCLUIDO, EM_ANDAMENTO }
 
     record Pagamento(String id, String subscription, String customer, String billingType, BigDecimal valor, LocalDate vencimento,
-                     String invoiceUrl, LocalDate pagoEm) {
+                     String invoiceUrl, String bankSlipUrl, LocalDate pagoEm) {
 
         static Pagamento de(JsonNode p) {
             LocalDate pagoEm = data(p, "clientPaymentDate");
             if (pagoEm == null) pagoEm = data(p, "confirmedDate");
             if (pagoEm == null) pagoEm = data(p, "paymentDate");
             return new Pagamento(texto(p, "id"), texto(p, "subscription"), texto(p, "customer"), texto(p, "billingType"),
-                    p.hasNonNull("value") ? p.get("value").decimalValue() : null, data(p, "dueDate"), texto(p, "invoiceUrl"), pagoEm);
+                    p.hasNonNull("value") ? p.get("value").decimalValue() : null, data(p, "dueDate"), texto(p, "invoiceUrl"),
+                    texto(p, "bankSlipUrl"), pagoEm);
         }
     }
 
@@ -482,6 +483,7 @@ public class AsaasWebhookService {
         if (p.billingType() != null) c.setBillingType(p.billingType());
         if (p.vencimento() != null) c.setDueDate(p.vencimento());
         if (p.invoiceUrl() != null) c.setInvoiceUrl(p.invoiceUrl());
+        if (p.bankSlipUrl() != null) c.setBankSlipUrl(p.bankSlipUrl());
         c.setUpdatedAt(relogio.agora());
         return c;
     }
