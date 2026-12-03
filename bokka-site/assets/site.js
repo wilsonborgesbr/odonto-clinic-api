@@ -140,14 +140,29 @@
   celular.addEventListener("change", ordena);
   const header = document.querySelector("body > header"), menu = document.getElementById("menu-mobile");
   if (header) {
-    const mede = () => document.documentElement.style.setProperty("--alt-header", header.offsetHeight + "px");
+    const raiz = document.documentElement, nav = header.querySelector(".nav");
+    const mede = () => {
+      raiz.style.setProperty("--alt-header", header.offsetHeight + "px");
+      if (!nav) return;
+      const cn = getComputedStyle(nav), cr = getComputedStyle(raiz);
+      const conteudo = nav.getBoundingClientRect().height - parseFloat(cn.paddingTop) - parseFloat(cn.paddingBottom);
+      const pad = parseFloat(cr.getPropertyValue("--cab-pad")) || 20, padRolado = parseFloat(cr.getPropertyValue("--cab-pad-rolado")) || 8;
+      raiz.style.setProperty("--cab-cheio", Math.round(conteudo + 2 * pad) + "px");
+      raiz.style.setProperty("--cab-rolado", Math.round(conteudo + 2 * padRolado) + "px");
+    };
     mede();
-    if ("ResizeObserver" in window) new ResizeObserver(mede).observe(header);
-    else addEventListener("resize", mede);
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(mede);
+      ro.observe(header);
+      if (nav) ro.observe(nav);
+    }
+    addEventListener("resize", mede);
+    faixaMenu.addEventListener("change", mede);
     let ultimoY = scrollY, agendado = false;
     const atualiza = () => {
       agendado = false;
       const y = scrollY;
+      header.classList.toggle("rolado", !faixaMenu.matches && y > 24);
       if (!faixaMenu.matches || y < 90 || menu && !menu.hidden) header.classList.remove("some");
       else if (y > ultimoY + 4) header.classList.add("some");
       else if (y < ultimoY - 4) header.classList.remove("some");
@@ -160,6 +175,8 @@
       }
     }, { passive: true });
     header.addEventListener("focusin", () => header.classList.remove("some"));
+    atualiza();
+    faixaMenu.addEventListener("change", atualiza);
   }
 })();
 (() => {

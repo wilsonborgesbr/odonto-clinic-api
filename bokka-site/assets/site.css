@@ -588,9 +588,17 @@ body > header { background: linear-gradient(90deg, #2A6BF2 0%, #2A6BF2 40%, #174
 }
 @media (max-width: 860px) and (prefers-reduced-motion: reduce) { body > header { transition: none; } }
 @media (min-width: 861px) {
-  body > header { position: sticky; top: 0; z-index: 60; }
-  html { scroll-padding-top: var(--alt-header, 88px); }
+  :root { --cab-pad: 20px; --cab-pad-rolado: 8px; }
+  body::before { content: ""; display: block; height: var(--cab-cheio, 88px); }
+  body > header { position: fixed; top: 0; left: 0; right: 0; z-index: 60; isolation: isolate; background: rgb(30 86 214 / .88); transition: box-shadow .35s var(--saida), -webkit-backdrop-filter .35s var(--saida), backdrop-filter .35s var(--saida); }
+  body > header::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #2A6BF2 0%, #2A6BF2 40%, #1747B0 100%); transition: opacity .35s var(--saida); }
+  body > header .nav { padding-block: var(--cab-pad); transition: padding .35s var(--saida); }
+  body > header.rolado { -webkit-backdrop-filter: saturate(1.5) blur(14px); backdrop-filter: saturate(1.5) blur(14px); box-shadow: 0 10px 28px -18px rgb(11 18 32 / .6); }
+  body > header.rolado::before { opacity: 0; }
+  body > header.rolado .nav { padding-block: var(--cab-pad-rolado); }
+  html { scroll-padding-top: var(--cab-rolado, 64px); }
 }
+@media (min-width: 861px) and (prefers-reduced-motion: reduce) { body > header, body > header::before, body > header .nav { transition: none; } }
 @media (max-width: 767px) {
   .hero .micro { padding: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 500; }
   .dp-cta { display: none; }
