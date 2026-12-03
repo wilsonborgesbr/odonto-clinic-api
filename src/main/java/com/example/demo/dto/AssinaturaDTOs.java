@@ -62,4 +62,15 @@ public final class AssinaturaDTOs {
                     c.getBillingType(), c.getDueDate(), c.getPaidAt(), c.getInvoiceUrl());
         }
     }
+
+    /**
+     * Como pagar uma fatura em aberto sem sair do Bokka. {@code pix} e {@code boleto} vêm nulos quando o Asaas não
+     * oferece aquela forma para a cobrança; cartão (e qualquer outra forma) segue pelo {@code invoiceUrl}.
+     */
+    public record DadosPagamentoResponse(String id, BigDecimal valor, String status, LocalDate dueDate, String invoiceUrl,
+                                         Pix pix, Boleto boleto) {}
+
+    public record Pix(String encodedImage, String payload, LocalDateTime expirationDate) {}
+
+    public record Boleto(String identificationField, String barCode, String nossoNumero, String bankSlipUrl) {}
 }

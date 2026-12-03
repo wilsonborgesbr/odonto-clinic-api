@@ -16,6 +16,8 @@ import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,7 +38,13 @@ public class AsaasClient {
                                  String descricao, String externalReference) {}
 
     public record Cobranca(String id, String invoiceUrl, LocalDate vencimento, String status, BigDecimal valor,
-                           String billingType) {}
+                           String billingType, String bankSlipUrl) {}
+
+    public record PixQrCode(String encodedImage, String payload, LocalDateTime expirationDate) {}
+
+    public record LinhaDigitavel(String identificationField, String barCode, String nossoNumero) {}
+
+    private static final DateTimeFormatter DATA_HORA_ASAAS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final RestClient http;
     private final AsaasProperties props;
@@ -103,7 +111,26 @@ public class AsaasClient {
         }
         JsonNode c = dados.get(0);
         return Optional.of(new Cobranca(texto(c, "id"), texto(c, "invoiceUrl"), data(texto(c, "dueDate")),
-                texto(c, "status"), c.hasNonNull("value") ? c.get("value").decimalValue() : null, texto(c, "billingType")));
+                texto(c, "status"), c.hasNonNull("value") ? c.get("value").decimalValue() : null, texto(c, "billingType"),
+                texto(c, "bankSlipUrl")));
+    }
+
+    /** QR Code Pix dinâmico da cobrança (vale para UNDEFINED quando o Pix está disponível na conta). */
+    public PixQrCode pixQrCode(String paymentId) {
+        JsonNode c = get("/payments/{id}/pixQrCode", paymentId);
+        if (texto(c, "payload") == null) {
+            throw new AsaasApiException("Resposta do Asaas sem o Pix copia e cola.", null);
+        }
+        return new PixQrCode(texto(c, "encodedImage"), texto(c, "payload"), dataHora(texto(c, "expirationDate")));
+    }
+
+    /** Linha digitável e código de barras do boleto da cobrança (vale para UNDEFINED quando o boleto está disponível). */
+    public LinhaDigitavel linhaDigitavel(String paymentId) {
+        JsonNode c = get("/payments/{id}/identificationField", paymentId);
+        if (texto(c, "identificationField") == null) {
+            throw new AsaasApiException("Resposta do Asaas sem a linha digitável.", null);
+        }
+        return new LinhaDigitavel(texto(c, "identificationField"), texto(c, "barCode"), texto(c, "nossoNumero"));
     }
 
     /** Já removida no Asaas (404) conta como sucesso. */
@@ -133,6 +160,11 @@ public class AsaasClient {
         return executar(() -> http.post().uri(caminho)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(corpo)
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+    }
+
+    private JsonNode get(String caminho, String id) {
+        return executar(() -> http.get().uri(caminho, id)
                 .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
     }
 
@@ -185,6 +217,22 @@ public class AsaasClient {
             return valor == null ? null : LocalDate.parse(valor);
         } catch (RuntimeException e) {
             return null;
+        }
+    }
+
+    /** O Asaas manda "2027-12-10 23:59:59"; aceita também o formato ISO. */
+    private static LocalDateTime dataHora(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(valor, DATA_HORA_ASAAS);
+        } catch (RuntimeException e) {
+            try {
+                return LocalDateTime.parse(valor);
+            } catch (RuntimeException ignorado) {
+                return null;
+            }
         }
     }
 }

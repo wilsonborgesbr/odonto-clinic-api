@@ -13,5 +13,7 @@ public interface AsaasCobrancaRepository extends MongoRepository<AsaasCobranca, 
 
     Optional<AsaasCobranca> findByAsaasPaymentId(String asaasPaymentId);
 
+    Optional<AsaasCobranca> findByClinicaIdAndAsaasPaymentId(String clinicaId, String asaasPaymentId);
+
     Page<AsaasCobranca> findByClinicaIdOrderByDueDateDesc(String clinicaId, Pageable pageable);
 }

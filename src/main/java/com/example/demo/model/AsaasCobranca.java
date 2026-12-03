@@ -58,6 +58,7 @@ public class AsaasCobranca {
     private LocalDate dueDate;
     private LocalDateTime paidAt;
     private String invoiceUrl;
+    private String bankSlipUrl;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -68,5 +69,10 @@ public class AsaasCobranca {
 
     public boolean revertida() {
         return status != null && REVERTIDAS.contains(status);
+    }
+
+    /** Ainda pode ser paga: sem status conhecido, aguardando ou vencida. */
+    public boolean emAberto() {
+        return status == null || PENDING.equals(status) || OVERDUE.equals(status);
     }
 }
