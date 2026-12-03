@@ -369,7 +369,7 @@ class AssinaturaFluxoIntegracaoTest extends AssinaturaTestBase {
         String sub = "sub_corrida" + c.getId();
         String pay = "pay_corrida" + c.getId();
         doReturn(sub).when(asaas).criarAssinatura(any());
-        doReturn(Optional.of(new AsaasClient.Cobranca(pay, "https://sandbox.asaas.com/i/corrida", HOJE, "PENDING", null, "UNDEFINED")))
+        doReturn(Optional.of(new AsaasClient.Cobranca(pay, "https://sandbox.asaas.com/i/corrida", HOJE, "PENDING", null, "UNDEFINED", null)))
                 .when(asaas).primeiraCobranca(sub);
         // O PAYMENT_CREATED foi gravado sem saber de qual checkout era
         cobrancaRepository.save(AsaasCobranca.builder().clinicaId(c.getId()).asaasPaymentId(pay).asaasSubscriptionId(sub)

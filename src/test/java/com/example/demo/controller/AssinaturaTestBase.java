@@ -87,7 +87,7 @@ abstract class AssinaturaTestBase {
         lenient().when(asaas.primeiraCobranca(anyString())).thenAnswer(i -> {
             String n = String.valueOf(++sequencia);
             return Optional.of(new AsaasClient.Cobranca("pay_chk_" + n + "_" + UUID.randomUUID(),
-                    "https://sandbox.asaas.com/i/" + n, relogio.hoje(), "PENDING", null, "UNDEFINED"));
+                    "https://sandbox.asaas.com/i/" + n, relogio.hoje(), "PENDING", null, "UNDEFINED", "https://sandbox.asaas.com/b/pdf/" + n));
         });
     }
 

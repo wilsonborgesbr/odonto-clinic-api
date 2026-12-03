@@ -10,6 +10,7 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
@@ -97,11 +98,13 @@ class AsaasClientTest {
                 .andExpect(header("access_token", CHAVE))
                 .andRespond(withSuccess("{\"object\":\"list\",\"hasMore\":false,\"totalCount\":1,\"data\":[{\"object\":\"payment\","
                         + "\"id\":\"pay_1\",\"subscription\":\"sub_9\",\"value\":119.9,\"billingType\":\"UNDEFINED\",\"status\":\"PENDING\","
-                        + "\"dueDate\":\"2026-12-02\",\"invoiceUrl\":\"https://sandbox.asaas.com/i/abc\"}]}", MediaType.APPLICATION_JSON));
+                        + "\"dueDate\":\"2026-12-02\",\"invoiceUrl\":\"https://sandbox.asaas.com/i/abc\","
+                        + "\"bankSlipUrl\":\"https://sandbox.asaas.com/b/pdf/abc\"}]}", MediaType.APPLICATION_JSON));
 
         AsaasClient.Cobranca c = asaas.primeiraCobranca("sub_9").orElseThrow();
         assertEquals("pay_1", c.id());
         assertEquals("https://sandbox.asaas.com/i/abc", c.invoiceUrl());
+        assertEquals("https://sandbox.asaas.com/b/pdf/abc", c.bankSlipUrl());
         assertEquals(LocalDate.of(2026, 12, 2), c.vencimento());
         assertEquals("PENDING", c.status());
         assertEquals(0, new BigDecimal("119.90").compareTo(c.valor()));
@@ -145,6 +148,67 @@ class AsaasClientTest {
                 "cus_1", BigDecimal.ONE, LocalDate.now(), "MONTHLY", "d", "r")));
         assertEquals(502, fora.status());
         assertFalse(fora.dadosRecusados());
+    }
+
+    @Test
+    void pixQrCode_LeImagemCopiaEColaEValidade() {
+        servidor.expect(requestTo(BASE + "/payments/pay_1/pixQrCode"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("access_token", CHAVE))
+                .andRespond(withSuccess("{\"encodedImage\":\"iVBORw0KGgo=\",\"payload\":\"00020101021226820014br.gov.bcb.pix\","
+                        + "\"expirationDate\":\"2027-12-02 23:59:59\",\"description\":null}", MediaType.APPLICATION_JSON));
+
+        AsaasClient.PixQrCode pix = asaas.pixQrCode("pay_1");
+        assertEquals("iVBORw0KGgo=", pix.encodedImage());
+        assertEquals("00020101021226820014br.gov.bcb.pix", pix.payload());
+        assertEquals(LocalDateTime.of(2027, 12, 2, 23, 59, 59), pix.expirationDate());
+        servidor.verify();
+    }
+
+    @Test
+    void pixQrCode_ValidadeEmIsoOuIlegivel_SemDerrubarOPix() {
+        servidor.expect(requestTo(BASE + "/payments/pay_1/pixQrCode"))
+                .andRespond(withSuccess("{\"encodedImage\":\"x\",\"payload\":\"p\",\"expirationDate\":\"2027-12-02T10:00:00\"}",
+                        MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(BASE + "/payments/pay_2/pixQrCode"))
+                .andRespond(withSuccess("{\"encodedImage\":\"x\",\"payload\":\"p\",\"expirationDate\":\"amanhã\"}",
+                        MediaType.APPLICATION_JSON));
+        assertEquals(LocalDateTime.of(2027, 12, 2, 10, 0), asaas.pixQrCode("pay_1").expirationDate());
+        assertNull(asaas.pixQrCode("pay_2").expirationDate());
+    }
+
+    @Test
+    void pixQrCode_SemCopiaECola_EFalha() {
+        servidor.expect(requestTo(BASE + "/payments/pay_1/pixQrCode"))
+                .andRespond(withSuccess("{\"encodedImage\":\"x\"}", MediaType.APPLICATION_JSON));
+        AsaasApiException e = assertThrows(AsaasApiException.class, () -> asaas.pixQrCode("pay_1"));
+        assertEquals(0, e.status());
+    }
+
+    @Test
+    void linhaDigitavel_LeLinhaCodigoDeBarrasENossoNumero() {
+        servidor.expect(requestTo(BASE + "/payments/pay_1/identificationField"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("access_token", CHAVE))
+                .andRespond(withSuccess("{\"identificationField\":\"00190000090275928800021932978170187890000005000\","
+                        + "\"nossoNumero\":\"6543\",\"barCode\":\"00191878900000050000000002759288002193297817\"}",
+                        MediaType.APPLICATION_JSON));
+
+        AsaasClient.LinhaDigitavel b = asaas.linhaDigitavel("pay_1");
+        assertEquals("00190000090275928800021932978170187890000005000", b.identificationField());
+        assertEquals("00191878900000050000000002759288002193297817", b.barCode());
+        assertEquals("6543", b.nossoNumero());
+        servidor.verify();
+    }
+
+    @Test
+    void linhaDigitavel_FormaIndisponivel_TrazStatusDoAsaas() {
+        servidor.expect(requestTo(BASE + "/payments/pay_1/identificationField"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"errors\":[{\"code\":\"invalid_action\",\"description\":\"Boleto indisponível\"}]}"));
+        AsaasApiException e = assertThrows(AsaasApiException.class, () -> asaas.linhaDigitavel("pay_1"));
+        assertEquals(400, e.status());
+        assertTrue(e.getMessage().contains("invalid_action"));
     }
 
     @Test
