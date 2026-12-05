@@ -48,10 +48,12 @@ public final class AssinaturaDTOs {
 
     public record PlanoResponse(PlanoEnum plano, String nome, BigDecimal valorMensal, BigDecimal valorAnual,
                                 BigDecimal equivalenteMensalAnual, BigDecimal economiaAnual, Integer limiteDentistas,
-                                Integer limiteUsuarios, boolean estoque, boolean googleAgenda) {
+                                Integer limiteUsuarios, boolean estoque, boolean googleAgenda,
+                                boolean asaasFinanceiro) {
         public static PlanoResponse de(PlanoEnum p) {
             return new PlanoResponse(p, p.nome(), p.valorMensal(), p.valorAnual(), p.equivalenteMensalNoAnual(),
-                    p.economiaAnual(), p.limiteDentistas(), p.limiteUsuarios(), p.estoque(), p.googleAgenda());
+                    p.economiaAnual(), p.limiteDentistas(), p.limiteUsuarios(), p.estoque(), p.googleAgenda(),
+                    p.asaasFinanceiro());
         }
     }
 

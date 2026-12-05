@@ -26,6 +26,9 @@ public class PlanoLimiteService {
     static final String MSG_GOOGLE = "A integração com o Google Agenda faz parte do plano Pro. Mude de plano para usar este recurso.";
     private static final Set<String> GOOGLE_LIBERADAS = Set.of("GET /api/google-calendar/status",
             "GET /api/google-calendar/conexoes", "POST /api/google-calendar/desconectar");
+    static final String MSG_ASAAS_FINANCEIRO = "A cobrança de pacientes pelo Asaas faz parte do plano Pro. Mude de plano para usar este recurso.";
+    private static final Set<String> ASAAS_FINANCEIRO_LIBERADAS = Set.of("GET /api/financeiro/asaas/status",
+            "POST /api/financeiro/asaas/desconectar");
 
     @Autowired
     private AssinaturaRepository assinaturaRepository;
@@ -79,6 +82,11 @@ public class PlanoLimiteService {
         // Ver a situação e desconectar continuam liberados: quem mudou de plano precisa enxergar e encerrar a conexão
         if (!plano.googleAgenda() && dentro(caminho, "/api/google-calendar") && !GOOGLE_LIBERADAS.contains(metodo + " " + caminho)) {
             return MSG_GOOGLE;
+        }
+        // Igual ao Google: quem rebaixou para o Start ainda vê a conexão e consegue apagar a chave guardada
+        if (!plano.asaasFinanceiro() && dentro(caminho, "/api/financeiro/asaas")
+                && !ASAAS_FINANCEIRO_LIBERADAS.contains(metodo + " " + caminho)) {
+            return MSG_ASAAS_FINANCEIRO;
         }
         return null;
     }

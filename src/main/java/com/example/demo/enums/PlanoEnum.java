@@ -6,9 +6,9 @@ import java.math.RoundingMode;
 /** Fonte única de preços e limites: o frontend envia só {plano, ciclo}, nunca o valor. Limite nulo = ilimitado. */
 public enum PlanoEnum {
 
-    START("Start", new BigDecimal("69.90"), new BigDecimal("718.80"), 1, 2, false, false),
-    PRO("Pro", new BigDecimal("119.90"), new BigDecimal("1198.80"), 3, 5, true, true),
-    MASTER("Master", new BigDecimal("199.90"), new BigDecimal("2038.80"), null, null, true, true);
+    START("Start", new BigDecimal("69.90"), new BigDecimal("718.80"), 1, 2, false, false, false),
+    PRO("Pro", new BigDecimal("119.90"), new BigDecimal("1198.80"), 3, 5, true, true, true),
+    MASTER("Master", new BigDecimal("199.90"), new BigDecimal("2038.80"), null, null, true, true, true);
 
     private final String nome;
     private final BigDecimal valorMensal;
@@ -17,9 +17,10 @@ public enum PlanoEnum {
     private final Integer limiteUsuarios;
     private final boolean estoque;
     private final boolean googleAgenda;
+    private final boolean asaasFinanceiro;
 
     PlanoEnum(String nome, BigDecimal valorMensal, BigDecimal valorAnual, Integer limiteDentistas,
-              Integer limiteUsuarios, boolean estoque, boolean googleAgenda) {
+              Integer limiteUsuarios, boolean estoque, boolean googleAgenda, boolean asaasFinanceiro) {
         this.nome = nome;
         this.valorMensal = valorMensal;
         this.valorAnual = valorAnual;
@@ -27,6 +28,7 @@ public enum PlanoEnum {
         this.limiteUsuarios = limiteUsuarios;
         this.estoque = estoque;
         this.googleAgenda = googleAgenda;
+        this.asaasFinanceiro = asaasFinanceiro;
     }
 
     public String nome() { return nome; }
@@ -36,6 +38,8 @@ public enum PlanoEnum {
     public Integer limiteUsuarios() { return limiteUsuarios; }
     public boolean estoque() { return estoque; }
     public boolean googleAgenda() { return googleAgenda; }
+    /** Conectar a conta Asaas da própria clínica (cobrança de pacientes). */
+    public boolean asaasFinanceiro() { return asaasFinanceiro; }
 
     public BigDecimal valor(CicloAssinaturaEnum ciclo) {
         return ciclo == CicloAssinaturaEnum.ANUAL ? valorAnual : valorMensal;
