@@ -87,6 +87,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/public/webhooks/google-calendar").permitAll()
                         // Eventos de cobrança do Asaas (autenticados pelo cabeçalho asaas-access-token)
                         .requestMatchers(HttpMethod.POST, "/api/public/webhooks/asaas").permitAll()
+                        // Eventos da conta Asaas de cada clínica (autenticados pelo token próprio da clínica)
+                        .requestMatchers(HttpMethod.POST, "/api/public/webhooks/asaas-financeiro/*").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/agendamentos/**").hasAuthority(AGENDAMENTOS)
