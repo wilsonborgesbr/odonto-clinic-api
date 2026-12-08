@@ -102,6 +102,7 @@ public class SecurityConfig {
                         // Cadastrar item no estoque lança a despesa da compra
                         .requestMatchers(HttpMethod.POST, "/api/contas-pagar").hasAnyAuthority(AUDITORIA_FINANCEIRA, ESTOQUE)
                         .requestMatchers("/api/contas-pagar/**", "/api/contas-receber/**").hasAuthority(AUDITORIA_FINANCEIRA)
+                        .requestMatchers("/api/financeiro/asaas/cobrancas", "/api/financeiro/asaas/cobrancas/**").hasAuthority(AUDITORIA_FINANCEIRA)
                         // O financeiro mostra o valor investido em estoque
                         .requestMatchers(HttpMethod.GET, "/api/estoque/**").hasAnyAuthority(ESTOQUE, AUDITORIA_FINANCEIRA)
                         .requestMatchers("/api/estoque/**").hasAuthority(ESTOQUE)
