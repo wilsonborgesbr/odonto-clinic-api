@@ -48,9 +48,10 @@ class PermissaoPorModuloIntegracaoTest {
 
     /** Só exigem login: cada um confere a permissão por dentro ou é do próprio usuário. */
     /** /api/assinatura: o resumo é de todo logado e o resto é só de dono/sócio, conferido em AssinaturaFluxoIntegracaoTest. */
-    /** /api/financeiro/asaas: só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest. */
+    /** Conexão do Asaas (status/conectar/desconectar): só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest. */
     private static final List<String> SEM_REGRA_DE_MODULO = List.of("/api/usuarios", "/api/dashboard", "/api/cadastros",
-            "/api/google-calendar", "/api/public", "/api/assinatura", "/api/financeiro/asaas");
+            "/api/google-calendar", "/api/public", "/api/assinatura", "/api/financeiro/asaas/status",
+            "/api/financeiro/asaas/conectar", "/api/financeiro/asaas/desconectar");
 
     private record Rota(String metodo, String url, Set<PermissaoEnum> permissoes, boolean exigeTodas, boolean soDono) {
         boolean permite(Set<PermissaoEnum> efetivas) {
@@ -92,6 +93,8 @@ class PermissaoPorModuloIntegracaoTest {
             rota("GET", "/api/documentos/" + ID, DOCUMENTOS),
             rota("DELETE", "/api/documentos/" + ID, DOCUMENTOS),
             rota("POST", "/api/contas-receber", AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/financeiro/asaas/cobrancas", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/financeiro/asaas/cobrancas/conta/" + ID, AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/paciente/" + ID, AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/status/PENDENTE", AUDITORIA_FINANCEIRA),

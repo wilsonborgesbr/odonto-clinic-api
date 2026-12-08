@@ -36,6 +36,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -511,7 +512,7 @@ class AsaasFinanceiroIntegracaoTest extends AssinaturaTestBase {
 
     private MockHttpServletResponse webhookFinanceiroDoIp(String ip, String clinicaId, String token) throws Exception {
         return mvc.perform(request(HttpMethod.POST, "/api/public/webhooks/asaas-financeiro/" + clinicaId)
-                .contentType(MediaType.APPLICATION_JSON).content("{}").header("asaas-access-token", token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"evt_" + UUID.randomUUID() + "\",\"event\":\"PAYMENT_CREATED\"}").header("asaas-access-token", token)
                 .with(r -> {
                     r.setRemoteAddr(ip);
                     return r;
