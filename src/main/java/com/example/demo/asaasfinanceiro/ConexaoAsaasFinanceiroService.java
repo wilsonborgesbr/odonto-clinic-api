@@ -300,7 +300,7 @@ public class ConexaoAsaasFinanceiroService {
         // Atualização direta (sem a trava de versão): uma consulta de status em paralelo não pode impedir o apagamento
         LocalDateTime agora = LocalDateTime.now();
         mongoTemplate.updateFirst(Query.query(Criteria.where("clinicaId").is(clinicaId)),
-                new Update().unset("apiKeyEncrypted").unset("webhookTokenEncrypted")
+                new Update().unset("apiKeyEncrypted").unset("webhookTokenEncrypted").unset("webhookIdAsaas")
                         .set("syncStatus", SyncStatusAsaasEnum.DESCONECTADO)
                         .set("desconectadoPorUserId", user.getId())
                         .set("desconectadoEm", agora)
@@ -309,6 +309,57 @@ public class ConexaoAsaasFinanceiroService {
                 AsaasFinanceiroConexao.class);
         log.info("Conta Asaas desconectada na clínica {}.", clinicaId);
         return resposta(repository.findByClinicaId(clinicaId).orElse(null), false, aviso);
+    }
+
+    // ───────────── uso da conexão pelas cobranças ─────────────
+
+    static final String MSG_SEM_CONEXAO = "Conecte a conta Asaas da clínica antes de gerar cobranças pelo Asaas.";
+
+    /** Chave decifrada da conexão ativa. O toString não mostra a chave. */
+    public record ConexaoAtiva(Acesso acesso, LocalDateTime conectadoEm) {
+        @Override
+        public String toString() {
+            return "ConexaoAtiva[" + acesso + "]";
+        }
+    }
+
+    /**
+     * Para gerar cobrança: 409 sem conexão ou com a chave recusada pelo Asaas (com a orientação), 503 se o servidor
+     * estiver sem a chave de criptografia.
+     */
+    public ConexaoAtiva conexaoAtiva(String clinicaId) {
+        AsaasFinanceiroConexao c = repository.findByClinicaId(clinicaId).orElse(null);
+        if (c == null || !c.conectada()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_SEM_CONEXAO);
+        }
+        if (c.getSyncStatus() == SyncStatusAsaasEnum.ERRO_AUTH) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, AVISO_CHAVE_RECUSADA);
+        }
+        exigirCriptografia();
+        Acesso acesso = acesso(c);
+        if (acesso == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, AVISO_CHAVE_ILEGIVEL);
+        }
+        return new ConexaoAtiva(acesso, c.getConectadoEm());
+    }
+
+    /** Igual a conexaoAtiva, mas sem erro: vazio quando não dá para falar com o Asaas da clínica agora. */
+    public java.util.Optional<ConexaoAtiva> conexaoAtivaSeHouver(String clinicaId) {
+        try {
+            return java.util.Optional.of(conexaoAtiva(clinicaId));
+        } catch (ResponseStatusException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    /** O Asaas recusou a chave numa chamada qualquer: a conexão passa a ERRO_AUTH e a tela pede uma chave nova. */
+    public void marcarChaveRecusada(String clinicaId) {
+        mongoTemplate.updateFirst(Query.query(Criteria.where("clinicaId").is(clinicaId)
+                        .and("syncStatus").is(SyncStatusAsaasEnum.ATIVO)),
+                new Update().set("syncStatus", SyncStatusAsaasEnum.ERRO_AUTH).set("updatedAt", LocalDateTime.now())
+                        .inc("versao", 1),
+                AsaasFinanceiroConexao.class);
+        log.warn("Asaas recusou a chave da clínica {}: conexão marcada como ERRO_AUTH.", clinicaId);
     }
 
     // ───────────── webhook ─────────────

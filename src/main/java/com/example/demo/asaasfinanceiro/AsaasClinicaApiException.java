@@ -1,5 +1,7 @@
 package com.example.demo.asaasfinanceiro;
 
+import java.util.List;
+
 /**
  * Falha numa chamada à conta Asaas de uma clínica. A mensagem traz só o status e os códigos de erro do Asaas:
  * nunca a chave, o token do webhook nem dados da conta.
@@ -7,16 +9,27 @@ package com.example.demo.asaasfinanceiro;
 public class AsaasClinicaApiException extends RuntimeException {
 
     private final int status;
+    private final List<String> descricoes;
 
     public AsaasClinicaApiException(int status, String codigos) {
+        this(status, codigos, List.of());
+    }
+
+    /** As descrições vão só para a resposta ao usuário da clínica (podem citar dados do pagador): nunca para o log. */
+    public AsaasClinicaApiException(int status, String codigos, List<String> descricoes) {
         super("Asaas (conta da clínica) " + status + (codigos == null || codigos.isBlank() ? "" : " (" + codigos + ")"));
         this.status = status;
+        this.descricoes = List.copyOf(descricoes);
     }
 
     public AsaasClinicaApiException(String mensagem, Throwable causa) {
         super(mensagem, causa);
         this.status = 0;
+        this.descricoes = List.of();
     }
+
+    /** Textos de erro do Asaas, em português, para mostrar ao usuário. */
+    public List<String> descricoes() { return descricoes; }
 
     /** 0 = sem resposta do Asaas (rede, tempo esgotado ou resposta ilegível). */
     public int status() { return status; }

@@ -13,8 +13,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +64,27 @@ public class AsaasClinicaClient {
             return "NovoWebhook[nome=" + nome + ", url=" + url + ", eventos=" + eventos + "]";
         }
     }
+
+    /** O toString não mostra CPF, e-mail nem telefone. */
+    public record NovoCliente(String nome, String cpfCnpj, String email, String celular, String externalReference) {
+        @Override
+        public String toString() {
+            return "NovoCliente[externalReference=" + externalReference + "]";
+        }
+    }
+
+    public record NovaCobranca(String customer, String billingType, BigDecimal valor, LocalDate vencimento,
+                               String descricao, String externalReference) {}
+
+    public record Cobranca(String id, String status, String billingType, BigDecimal valor, BigDecimal valorLiquido,
+                           LocalDate vencimento, String invoiceUrl, String bankSlipUrl, String externalReference,
+                           boolean removida, LocalDate pagoEm) {}
+
+    public record PixQrCode(String imagemBase64, String copiaECola, LocalDateTime expiraEm) {}
+
+    public record LinhaDigitavel(String linhaDigitavel, String codigoBarras) {}
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final RestClient http;
 
@@ -134,6 +158,133 @@ public class AsaasClinicaClient {
                 .retrieve().onStatus(s -> s.isError(), this::falhar).toBodilessEntity());
     }
 
+    /** Cliente já cadastrado na conta com este CPF/CNPJ (o primeiro não removido), ou null. */
+    public String buscarClientePorCpfCnpj(Acesso acesso, String cpfCnpj) {
+        JsonNode c = executar(() -> http.get().uri(url(acesso, "/customers?cpfCnpj={doc}&limit=10"), cpfCnpj)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+        for (JsonNode cliente : c == null ? JSON.createArrayNode() : c.path("data")) {
+            if (!cliente.path("deleted").asBoolean(false) && texto(cliente, "id") != null) {
+                return texto(cliente, "id");
+            }
+        }
+        return null;
+    }
+
+    public String criarCliente(Acesso acesso, NovoCliente novo) {
+        JsonNode resposta = enviar(acesso, http.post().uri(url(acesso, "/customers")), corpoCliente(novo));
+        String id = texto(resposta, "id");
+        if (id == null) {
+            throw new AsaasClinicaApiException("Resposta do Asaas sem o id do cliente.", null);
+        }
+        return id;
+    }
+
+    public void atualizarCliente(Acesso acesso, String customerId, NovoCliente novo) {
+        enviar(acesso, http.put().uri(url(acesso, "/customers/{id}"), customerId), corpoCliente(novo));
+    }
+
+    public Cobranca criarCobranca(Acesso acesso, NovaCobranca nova) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("customer", nova.customer());
+        corpo.put("billingType", nova.billingType());
+        corpo.put("value", nova.valor());
+        corpo.put("dueDate", nova.vencimento().toString());
+        corpo.put("description", nova.descricao());
+        corpo.put("externalReference", nova.externalReference());
+        Cobranca c = cobranca(enviar(acesso, http.post().uri(url(acesso, "/payments")), corpo));
+        if (c.id() == null) {
+            throw new AsaasClinicaApiException("Resposta do Asaas sem o id da cobrança.", null);
+        }
+        return c;
+    }
+
+    /** Cobranças não removidas com esta referência externa (o id da conta a receber). */
+    public List<Cobranca> buscarCobrancasPorReferencia(Acesso acesso, String externalReference) {
+        JsonNode c = executar(() -> http.get().uri(url(acesso, "/payments?externalReference={ref}&limit=20"), externalReference)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+        List<Cobranca> lista = new ArrayList<>();
+        for (JsonNode p : c == null ? JSON.createArrayNode() : c.path("data")) {
+            Cobranca cobranca = cobranca(p);
+            if (cobranca.id() != null && !cobranca.removida()) {
+                lista.add(cobranca);
+            }
+        }
+        return lista;
+    }
+
+    public PixQrCode pixQrCode(Acesso acesso, String paymentId) {
+        JsonNode c = executar(() -> http.get().uri(url(acesso, "/payments/{id}/pixQrCode"), paymentId)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+        if (texto(c, "payload") == null) {
+            throw new AsaasClinicaApiException("Resposta do Asaas sem o Pix copia e cola.", null);
+        }
+        LocalDateTime expira = null;
+        try {
+            expira = texto(c, "expirationDate") == null ? null
+                    : LocalDateTime.parse(texto(c, "expirationDate").replace(' ', 'T'));
+        } catch (RuntimeException ignorado) {
+            // formato inesperado: segue sem a validade
+        }
+        return new PixQrCode(texto(c, "encodedImage"), texto(c, "payload"), expira);
+    }
+
+    public LinhaDigitavel linhaDigitavel(Acesso acesso, String paymentId) {
+        JsonNode c = executar(() -> http.get().uri(url(acesso, "/payments/{id}/identificationField"), paymentId)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+        if (texto(c, "identificationField") == null) {
+            throw new AsaasClinicaApiException("Resposta do Asaas sem a linha digitável.", null);
+        }
+        return new LinhaDigitavel(texto(c, "identificationField"), texto(c, "barCode"));
+    }
+
+    /** Lê uma cobrança da API ou do payload do webhook (mesmo formato). */
+    public static Cobranca cobranca(JsonNode p) {
+        return new Cobranca(texto(p, "id"), texto(p, "status"), texto(p, "billingType"), decimal(p, "value"),
+                decimal(p, "netValue"), data(p, "dueDate"), texto(p, "invoiceUrl"), texto(p, "bankSlipUrl"),
+                texto(p, "externalReference"), p != null && p.path("deleted").asBoolean(false), dataPagamento(p));
+    }
+
+    /** Dia do pagamento: o informado pelo pagador, senão a confirmação, senão o crédito. */
+    public static LocalDate dataPagamento(JsonNode p) {
+        LocalDate d = data(p, "clientPaymentDate");
+        if (d == null) d = data(p, "confirmedDate");
+        if (d == null) d = data(p, "paymentDate");
+        return d;
+    }
+
+    private static Map<String, Object> corpoCliente(NovoCliente novo) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("name", novo.nome());
+        corpo.put("cpfCnpj", novo.cpfCnpj());
+        if (novo.email() != null) corpo.put("email", novo.email());
+        if (novo.celular() != null) corpo.put("mobilePhone", novo.celular());
+        if (novo.externalReference() != null) corpo.put("externalReference", novo.externalReference());
+        return corpo;
+    }
+
+    private JsonNode enviar(Acesso acesso, RestClient.RequestBodySpec req, Map<String, Object> corpo) {
+        return executar(() -> req.header("access_token", acesso.apiKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corpo)
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+    }
+
+    private static BigDecimal decimal(JsonNode no, String campo) {
+        return no != null && no.hasNonNull(campo) && no.get(campo).isNumber() ? no.get(campo).decimalValue() : null;
+    }
+
+    private static LocalDate data(JsonNode no, String campo) {
+        try {
+            return texto(no, campo) == null ? null : LocalDate.parse(texto(no, campo).substring(0, 10));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private JsonNode get(Acesso acesso, String caminho) {
         return executar(() -> http.get().uri(url(acesso, caminho))
                 .header("access_token", acesso.apiKey())
@@ -156,21 +307,26 @@ public class AsaasClinicaClient {
 
     private void falhar(org.springframework.http.HttpRequest req, ClientHttpResponse res) throws IOException {
         List<String> codigos = new ArrayList<>();
+        List<String> descricoes = new ArrayList<>();
         try {
             byte[] bytes = res.getBody().readNBytes(16 * 1024);
             if (bytes.length > 0) {
-                JsonNode erros = JsonMapper.builder().build().readTree(bytes).path("errors");
+                JsonNode erros = JSON.readTree(bytes).path("errors");
                 for (JsonNode erro : erros) {
                     String codigo = texto(erro, "code");
                     if (codigo != null && codigo.matches("[A-Za-z0-9_.-]{1,60}")) {
                         codigos.add(codigo);
+                    }
+                    String descricao = DadosPessoais.semDocumentos(texto(erro, "description"));
+                    if (descricao != null && descricoes.size() < 5) {
+                        descricoes.add(descricao.length() > 300 ? descricao.substring(0, 300) : descricao);
                     }
                 }
             }
         } catch (RuntimeException ignorado) {
             // corpo ilegível: segue só com o status
         }
-        throw new AsaasClinicaApiException(res.getStatusCode().value(), String.join(",", codigos));
+        throw new AsaasClinicaApiException(res.getStatusCode().value(), String.join(",", codigos), descricoes);
     }
 
     private static String texto(JsonNode no, String campo) {
