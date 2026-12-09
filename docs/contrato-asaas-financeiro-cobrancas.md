@@ -56,7 +56,9 @@ Resposta 200 (também do GET abaixo):
   "pix": { "copiaECola": "000201...", "qrCodeBase64": "iVBORw0KGgo...", "expiraEm": "2026-12-21T23:59:59" },
   "boleto": null,
   "pagamentoEmDuplicidade": false,
-  "criadaEm": "2026-12-08T17:30:00"
+  "criadaEm": "2026-12-08T17:30:00",
+  "valorExcedente": null,
+  "canceladaPeloBokka": false
 }
 ```
 
@@ -67,7 +69,9 @@ Resposta 200 (também do GET abaixo):
 | `boleto` | só em cobrança BOLETO em aberto: `linhaDigitavel`, `codigoBarras` |
 | `pix`/`boleto` nulos com cobrança em aberto | o Asaas não respondeu a tempo: mostrar `linkPagamento` (página do Asaas com Pix e boleto) e oferecer "atualizar" (GET) |
 | `valorLiquido`, `taxaAsaas` | preenchidos quando o pagamento é confirmado |
-| `pagamentoEmDuplicidade` | `true`: o paciente pagou no Asaas, mas a conta já estava quitada ou cancelada por outro meio. Nada foi somado; a tela deve avisar (pode ser caso de devolução) |
+| `pagamentoEmDuplicidade` | `true`: o paciente pagou no Asaas mais do que o saldo da conta (já quitada, cancelada ou recebida em parte por outro meio). Só o saldo foi somado; a tela deve avisar (pode ser caso de devolução) |
+| `valorExcedente` | quanto foi pago a mais que o saldo; `null` se não houve |
+| `canceladaPeloBokka` | `true`: o Bokka removeu a cobrança no Asaas porque a conta foi recebida, quitada, cancelada ou apagada por fora (ver `contrato-recebimentos-conta-receber.md`) |
 
 Erros (formato padrão `ErroPadrao`):
 
@@ -97,9 +101,10 @@ encontrada.` para conta inexistente ou de outra clínica.
 
 | Evento do Asaas | Cobrança | Conta a receber |
 |---|---|---|
-| Pagamento recebido/confirmado | `RECEBIDA` / `CONFIRMADA` | soma o valor em `valorPago`; quitou o saldo: `PAGO` com `dataPagamento` = dia do pagamento no Asaas |
-| Pagamento com a conta já quitada à mão | idem + `pagamentoEmDuplicidade: true` | não muda |
-| Estorno | `ESTORNADA` | desfaz só o que esta cobrança somou; deixou de cobrir: volta a `PENDENTE` |
+| Pagamento recebido/confirmado | `RECEBIDA` / `CONFIRMADA` | soma o valor em `valorPago` (no máximo o saldo) e grava um recebimento `ASAAS` com a forma (Pix, boleto; recebida em dinheiro no painel: `DINHEIRO`); quitou o saldo: `PAGO` com `dataPagamento` = dia do pagamento no Asaas |
+| Pagamento maior que o saldo (conta recebida em parte por fora) | idem + `pagamentoEmDuplicidade: true` e `valorExcedente` | soma só o saldo e quita |
+| Pagamento com a conta já quitada ou cancelada | idem + `pagamentoEmDuplicidade: true`, `valorExcedente` = valor pago | não muda |
+| Estorno | `ESTORNADA` | desfaz só o que esta cobrança somou (o recebimento fica no histórico com `estornadoEm`); deixou de cobrir: volta a `PENDENTE` |
 | Vencida | `VENCIDA` (nunca rebaixa uma paga) | não muda |
 | Removida no Asaas | `REMOVIDA` (a conta pode receber nova cobrança) | não muda |
 
