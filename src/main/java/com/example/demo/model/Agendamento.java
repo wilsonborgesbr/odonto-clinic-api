@@ -1,5 +1,6 @@
 package com.example.demo.model;
 
+import com.example.demo.enums.FormaPagamentoEnum;
 import com.example.demo.enums.NomeProcedimentoEnum;
 import com.example.demo.enums.StatusAgendamentoEnum;
 import com.example.demo.enums.TipoAgendamentoEnum;
@@ -47,6 +48,8 @@ public class Agendamento {
     private Double valor;
 
     private TipoPagamentoProcedimentoEnum tipoPagamento;
+
+    private FormaPagamentoEnum formaPagamento;
 
     private Integer numeroParcelas;
 

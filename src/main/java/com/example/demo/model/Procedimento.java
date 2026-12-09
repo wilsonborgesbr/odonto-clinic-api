@@ -1,6 +1,8 @@
 package com.example.demo.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.example.demo.enums.FaceDenteEnum;
+import com.example.demo.enums.FormaPagamentoEnum;
 import com.example.demo.enums.NomeProcedimentoEnum;
 import com.example.demo.enums.RegiaoEnum;
 import com.example.demo.enums.StatusProcedimentoEnum;
@@ -57,11 +59,20 @@ public class Procedimento {
     private LocalDate dataRealizacao;
     private Double valor;
     private TipoPagamentoProcedimentoEnum tipoPagamento;
+    /** Forma de pagamento prevista no orçamento; vai para as contas a receber geradas. Sem ela, as contas saem em DINHEIRO. */
+    private FormaPagamentoEnum formaPagamento;
     private Integer numeroParcelas;
     private LocalDate dataPrimeiroPagamento;
     private Integer numeroDeSessoes;
     private Integer sessaoAtual;
     private String observacoesTecnicas;
+
+    /**
+     * Trava curta da geração de contas a receber (ProcedimentoService). Mapeada para sobreviver ao save() da edição, que
+     * regrava o documento inteiro; fora da API.
+     */
+    @JsonIgnore
+    private LocalDateTime geracaoContasReceberEm;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
