@@ -1,5 +1,7 @@
 package com.example.demo.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.example.demo.enums.FormaPagamentoEnum;
 import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
@@ -15,6 +17,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -65,6 +68,27 @@ public class ContaReceber {
     private StatusFinanceiroEnum status = StatusFinanceiroEnum.PENDENTE;
 
     private String observacoes;
+
+    /**
+     * Procedimento que gerou esta parcela pela geração automática; a edição manual não muda. É a chave do índice único
+     * contra parcela gerada em dobro, sem atingir contas criadas à mão nem as antigas. Fora da API.
+     */
+    @JsonIgnore
+    private String geradaDoProcedimentoId;
+
+    /** Histórico dos valores recebidos (manual e Asaas). Só leitura na API: muda pela baixa, nunca pelo corpo da conta. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<Recebimento> recebimentos;
+
+    /**
+     * Marcas de idempotência da baixa e do estorno do Asaas (BaixaContaReceberAsaas). Mapeadas para sobreviver a um save()
+     * da conta inteira; fora da API e ausentes nas contas que nunca tiveram pagamento pelo Asaas.
+     */
+    @JsonIgnore
+    private List<String> asaasPagamentosBaixados;
+
+    @JsonIgnore
+    private List<String> asaasPagamentosEstornados;
 
     private LocalDateTime createdAt;
 

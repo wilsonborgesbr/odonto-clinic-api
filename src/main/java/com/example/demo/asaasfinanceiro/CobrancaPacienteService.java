@@ -8,6 +8,8 @@ import com.example.demo.asaasfinanceiro.AsaasClinicaClient.NovoCliente;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.PixQrCode;
 import com.example.demo.asaasfinanceiro.ConexaoAsaasFinanceiroService.ConexaoAtiva;
 import com.example.demo.dto.CobrancaAsaasDTOs.Boleto;
+import com.example.demo.dto.CobrancaAsaasDTOs.ContaDoPaciente;
+import com.example.demo.dto.CobrancaAsaasDTOs.ResumoCobranca;
 import com.example.demo.dto.CobrancaAsaasDTOs.CobrancaResponse;
 import com.example.demo.dto.CobrancaAsaasDTOs.GerarCobrancaRequest;
 import com.example.demo.dto.CobrancaAsaasDTOs.Pix;
@@ -40,6 +42,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -69,6 +75,7 @@ public class CobrancaPacienteService {
     static final String MSG_CONTA_CANCELADA = "Esta conta a receber está cancelada.";
     static final String MSG_SEM_SALDO = "Esta conta a receber não tem saldo em aberto para cobrar.";
     static final String MSG_PACIENTE_NAO_ENCONTRADO = "Paciente da conta a receber não encontrado.";
+    static final String MSG_PACIENTE_DA_FICHA = "Paciente não encontrado.";
     static final String MSG_CPF_PACIENTE = "O CPF do paciente está vazio ou inválido. Corrija o cadastro do paciente para gerar a cobrança.";
     static final String MSG_CPF_RESPONSAVEL = "O CPF do responsável pelo paciente está inválido. Corrija o cadastro do paciente para gerar a cobrança.";
     static final String MSG_NOME_PACIENTE = "O nome do paciente está vazio. Corrija o cadastro do paciente para gerar a cobrança.";
@@ -427,6 +434,71 @@ public class CobrancaPacienteService {
         return new NovoCliente(pagador.nome(), pagador.cpf(), email, celular, null);
     }
 
+    // ───────────── cancelar a cobrança aberta de uma conta recebida por fora ─────────────
+
+    /**
+     * A conta foi recebida (no todo ou em parte), quitada ou cancelada fora do Asaas: a cobrança em aberto ficou com o
+     * valor errado e não pode mais ser paga. Remove no Asaas e marca REMOVIDA. Nunca falha nem demora mais que o prazo
+     * das consultas: o fluxo manual não depende do Asaas. O que escapar (Asaas fora, criação ainda em andamento,
+     * paciente pagando no mesmo instante) é contido pela baixa do webhook, que não soma além do saldo.
+     */
+    public void cancelarAbertaDaConta(String clinicaId, String contaId) {
+        try {
+            AsaasCobrancaPaciente aberta = cobrancas.findByClinicaIdAndContaReceberIdAndAbertaTrue(clinicaId, contaId).orElse(null);
+            if (aberta == null) {
+                return;
+            }
+            if (aberta.getStatus().interna() || aberta.getAsaasPaymentId() == null) {
+                log.warn("Conta a receber {} da clínica {} recebida por fora com a cobrança Asaas ainda sendo criada.", contaId, clinicaId);
+                return;
+            }
+            ConexaoAtiva conexao = conexoes.conexaoAtivaSeHouver(clinicaId).orElse(null);
+            if (conexao == null) {
+                log.warn("Cobrança Asaas {} não cancelada: a clínica {} está sem conexão ativa.", aberta.getAsaasPaymentId(), clinicaId);
+                return;
+            }
+            try {
+                comPrazo(() -> {
+                    client.removerCobranca(conexao.acesso(), aberta.getAsaasPaymentId());
+                    return Boolean.TRUE;
+                });
+            } catch (AsaasClinicaApiException e) {
+                if (e.chaveRecusada()) {
+                    conexoes.marcarChaveRecusada(clinicaId);
+                }
+                if (!e.naoEncontrado()) {
+                    // Já paga no Asaas (a remoção é recusada) ou Asaas fora: o webhook traz o pagamento, limitado ao saldo
+                    log.warn("Cobrança Asaas {} da clínica {} não cancelada: {}", aberta.getAsaasPaymentId(), clinicaId, e.getMessage());
+                    return;
+                }
+            }
+            marcarCanceladaPeloBokka(aberta.getId());
+            log.info("Cobrança Asaas {} cancelada na clínica {}: a conta a receber {} foi recebida ou cancelada por fora.",
+                    aberta.getAsaasPaymentId(), clinicaId, contaId);
+        } catch (RuntimeException e) {
+            log.error("Falha ao cancelar a cobrança Asaas da conta {} na clínica {}: {}", contaId, clinicaId, e.getClass().getSimpleName());
+        }
+    }
+
+    /** O webhook pode ter mexido na cobrança no meio (remoção chegando antes, ou pagamento): só a aberta vira REMOVIDA. */
+    private void marcarCanceladaPeloBokka(String id) {
+        for (int tentativa = 1; tentativa <= 3; tentativa++) {
+            AsaasCobrancaPaciente atual = cobrancas.findById(id).orElse(null);
+            if (atual == null || (!atual.getStatus().aberta() && atual.getStatus() != StatusCobrancaAsaasEnum.REMOVIDA)) {
+                return;
+            }
+            atual.mudarStatus(StatusCobrancaAsaasEnum.REMOVIDA);
+            atual.setCanceladaPeloBokka(true);
+            atual.setUpdatedAt(LocalDateTime.now());
+            try {
+                cobrancas.save(atual);
+                return;
+            } catch (OptimisticLockingFailureException e) {
+                // relê e decide de novo
+            }
+        }
+    }
+
     // ───────────── consultar ─────────────
 
     /** A cobrança mais recente da conta, com Pix ou linha digitável quando está em aberto e o Asaas responde. */
@@ -438,6 +510,48 @@ public class CobrancaPacienteService {
                 .findFirstByClinicaIdAndContaReceberIdAndAsaasPaymentIdNotNullOrderByCreatedAtDesc(clinicaId, contaReceberId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_SEM_COBRANCA));
         return resposta(c, c.getStatus().aberta() ? conexoes.conexaoAtivaSeHouver(clinicaId).orElse(null) : null);
+    }
+
+    /**
+     * Contas a receber do paciente (opcionalmente só as de um procedimento) com a cobrança mais recente de cada uma, para a
+     * ficha do paciente. Só lê o Bokka: não chama o Asaas e funciona mesmo com a conexão desfeita (histórico).
+     */
+    public List<ContaDoPaciente> listarPorPaciente(User user, String pacienteId, String procedimentoId) {
+        String clinicaId = user.getClinicaId();
+        pacientes.findByIdAndClinicaId(pacienteId, clinicaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_PACIENTE_DA_FICHA));
+        String filtro = procedimentoId == null || procedimentoId.isBlank() ? null : procedimentoId;
+        List<ContaReceber> doPaciente = contas.findByClinicaIdAndPacienteId(clinicaId, pacienteId).stream()
+                .filter(c -> filtro == null || filtro.equals(c.getProcedimentoId()))
+                .sorted(Comparator.comparing(ContaReceber::getDataVencimento, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(ContaReceber::getParcelaAtual, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        if (doPaciente.isEmpty()) {
+            return List.of();
+        }
+        Map<String, AsaasCobrancaPaciente> recentes = new HashMap<>();
+        for (AsaasCobrancaPaciente c : cobrancas.findByClinicaIdAndContaReceberIdInAndAsaasPaymentIdNotNull(
+                clinicaId, doPaciente.stream().map(ContaReceber::getId).toList())) {
+            recentes.merge(c.getContaReceberId(), c, (a, b) -> maisRecente(b, a) ? b : a);
+        }
+        return doPaciente.stream().map(conta -> contaDoPaciente(conta, recentes.get(conta.getId()))).toList();
+    }
+
+    private static boolean maisRecente(AsaasCobrancaPaciente a, AsaasCobrancaPaciente b) {
+        return a.getCreatedAt() != null && (b.getCreatedAt() == null || a.getCreatedAt().isAfter(b.getCreatedAt()));
+    }
+
+    private static ContaDoPaciente contaDoPaciente(ContaReceber conta, AsaasCobrancaPaciente c) {
+        double total = conta.getValorTotal() != null ? conta.getValorTotal() : 0.0;
+        double pago = conta.getValorPago() != null ? conta.getValorPago() : 0.0;
+        double saldo = BigDecimal.valueOf(Math.max(0.0, total - pago)).setScale(2, RoundingMode.HALF_UP).doubleValue();
+        ResumoCobranca resumo = c == null ? null : new ResumoCobranca(c.getId(), c.getTipo(), c.getStatus(), c.getValor(),
+                c.getVencimento(), c.getPagoEm(), c.getInvoiceUrl(), Boolean.TRUE.equals(c.getPagamentoEmDuplicidade()),
+                c.getValorExcedente(), Boolean.TRUE.equals(c.getCanceladaPeloBokka()));
+        return new ContaDoPaciente(conta.getId(), conta.getProcedimentoId(), conta.getDescricao(), conta.getValorTotal(),
+                conta.getValorPago(), saldo, conta.getDataVencimento(), conta.getDataPagamento(), conta.getStatus(),
+                conta.getParcelaAtual(), conta.getNumeroParcelas(), resumo, conta.getFormaPagamento(),
+                conta.getRecebimentos() == null ? List.of() : conta.getRecebimentos());
     }
 
     // ───────────── resposta ─────────────
@@ -463,7 +577,8 @@ public class CobrancaPacienteService {
         }
         return new CobrancaResponse(c.getId(), c.getContaReceberId(), c.getTipo(), c.getStatus(), c.getValor(),
                 c.getValorLiquido(), c.getTaxaAsaas(), c.getVencimento(), c.getPagoEm(), c.getInvoiceUrl(),
-                c.getBankSlipUrl(), pix, boleto, Boolean.TRUE.equals(c.getPagamentoEmDuplicidade()), c.getCreatedAt());
+                c.getBankSlipUrl(), pix, boleto, Boolean.TRUE.equals(c.getPagamentoEmDuplicidade()), c.getCreatedAt(),
+                c.getValorExcedente(), Boolean.TRUE.equals(c.getCanceladaPeloBokka()));
     }
 
     private <T> T comPrazo(Supplier<T> chamada) {

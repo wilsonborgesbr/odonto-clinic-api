@@ -9,6 +9,9 @@ public interface AsaasCobrancaPacienteRepository extends MongoRepository<AsaasCo
 
     Optional<AsaasCobrancaPaciente> findByClinicaIdAndAsaasPaymentId(String clinicaId, String asaasPaymentId);
 
+    java.util.List<AsaasCobrancaPaciente> findByClinicaIdAndContaReceberIdInAndAsaasPaymentIdNotNull(
+            String clinicaId, java.util.Collection<String> contaReceberIds);
+
     Optional<AsaasCobrancaPaciente> findByClinicaIdAndContaReceberIdAndAbertaTrue(String clinicaId, String contaReceberId);
 
     Optional<AsaasCobrancaPaciente> findFirstByClinicaIdAndContaReceberIdAndAsaasPaymentIdNotNullOrderByCreatedAtDesc(

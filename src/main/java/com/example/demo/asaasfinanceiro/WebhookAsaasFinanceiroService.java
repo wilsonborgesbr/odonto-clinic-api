@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import static com.example.demo.model.AsaasFinanceiroWebhookEvento.ERRO;
 import static com.example.demo.model.AsaasFinanceiroWebhookEvento.IGNORADO_COBRANCA_DESCONHECIDA;
@@ -49,6 +50,8 @@ public class WebhookAsaasFinanceiroService {
     static final String PAYMENT_OVERDUE = "PAYMENT_OVERDUE";
     static final String PAYMENT_REFUNDED = "PAYMENT_REFUNDED";
     static final String PAYMENT_DELETED = "PAYMENT_DELETED";
+    /** Eventos que não movem dinheiro; todo o resto (pago, estornado, chargeback...) invalida o saldo guardado. */
+    static final Set<String> SEM_EFEITO_NO_SALDO = Set.of(PAYMENT_CREATED, PAYMENT_UPDATED, PAYMENT_OVERDUE, PAYMENT_DELETED);
 
     /** Evento já registrado e concluído (reentrega): nada a fazer. */
     public static final String DUPLICADO = "DUPLICADO";
@@ -65,14 +68,17 @@ public class WebhookAsaasFinanceiroService {
     private final AsaasCobrancaPacienteRepository cobrancas;
     private final BaixaContaReceberAsaas baixa;
     private final MongoTemplate mongoTemplate;
+    private final SaldoAsaasService saldoAsaas;
     private Clock relogio = Clock.systemUTC();
 
     public WebhookAsaasFinanceiroService(AsaasFinanceiroWebhookEventoRepository eventos, AsaasCobrancaPacienteRepository cobrancas,
-                                         BaixaContaReceberAsaas baixa, MongoTemplate mongoTemplate) {
+                                         BaixaContaReceberAsaas baixa, MongoTemplate mongoTemplate,
+                                         SaldoAsaasService saldoAsaas) {
         this.eventos = eventos;
         this.cobrancas = cobrancas;
         this.baixa = baixa;
         this.mongoTemplate = mongoTemplate;
+        this.saldoAsaas = saldoAsaas;
     }
 
     void usarRelogio(Clock relogio) {
@@ -156,6 +162,10 @@ public class WebhookAsaasFinanceiroService {
         if (payment == null || evento == null || !evento.startsWith("PAYMENT_")) {
             return IGNORADO_EVENTO_NAO_TRATADO;
         }
+        if (!SEM_EFEITO_NO_SALDO.contains(evento)) {
+            // Inclusive pagamento de cobrança criada no painel do Asaas: o saldo da conta mudou do mesmo jeito
+            saldoAsaas.invalidar(clinicaId);
+        }
         for (int tentativa = 1; ; tentativa++) {
             try {
                 return aplicar(clinicaId, evento, payment);
@@ -211,7 +221,9 @@ public class WebhookAsaasFinanceiroService {
             return IGNORADO_FORA_DE_ORDEM;
         }
         if (p.valor() != null) c.setValor(p.valor());
-        if (p.valorLiquido() != null) c.setValorLiquido(p.valorLiquido());
+        if (BaixaContaReceberAsaas.taxa(p.valor() != null ? p.valor() : c.getValor(), p.valorLiquido()) != null) {
+            c.setValorLiquido(p.valorLiquido());
+        }
         if (p.vencimento() != null) c.setVencimento(p.vencimento());
         if (p.invoiceUrl() != null) c.setInvoiceUrl(p.invoiceUrl());
         if (p.bankSlipUrl() != null) c.setBankSlipUrl(p.bankSlipUrl());
@@ -236,9 +248,14 @@ public class WebhookAsaasFinanceiroService {
             return IGNORADO_FORA_DE_ORDEM;
         }
         if (c.getStatus().paga()) {
-            // A baixa já foi feita por esta cobrança: RECEIVED depois de CONFIRMED só atualiza o status
+            // A baixa já foi feita por esta cobrança: RECEIVED depois de CONFIRMED só atualiza o status (e a taxa, se
+            // só chegou agora)
+            boolean semTaxa = c.getTaxaAsaas() == null;
+            baixa.completarTaxa(c, p);
             if (recebida && c.getStatus() != StatusCobrancaAsaasEnum.RECEBIDA) {
                 c.mudarStatus(StatusCobrancaAsaasEnum.RECEBIDA);
+                salvar(c);
+            } else if (semTaxa && c.getTaxaAsaas() != null) {
                 salvar(c);
             }
             return PROCESSADO;

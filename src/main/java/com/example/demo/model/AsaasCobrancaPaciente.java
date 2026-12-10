@@ -52,8 +52,15 @@ public class AsaasCobrancaPaciente {
     private String bankSlipUrl;
     /** Quanto este pagamento somou na conta a receber (para desfazer no estorno). */
     private BigDecimal valorBaixado;
-    /** Pago no Asaas com a conta já quitada por outro meio: a tela avisa, nada é somado. */
+    /**
+     * Pago no Asaas com a conta já quitada por outro meio, ou pago a mais que o saldo da conta: a tela avisa. Nada além do
+     * saldo é somado; o que sobrou fica em {@code valorExcedente}.
+     */
     private Boolean pagamentoEmDuplicidade;
+    /** Parte do pagamento que não coube no saldo da conta (a devolver ao paciente). */
+    private BigDecimal valorExcedente;
+    /** Cancelada no Asaas pelo Bokka porque a conta foi recebida ou cancelada por fora do Asaas. */
+    private Boolean canceladaPeloBokka;
     private String criadaPorUserId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
