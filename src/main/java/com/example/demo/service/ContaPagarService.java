@@ -6,6 +6,7 @@ import com.example.demo.model.ContaPagar;
 import com.example.demo.repository.ContaPagarRepository;
 import com.example.demo.security.AuthContextHelper;
 import com.example.demo.util.FusoBrasil;
+import com.example.demo.util.Parcelamento;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,9 @@ public class ContaPagarService {
 
     @Autowired
     private ContaPagarRepository contaPagarRepository;
+
+    @Autowired
+    private VersaoFinanceiroService versoes;
 
     private Clock relogio = Clock.systemUTC();
 
@@ -50,7 +54,7 @@ public class ContaPagarService {
 
         if (deveDividir) {
             int parcelas = conta.getNumeroParcelas();
-            double valorParcela = Math.round((conta.getValor() / parcelas) * 100.0) / 100.0;
+            double[] valores = Parcelamento.dividir(conta.getValor(), parcelas);
             LocalDate primeiroVencimento = conta.getDataVencimento();
 
             ContaPagar primeira = null;
@@ -61,7 +65,7 @@ public class ContaPagarService {
                         conta.getDescricao(), i + 1, parcelas));
                 cp.setCategoria(conta.getCategoria());
                 cp.setFornecedor(conta.getFornecedor());
-                cp.setValor(valorParcela);
+                cp.setValor(valores[i]);
                 cp.setTipoPagamento(conta.getTipoPagamento());
                 cp.setNumeroParcelas(parcelas);
                 cp.setParcelaAtual(i + 1);
@@ -73,10 +77,13 @@ public class ContaPagarService {
                 ContaPagar saved = contaPagarRepository.save(cp);
                 if (i == 0) primeira = saved;
             }
+            versoes.mudou(clinicaId);
             return primeira;
         }
 
-        return contaPagarRepository.save(conta);
+        ContaPagar salva = contaPagarRepository.save(conta);
+        versoes.mudou(clinicaId);
+        return salva;
     }
 
     public List<ContaPagar> listarTodas() {
@@ -120,11 +127,14 @@ public class ContaPagarService {
 
         contaExistente.setUpdatedAt(LocalDateTime.now());
 
-        return contaPagarRepository.save(contaExistente);
+        ContaPagar salva = contaPagarRepository.save(contaExistente);
+        versoes.mudou(salva.getClinicaId());
+        return salva;
     }
 
     public void deletar(String id) {
         ContaPagar conta = buscarPorId(id); // Lança 404 se não existir
         contaPagarRepository.delete(conta);
+        versoes.mudou(conta.getClinicaId());
     }
 }

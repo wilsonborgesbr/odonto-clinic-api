@@ -101,6 +101,7 @@ public class AgendamentoService {
             proc.setSessaoAtual(1);
             proc.setValor(salvo.getValor());
             proc.setTipoPagamento(salvo.getTipoPagamento());
+            proc.setFormaPagamento(salvo.getFormaPagamento());
             proc.setNumeroParcelas(salvo.getNumeroParcelas());
             proc.setDataPrimeiroPagamento(salvo.getDataPrimeiroPagamento());
 
