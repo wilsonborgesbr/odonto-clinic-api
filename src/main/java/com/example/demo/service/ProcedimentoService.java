@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.enums.FormaPagamentoEnum;
+import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.enums.StatusProcedimentoEnum;
 import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
@@ -12,13 +13,22 @@ import com.example.demo.repository.OdontogramaRepository;
 import com.example.demo.repository.PacienteRepository;
 import com.example.demo.repository.ProcedimentoRepository;
 import com.example.demo.security.AuthContextHelper;
+import com.example.demo.util.Parcelamento;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -32,6 +42,21 @@ public class ProcedimentoService {
 
     @Autowired
     private ContaReceberRepository contaReceberRepository;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private VersaoFinanceiroService versoes;
+
+    public static final String MSG_PROCEDIMENTO_CANCELADO = "Procedimento cancelado não gera conta a receber.";
+    public static final String MSG_PACIENTE_CONVENIO = "Paciente de convênio: o pagamento é pelo convênio, sem conta a receber.";
+    public static final String MSG_SEM_VALOR = "Informe o valor do procedimento antes de gerar a conta a receber.";
+    public static final String MSG_SEM_DATA = "Informe a data do primeiro vencimento.";
+    public static final String MSG_JA_TEM_CONTA = "Este procedimento já tem conta a receber.";
+    public static final String MSG_GERANDO_CONTAS = "As contas a receber deste procedimento já estão sendo geradas. Confira em alguns segundos.";
+    static final String TRAVA_CONTAS = "geracaoContasReceberEm";
+    private static final Duration TRAVA_EXPIRA = Duration.ofMinutes(1);
 
     @Autowired
     private OdontogramaRepository odontogramaRepository;
@@ -79,7 +104,7 @@ public class ProcedimentoService {
         // paciente NÃO é conveniado, gera 1..N ContaReceber (uma por parcela)
         // com vencimentos mensais a partir da data escolhida.
         if (deveGerarContasReceber(salvo, paciente)) {
-            gerarContasReceber(salvo);
+            gerarContasReceber(salvo, salvo.getDataPrimeiroPagamento());
         }
 
         return salvo;
@@ -96,39 +121,113 @@ public class ProcedimentoService {
         return true;
     }
 
-    private void gerarContasReceber(Procedimento p) {
+    /**
+     * Gera as contas a receber de um procedimento que ainda não tem nenhuma (ex.: salvo sem a data do primeiro pagamento),
+     * pela mesma regra da criação. Não depende do Asaas: é o fluxo manual. A data do pedido vale sobre a do procedimento;
+     * se o procedimento não tinha data, ela passa a ser a informada.
+     */
+    public List<ContaReceber> gerarContasReceberDoProcedimento(String id, LocalDate primeiroVencimento) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        procedimentoRepository.findByIdAndClinicaId(id, clinicaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Procedimento não encontrado."));
+
+        // Trava curta no procedimento contra clique duplo. O índice único das parcelas geradas é a defesa final no banco.
+        LocalDateTime minhaTrava = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+        Query livre = Query.query(Criteria.where("id").is(id).and("clinicaId").is(clinicaId)
+                .orOperator(Criteria.where(TRAVA_CONTAS).is(null), Criteria.where(TRAVA_CONTAS).lt(minhaTrava.minus(TRAVA_EXPIRA))));
+        if (mongoTemplate.updateFirst(livre, new Update().set(TRAVA_CONTAS, minhaTrava), Procedimento.class).getModifiedCount() == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_GERANDO_CONTAS);
+        }
+        // Só solta a trava que é deste pedido: se ele demorar além da expiração, a de um pedido novo fica intacta
+        Query minha = Query.query(Criteria.where("id").is(id).and("clinicaId").is(clinicaId).and(TRAVA_CONTAS).is(minhaTrava));
+        try {
+            return gerarComTrava(id, clinicaId, primeiroVencimento);
+        } finally {
+            mongoTemplate.updateFirst(minha, new Update().unset(TRAVA_CONTAS), Procedimento.class);
+        }
+    }
+
+    /** Lê e valida já com a trava: um cancelamento ou troca de paciente que chegou antes dela vale. */
+    private List<ContaReceber> gerarComTrava(String id, String clinicaId, LocalDate primeiroVencimento) {
+        Procedimento p = procedimentoRepository.findByIdAndClinicaId(id, clinicaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Procedimento não encontrado."));
+        if (p.getStatus() == StatusProcedimentoEnum.CANCELADO) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_PROCEDIMENTO_CANCELADO);
+        }
+        Paciente paciente = pacienteRepository.findByIdAndClinicaId(p.getPacienteId(), clinicaId)
+                .filter(pac -> Boolean.TRUE.equals(pac.getAtivo()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
+        if (paciente.getTipoPaciente() == Paciente.TipoPaciente.CONVENIO) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_PACIENTE_CONVENIO);
+        }
+        if (p.getValor() == null || p.getValor() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_SEM_VALOR);
+        }
+        LocalDate data = primeiroVencimento != null ? primeiroVencimento : p.getDataPrimeiroPagamento();
+        if (data == null) {
+            throw new CampoInvalidoException("dataPrimeiroVencimento", MSG_SEM_DATA);
+        }
+        if (contaReceberRepository.existsByClinicaIdAndProcedimentoId(clinicaId, p.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_JA_TEM_CONTA);
+        }
+        List<ContaReceber> geradas;
+        try {
+            geradas = gerarContasReceber(p, data);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_JA_TEM_CONTA);
+        }
+        if (p.getDataPrimeiroPagamento() == null) {
+            mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(id).and("clinicaId").is(clinicaId)),
+                    new Update().set("dataPrimeiroPagamento", data).set("updatedAt", LocalDateTime.now()), Procedimento.class);
+        }
+        return geradas;
+    }
+
+    private List<ContaReceber> gerarContasReceber(Procedimento p, LocalDate primeiroVencimento) {
         int parcelas = (p.getTipoPagamento() == TipoPagamentoProcedimentoEnum.PARCELADO
                 && p.getNumeroParcelas() != null && p.getNumeroParcelas() > 1)
                 ? p.getNumeroParcelas()
                 : 1;
 
-        double valorParcela = Math.round((p.getValor() / parcelas) * 100.0) / 100.0;
-        LocalDate primeiroVencimento = p.getDataPrimeiroPagamento();
-
-        for (int i = 0; i < parcelas; i++) {
-            ContaReceber cr = new ContaReceber();
-            cr.setClinicaId(p.getClinicaId());
-            cr.setPacienteId(p.getPacienteId());
-            cr.setProcedimentoId(p.getId());
-            cr.setDescricao(parcelas > 1
-                    ? String.format("Procedimento %s · parcela %d/%d",
-                            p.getNomeProcedimento() != null ? p.getNomeProcedimento().getLabel() : "",
-                            i + 1, parcelas)
-                    : "Procedimento " + (p.getNomeProcedimento() != null ? p.getNomeProcedimento().getLabel() : ""));
-            cr.setValorTotal(valorParcela);
-            cr.setValorPago(0.0);
-            cr.setFormaPagamento(FormaPagamentoEnum.DINHEIRO);
-            cr.setTipoPagamento(p.getTipoPagamento() != null
-                    ? p.getTipoPagamento()
-                    : TipoPagamentoProcedimentoEnum.A_VISTA);
-            cr.setNumeroParcelas(parcelas);
-            cr.setParcelaAtual(i + 1);
-            cr.setDataVencimento(primeiroVencimento.plusMonths(i));
-            cr.setStatus(StatusFinanceiroEnum.PENDENTE);
-            cr.setCreatedAt(LocalDateTime.now());
-            cr.setUpdatedAt(LocalDateTime.now());
-            contaReceberRepository.save(cr);
+        double[] valores = Parcelamento.dividir(p.getValor(), parcelas);
+        List<ContaReceber> geradas = new ArrayList<>();
+        try {
+            for (int i = 0; i < parcelas; i++) {
+                geradas.add(contaReceberRepository.save(parcela(p, i, parcelas, valores[i], primeiroVencimento)));
+            }
+        } catch (DuplicateKeyException e) {
+            // Outro pedido já gerou estas parcelas (índice único): desfaz as que este chegou a gravar
+            contaReceberRepository.deleteAll(geradas);
+            throw e;
         }
+        versoes.mudou(p.getClinicaId());
+        return geradas;
+    }
+
+    private static ContaReceber parcela(Procedimento p, int i, int parcelas, double valorParcela, LocalDate primeiroVencimento) {
+        ContaReceber cr = new ContaReceber();
+        cr.setClinicaId(p.getClinicaId());
+        cr.setPacienteId(p.getPacienteId());
+        cr.setProcedimentoId(p.getId());
+        cr.setDescricao(parcelas > 1
+                ? String.format("Procedimento %s · parcela %d/%d",
+                        p.getNomeProcedimento() != null ? p.getNomeProcedimento().getLabel() : "",
+                        i + 1, parcelas)
+                : "Procedimento " + (p.getNomeProcedimento() != null ? p.getNomeProcedimento().getLabel() : ""));
+        cr.setValorTotal(valorParcela);
+        cr.setValorPago(0.0);
+        cr.setFormaPagamento(p.getFormaPagamento() != null ? p.getFormaPagamento() : FormaPagamentoEnum.DINHEIRO);
+        cr.setTipoPagamento(p.getTipoPagamento() != null
+                ? p.getTipoPagamento()
+                : TipoPagamentoProcedimentoEnum.A_VISTA);
+        cr.setNumeroParcelas(parcelas);
+        cr.setParcelaAtual(i + 1);
+        cr.setDataVencimento(primeiroVencimento.plusMonths(i));
+        cr.setStatus(StatusFinanceiroEnum.PENDENTE);
+        cr.setCreatedAt(LocalDateTime.now());
+        cr.setUpdatedAt(LocalDateTime.now());
+        cr.setGeradaDoProcedimentoId(p.getId());
+        return cr;
     }
 
     public List<Procedimento> listarTodos() {
@@ -177,6 +276,10 @@ public class ProcedimentoService {
         procedimentoExistente.setDataRealizacao(dadosAtualizados.getDataRealizacao());
         procedimentoExistente.setValor(dadosAtualizados.getValor());
         procedimentoExistente.setTipoPagamento(dadosAtualizados.getTipoPagamento());
+        // Ausente mantém a atual: a tela que ainda não manda o campo não apaga a forma prevista
+        if (dadosAtualizados.getFormaPagamento() != null) {
+            procedimentoExistente.setFormaPagamento(dadosAtualizados.getFormaPagamento());
+        }
         procedimentoExistente.setNumeroParcelas(dadosAtualizados.getNumeroParcelas());
         procedimentoExistente.setDataPrimeiroPagamento(dadosAtualizados.getDataPrimeiroPagamento());
         procedimentoExistente.setNumeroDeSessoes(dadosAtualizados.getNumeroDeSessoes());

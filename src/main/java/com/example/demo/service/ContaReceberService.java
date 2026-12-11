@@ -1,22 +1,34 @@
 package com.example.demo.service;
 
+import com.example.demo.asaasfinanceiro.CobrancaPacienteService;
+import com.example.demo.enums.FormaPagamentoEnum;
+import com.example.demo.enums.OrigemRecebimentoEnum;
 import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
+import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Paciente;
+import com.example.demo.model.Recebimento;
+import com.example.demo.model.User;
 import com.example.demo.repository.ContaReceberRepository;
 import com.example.demo.repository.PacienteRepository;
 import com.example.demo.security.AuthContextHelper;
 import com.example.demo.util.FusoBrasil;
+import com.example.demo.util.Parcelamento;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class ContaReceberService {
@@ -29,6 +41,26 @@ public class ContaReceberService {
 
     @Autowired
     private VinculoClinicaValidator vinculos;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private RecebimentosContaReceber recebimentos;
+
+    @Autowired
+    private CobrancaPacienteService cobrancasAsaas;
+
+    @Autowired
+    private VersaoFinanceiroService versoes;
+
+    static final String MSG_VALOR_POSITIVO = "Valor recebido deve ser maior que zero.";
+    static final String MSG_DATA_FUTURA = "A data do recebimento não pode estar no futuro.";
+    static final String MSG_JA_PAGA = "Esta conta a receber já está paga.";
+    static final String MSG_CANCELADA = "Esta conta a receber está cancelada.";
+    static final String MSG_ACIMA_DO_SALDO = "O valor recebido não pode passar o saldo em aberto (%s).";
+    static final String MSG_ALTERADA_AO_MESMO_TEMPO = "A conta foi alterada ao mesmo tempo por outra operação. Confira e tente de novo.";
+    private static final int TENTATIVAS = 5;
 
     private Clock relogio = Clock.systemUTC();
 
@@ -66,7 +98,7 @@ public class ContaReceberService {
 
         if (deveDividir) {
             int parcelas = conta.getNumeroParcelas();
-            double valorParcela = Math.round((conta.getValorTotal() / parcelas) * 100.0) / 100.0;
+            double[] valores = Parcelamento.dividir(conta.getValorTotal(), parcelas);
             LocalDate primeiroVencimento = conta.getDataVencimento();
 
             ContaReceber primeira = null;
@@ -77,7 +109,7 @@ public class ContaReceberService {
                 cr.setProcedimentoId(conta.getProcedimentoId());
                 cr.setDescricao(String.format("%s · parcela %d/%d",
                         conta.getDescricao(), i + 1, parcelas));
-                cr.setValorTotal(valorParcela);
+                cr.setValorTotal(valores[i]);
                 cr.setValorPago(0.0);
                 cr.setFormaPagamento(conta.getFormaPagamento());
                 cr.setTipoPagamento(conta.getTipoPagamento());
@@ -91,10 +123,13 @@ public class ContaReceberService {
                 ContaReceber saved = contaReceberRepository.save(cr);
                 if (i == 0) primeira = saved;
             }
+            versoes.mudou(clinicaId);
             return primeira;
         }
 
-        return contaReceberRepository.save(conta);
+        ContaReceber salva = contaReceberRepository.save(conta);
+        versoes.mudou(clinicaId);
+        return salva;
     }
 
     public List<ContaReceber> listarTodas() {
@@ -117,62 +152,150 @@ public class ContaReceberService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta a receber não encontrada."));
     }
 
+    /** Contrato antigo (?valor=): sem forma nem data, que ficam nula e hoje. */
     public ContaReceber registrarPagamento(String id, Double valorRecebido) {
-        ContaReceber conta = buscarPorId(id);
-        if (valorRecebido == null || valorRecebido <= 0.0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valor recebido deve ser maior que zero.");
-        }
-        double novoValorPago = conta.getValorPago() + valorRecebido;
-        conta.setValorPago(novoValorPago);
-        conta.setUpdatedAt(LocalDateTime.now());
-        if (novoValorPago >= conta.getValorTotal()) {
-            conta.setStatus(StatusFinanceiroEnum.PAGO);
-            conta.setDataPagamento(FusoBrasil.hoje(relogio));
-        }
-        return contaReceberRepository.save(conta);
+        return registrarPagamento(id, valorRecebido, null, null);
     }
 
+    /**
+     * Baixa manual: soma o valor (nunca além do saldo) e guarda no histórico com a forma usada, a data e quem registrou.
+     * Depois, a cobrança Asaas em aberto da conta é cancelada, porque ficou com o valor errado.
+     */
+    public ContaReceber registrarPagamento(String id, Double valorRecebido, FormaPagamentoEnum forma, LocalDate data) {
+        if (valorRecebido == null || valorRecebido <= 0.0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_VALOR_POSITIVO);
+        }
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        User quem = AuthContextHelper.currentUser();
+        LocalDate hoje = FusoBrasil.hoje(relogio);
+        if (data != null && data.isAfter(hoje)) {
+            throw new CampoInvalidoException("data", MSG_DATA_FUTURA);
+        }
+        LocalDate dia = data != null ? data : hoje;
+        BigDecimal valor = RecebimentosContaReceber.dinheiro(valorRecebido);
+        if (valor.signum() <= 0) {
+            throw new CampoInvalidoException("valor", MSG_VALOR_POSITIVO);
+        }
+
+        for (int tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+            ContaReceber conta = buscarPorId(id);
+            if (conta.getStatus() == StatusFinanceiroEnum.PAGO) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_JA_PAGA);
+            }
+            if (conta.getStatus() == StatusFinanceiroEnum.CANCELADO) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_CANCELADA);
+            }
+            BigDecimal saldo = RecebimentosContaReceber.saldo(conta);
+            if (valor.compareTo(saldo) > 0) {
+                throw new CampoInvalidoException("valor", String.format(MSG_ACIMA_DO_SALDO, real(saldo.max(BigDecimal.ZERO))));
+            }
+            Recebimento r = recebimento(valor, forma, conta.getFormaPagamento(), dia, OrigemRecebimentoEnum.MANUAL, quem);
+            if (recebimentos.somar(conta, valor, r, dia, null, null)) {
+                cobrancasAsaas.cancelarAbertaDaConta(clinicaId, id);
+                return buscarPorId(id);
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_ALTERADA_AO_MESMO_TEMPO);
+    }
+
+    /**
+     * Grava só os campos da tela, sem regravar a conta inteira (o histórico e uma baixa do Asaas no mesmo instante não se
+     * perdem). Marcar como paga recebe o saldo com a forma da própria conta (origem EDICAO).
+     */
     public ContaReceber atualizar(String id, ContaReceber dadosAtualizados) {
         String clinicaId = AuthContextHelper.currentClinicaId();
-        ContaReceber contaExistente = buscarPorId(id);
+        User quem = AuthContextHelper.currentUser();
+        ContaReceber primeira = buscarPorId(id);
 
         if (dadosAtualizados.getPacienteId() != null
-                && !dadosAtualizados.getPacienteId().equals(contaExistente.getPacienteId())) {
+                && !dadosAtualizados.getPacienteId().equals(primeira.getPacienteId())) {
             pacienteRepository.findByIdAndClinicaId(dadosAtualizados.getPacienteId(), clinicaId)
                     .filter(Paciente::getAtivo)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
-            contaExistente.setPacienteId(dadosAtualizados.getPacienteId());
         }
+        vinculos.procedimento(dadosAtualizados.getProcedimentoId(), primeira.getProcedimentoId(), clinicaId);
 
-        vinculos.procedimento(dadosAtualizados.getProcedimentoId(), contaExistente.getProcedimentoId(), clinicaId);
-        contaExistente.setProcedimentoId(dadosAtualizados.getProcedimentoId());
-        contaExistente.setDescricao(dadosAtualizados.getDescricao());
-        contaExistente.setValorTotal(dadosAtualizados.getValorTotal());
-        contaExistente.setFormaPagamento(dadosAtualizados.getFormaPagamento());
-        contaExistente.setNumeroParcelas(
-                dadosAtualizados.getNumeroParcelas() != null ? dadosAtualizados.getNumeroParcelas() : 1);
-        contaExistente.setDataVencimento(dadosAtualizados.getDataVencimento());
-        contaExistente.setObservacoes(dadosAtualizados.getObservacoes());
-
-        if (dadosAtualizados.getStatus() != null) {
-            if (dadosAtualizados.getStatus() == StatusFinanceiroEnum.PAGO
-                    && contaExistente.getStatus() != StatusFinanceiroEnum.PAGO) {
-                contaExistente.setDataPagamento(FusoBrasil.hoje(relogio));
-                if (contaExistente.getValorPago() < contaExistente.getValorTotal()) {
-                    contaExistente.setValorPago(contaExistente.getValorTotal());
-                }
-            } else if (dadosAtualizados.getStatus() != StatusFinanceiroEnum.PAGO) {
-                contaExistente.setDataPagamento(null);
+        StatusFinanceiroEnum novoStatus = dadosAtualizados.getStatus();
+        for (int tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+            ContaReceber atual = tentativa == 1 ? primeira : buscarPorId(id);
+            Update u = new Update();
+            if (dadosAtualizados.getPacienteId() != null) {
+                u.set("pacienteId", dadosAtualizados.getPacienteId());
             }
-            contaExistente.setStatus(dadosAtualizados.getStatus());
-        }
+            definir(u, "procedimentoId", dadosAtualizados.getProcedimentoId());
+            definir(u, "descricao", dadosAtualizados.getDescricao());
+            definir(u, "valorTotal", dadosAtualizados.getValorTotal());
+            definir(u, "formaPagamento", dadosAtualizados.getFormaPagamento());
+            u.set("numeroParcelas", dadosAtualizados.getNumeroParcelas() != null ? dadosAtualizados.getNumeroParcelas() : 1);
+            definir(u, "dataVencimento", dadosAtualizados.getDataVencimento());
+            definir(u, "observacoes", dadosAtualizados.getObservacoes());
+            u.set("updatedAt", LocalDateTime.now());
 
-        contaExistente.setUpdatedAt(LocalDateTime.now());
-        return contaReceberRepository.save(contaExistente);
+            if (novoStatus != null) {
+                if (novoStatus == StatusFinanceiroEnum.PAGO && atual.getStatus() != StatusFinanceiroEnum.PAGO) {
+                    LocalDate hoje = FusoBrasil.hoje(relogio);
+                    u.set("dataPagamento", hoje);
+                    BigDecimal total = RecebimentosContaReceber.dinheiro(dadosAtualizados.getValorTotal());
+                    BigDecimal falta = total.subtract(RecebimentosContaReceber.dinheiro(atual.getValorPago()));
+                    if (falta.signum() > 0) {
+                        u.set("valorPago", total.doubleValue());
+                        u.push("recebimentos", recebimento(falta, dadosAtualizados.getFormaPagamento(),
+                                dadosAtualizados.getFormaPagamento(), hoje, OrigemRecebimentoEnum.EDICAO, quem));
+                    }
+                } else if (novoStatus != StatusFinanceiroEnum.PAGO) {
+                    u.unset("dataPagamento");
+                }
+                u.set("status", novoStatus);
+            }
+            if (mongoTemplate.updateFirst(RecebimentosContaReceber.comoFoiLida(atual), u, ContaReceber.class).getModifiedCount() > 0) {
+                boolean saiuDoAberto = (novoStatus == StatusFinanceiroEnum.PAGO || novoStatus == StatusFinanceiroEnum.CANCELADO)
+                        && novoStatus != atual.getStatus();
+                boolean mudouOTotal = RecebimentosContaReceber.dinheiro(dadosAtualizados.getValorTotal())
+                        .compareTo(RecebimentosContaReceber.dinheiro(atual.getValorTotal())) != 0;
+                versoes.mudou(clinicaId);
+                if (saiuDoAberto || mudouOTotal) {
+                    cobrancasAsaas.cancelarAbertaDaConta(clinicaId, id);
+                }
+                return buscarPorId(id);
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_ALTERADA_AO_MESMO_TEMPO);
     }
 
+    /** A cobrança Asaas em aberto da conta apagada também é cancelada: senão o paciente ainda poderia pagá-la. */
     public void deletar(String id) {
         ContaReceber conta = buscarPorId(id);
         contaReceberRepository.delete(conta);
+        versoes.mudou(conta.getClinicaId());
+        cobrancasAsaas.cancelarAbertaDaConta(conta.getClinicaId(), conta.getId());
+    }
+
+    private static Recebimento recebimento(BigDecimal valor, FormaPagamentoEnum forma, FormaPagamentoEnum prevista, LocalDate dia,
+                                           OrigemRecebimentoEnum origem, User quem) {
+        return Recebimento.builder()
+                .id(UUID.randomUUID().toString())
+                .valor(valor.doubleValue())
+                .valorLiquido(valor.doubleValue())
+                .forma(forma)
+                .formaPrevista(prevista)
+                .data(dia)
+                .origem(origem)
+                .registradoPorUserId(quem.getId())
+                .registradoPorNome(quem.getName())
+                .registradoEm(LocalDateTime.now())
+                .build();
+    }
+
+    /** Campo nulo sai do documento, como no save() de antes. */
+    private static void definir(Update u, String campo, Object valor) {
+        if (valor == null) {
+            u.unset(campo);
+        } else {
+            u.set(campo, valor);
+        }
+    }
+
+    private static String real(BigDecimal valor) {
+        return "R$ " + String.format(new Locale("pt", "BR"), "%,.2f", valor);
     }
 }

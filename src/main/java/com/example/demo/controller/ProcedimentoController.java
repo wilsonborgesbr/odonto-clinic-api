@@ -1,8 +1,10 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.GerarContasReceberRequest;
 import com.example.demo.dto.VincularOdontogramaDTO;
 import com.example.demo.dto.VinculoOdontogramaResponseDTO;
 import com.example.demo.enums.StatusProcedimentoEnum;
+import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Procedimento;
 import com.example.demo.service.ProcedimentoService;
 import com.example.demo.service.VinculoOdontogramaService;
@@ -30,6 +32,14 @@ public class ProcedimentoController {
     public ResponseEntity<Procedimento> criar(@RequestBody @Valid Procedimento procedimento) {
         Procedimento novoProcedimento = procedimentoService.criar(procedimento);
         return ResponseEntity.status(HttpStatus.CREATED).body(novoProcedimento);
+    }
+
+    /** Gera as contas a receber de um procedimento que ainda não tem (permissão do financeiro; independe do Asaas). */
+    @PostMapping("/{id}/contas-receber")
+    public ResponseEntity<List<ContaReceber>> gerarContasReceber(
+            @PathVariable String id, @Valid @RequestBody(required = false) GerarContasReceberRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(procedimentoService.gerarContasReceberDoProcedimento(id, req != null ? req.dataPrimeiroVencimento() : null));
     }
 
     @GetMapping

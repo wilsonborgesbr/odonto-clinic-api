@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.RegistrarRecebimentoRequest;
 import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.service.ContaReceberService;
@@ -56,11 +57,18 @@ public class ContaReceberController {
         return ResponseEntity.ok(contaAtualizada);
     }
 
+    /**
+     * Corpo JSON {@code {valor, formaPagamento, data}}. O contrato antigo ({@code ?valor=} sem corpo) continua valendo,
+     * sem forma de pagamento; com corpo, o corpo manda.
+     */
     @PatchMapping("/{id}/pagamento")
     public ResponseEntity<ContaReceber> registrarPagamento(
             @PathVariable String id,
-            @RequestParam("valor") Double valor) {
-        ContaReceber contaAtualizada = contaReceberService.registrarPagamento(id, valor);
+            @RequestParam(value = "valor", required = false) Double valor,
+            @RequestBody(required = false) @Valid RegistrarRecebimentoRequest corpo) {
+        ContaReceber contaAtualizada = corpo != null
+                ? contaReceberService.registrarPagamento(id, corpo.valor(), corpo.formaPagamento(), corpo.data())
+                : contaReceberService.registrarPagamento(id, valor);
         return ResponseEntity.ok(contaAtualizada);
     }
 
