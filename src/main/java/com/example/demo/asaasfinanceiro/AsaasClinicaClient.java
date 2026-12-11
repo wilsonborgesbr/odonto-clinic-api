@@ -121,6 +121,16 @@ public class AsaasClinicaClient {
         return new DadosComerciais(nome, texto(c, "email"));
     }
 
+    /** Saldo disponível da conta Asaas inteira (não só o que veio de pacientes do Bokka). */
+    public BigDecimal saldo(Acesso acesso) {
+        JsonNode c = get(acesso, "/finance/balance");
+        BigDecimal saldo = decimal(c, "balance");
+        if (saldo == null) {
+            throw new AsaasClinicaApiException("Resposta do Asaas sem o saldo.", null);
+        }
+        return saldo;
+    }
+
     /** Exigências da prefeitura do município da conta para emitir NFS-e pelo Asaas. */
     public OpcoesMunicipais opcoesMunicipais(Acesso acesso) {
         JsonNode c = get(acesso, "/fiscalInfo/municipalOptions");
@@ -212,6 +222,13 @@ public class AsaasClinicaClient {
             }
         }
         return lista;
+    }
+
+    /** Remove uma cobrança em aberto. O Asaas recusa a remoção de cobrança já paga (erro 4xx). */
+    public void removerCobranca(Acesso acesso, String paymentId) {
+        executar(() -> http.delete().uri(url(acesso, "/payments/{id}"), paymentId)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).toBodilessEntity());
     }
 
     public PixQrCode pixQrCode(Acesso acesso, String paymentId) {

@@ -14,6 +14,7 @@ import java.util.concurrent.Executor;
 public class AsaasFinanceiroAsyncConfig {
 
     public static final String ASAAS_FINANCEIRO_CONSULTA_EXECUTOR = "asaasFinanceiroConsultaExecutor";
+    public static final String ASAAS_FINANCEIRO_SALDO_EXECUTOR = "asaasFinanceiroSaldoExecutor";
 
     @Bean(name = ASAAS_FINANCEIRO_CONSULTA_EXECUTOR)
     public Executor asaasFinanceiroConsultaExecutor() {
@@ -22,6 +23,17 @@ public class AsaasFinanceiroAsyncConfig {
         executor.setMaxPoolSize(16);
         executor.setQueueCapacity(16);
         executor.setThreadNamePrefix("asaas-financeiro-consulta-");
+        return executor;
+    }
+
+    /** Só para o saldo: a tela consulta sempre, e um Asaas lento não pode ocupar as threads das cobranças. */
+    @Bean(name = ASAAS_FINANCEIRO_SALDO_EXECUTOR)
+    public Executor asaasFinanceiroSaldoExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(8);
+        executor.setThreadNamePrefix("asaas-financeiro-saldo-");
         return executor;
     }
 }

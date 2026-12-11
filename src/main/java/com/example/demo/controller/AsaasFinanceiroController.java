@@ -1,6 +1,9 @@
 package com.example.demo.controller;
 
 import com.example.demo.asaasfinanceiro.ConexaoAsaasFinanceiroService;
+import com.example.demo.asaasfinanceiro.SaldoAsaasService;
+import com.example.demo.dto.SaldoAsaasResponse;
+import com.example.demo.model.User;
 import com.example.demo.dto.AsaasFinanceiroDTOs.ConectarRequest;
 import com.example.demo.dto.AsaasFinanceiroDTOs.StatusResponse;
 import com.example.demo.security.AuthContextHelper;
@@ -21,9 +24,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AsaasFinanceiroController {
 
     private final ConexaoAsaasFinanceiroService conexaoService;
+    private final SaldoAsaasService saldoService;
 
-    public AsaasFinanceiroController(ConexaoAsaasFinanceiroService conexaoService) {
+    public AsaasFinanceiroController(ConexaoAsaasFinanceiroService conexaoService, SaldoAsaasService saldoService) {
         this.conexaoService = conexaoService;
+        this.saldoService = saldoService;
+    }
+
+    /** Saldo da conta Asaas da clínica. Nunca dá erro por causa do Asaas: {@code disponivel: false} com o motivo. */
+    @GetMapping("/saldo")
+    public ResponseEntity<SaldoAsaasResponse> saldo() {
+        return ResponseEntity.ok(saldoService.saldo(AuthContextHelper.currentUser()));
     }
 
     @GetMapping("/status")
@@ -31,13 +42,24 @@ public class AsaasFinanceiroController {
         return ResponseEntity.ok(conexaoService.status(AuthContextHelper.currentUser()));
     }
 
+    /** Conectar ou desconectar muda o saldo que a tela deve ver: o guardado (ou o erro guardado) é descartado. */
     @PostMapping("/conectar")
     public ResponseEntity<StatusResponse> conectar(@RequestBody @Valid ConectarRequest pedido) {
-        return ResponseEntity.ok(conexaoService.conectar(AuthContextHelper.currentUser(), pedido.apiKey()));
+        User user = AuthContextHelper.currentUser();
+        try {
+            return ResponseEntity.ok(conexaoService.conectar(user, pedido.apiKey()));
+        } finally {
+            saldoService.invalidar(user.getClinicaId());
+        }
     }
 
     @PostMapping("/desconectar")
     public ResponseEntity<StatusResponse> desconectar() {
-        return ResponseEntity.ok(conexaoService.desconectar(AuthContextHelper.currentUser()));
+        User user = AuthContextHelper.currentUser();
+        try {
+            return ResponseEntity.ok(conexaoService.desconectar(user));
+        } finally {
+            saldoService.invalidar(user.getClinicaId());
+        }
     }
 }

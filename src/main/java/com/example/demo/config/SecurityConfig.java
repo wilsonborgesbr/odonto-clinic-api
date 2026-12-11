@@ -103,9 +103,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/contas-pagar").hasAnyAuthority(AUDITORIA_FINANCEIRA, ESTOQUE)
                         .requestMatchers("/api/contas-pagar/**", "/api/contas-receber/**").hasAuthority(AUDITORIA_FINANCEIRA)
                         .requestMatchers("/api/financeiro/asaas/cobrancas", "/api/financeiro/asaas/cobrancas/**").hasAuthority(AUDITORIA_FINANCEIRA)
+                        // Polling da tela financeira (o saldo do Asaas é checado no serviço: só proprietário e sócio)
+                        .requestMatchers(HttpMethod.GET, "/api/financeiro/versao").hasAuthority(AUDITORIA_FINANCEIRA)
                         // O financeiro mostra o valor investido em estoque
                         .requestMatchers(HttpMethod.GET, "/api/estoque/**").hasAnyAuthority(ESTOQUE, AUDITORIA_FINANCEIRA)
                         .requestMatchers("/api/estoque/**").hasAuthority(ESTOQUE)
+                        // Gera contas a receber de um procedimento: é ação do financeiro, não do cadastro clínico
+                        .requestMatchers(HttpMethod.POST, "/api/procedimentos/*/contas-receber").hasAuthority(AUDITORIA_FINANCEIRA)
                         // Altera os dois: o procedimento e o odontograma
                         .requestMatchers(HttpMethod.POST, "/api/procedimentos/*/vincular-odontograma")
                                 .hasAllAuthorities(PROCEDIMENTOS, ODONTOGRAMA)
