@@ -48,10 +48,10 @@ class PermissaoPorModuloIntegracaoTest {
 
     /** Só exigem login: cada um confere a permissão por dentro ou é do próprio usuário. */
     /** /api/assinatura: o resumo é de todo logado e o resto é só de dono/sócio, conferido em AssinaturaFluxoIntegracaoTest. */
-    /** Conexão do Asaas (status/conectar/desconectar): só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest. */
+    /** Conexão do Asaas (status/conectar/desconectar) e saldo: só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest e CaixaFinanceiroIntegracaoTest. */
     private static final List<String> SEM_REGRA_DE_MODULO = List.of("/api/usuarios", "/api/dashboard", "/api/cadastros",
             "/api/google-calendar", "/api/public", "/api/assinatura", "/api/financeiro/asaas/status",
-            "/api/financeiro/asaas/conectar", "/api/financeiro/asaas/desconectar");
+            "/api/financeiro/asaas/conectar", "/api/financeiro/asaas/desconectar", "/api/financeiro/asaas/saldo");
 
     private record Rota(String metodo, String url, Set<PermissaoEnum> permissoes, boolean exigeTodas, boolean soDono) {
         boolean permite(Set<PermissaoEnum> efetivas) {
@@ -95,6 +95,8 @@ class PermissaoPorModuloIntegracaoTest {
             rota("POST", "/api/contas-receber", AUDITORIA_FINANCEIRA),
             rota("POST", "/api/financeiro/asaas/cobrancas", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/financeiro/asaas/cobrancas/conta/" + ID, AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/financeiro/asaas/cobrancas/paciente/" + ID, AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/financeiro/versao", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/paciente/" + ID, AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/status/PENDENTE", AUDITORIA_FINANCEIRA),
@@ -120,6 +122,7 @@ class PermissaoPorModuloIntegracaoTest {
             rota("GET", "/api/procedimentos/paciente/" + ID + "/status/ORCADO", PROCEDIMENTOS, ODONTOGRAMA),
             rota("GET", "/api/procedimentos/" + ID, PROCEDIMENTOS, ODONTOGRAMA),
             rota("POST", "/api/procedimentos", PROCEDIMENTOS),
+            rota("POST", "/api/procedimentos/" + ID + "/contas-receber", AUDITORIA_FINANCEIRA),
             rota("PUT", "/api/procedimentos/" + ID, PROCEDIMENTOS),
             rota("DELETE", "/api/procedimentos/" + ID, PROCEDIMENTOS),
             rotaComTodas("POST", "/api/procedimentos/" + ID + "/vincular-odontograma", PROCEDIMENTOS, ODONTOGRAMA),

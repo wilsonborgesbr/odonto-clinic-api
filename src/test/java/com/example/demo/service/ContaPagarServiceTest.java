@@ -2,12 +2,14 @@ package com.example.demo.service;
 
 import com.example.demo.enums.CategoriaContaPagarEnum;
 import com.example.demo.enums.StatusFinanceiroEnum;
+import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
 import com.example.demo.model.ContaPagar;
 import com.example.demo.repository.ContaPagarRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,6 +29,9 @@ class ContaPagarServiceTest {
 
     @Mock
     private ContaPagarRepository contaPagarRepository;
+
+    @Mock
+    private VersaoFinanceiroService versoes;
 
     @InjectMocks
     private ContaPagarService contaPagarService;
@@ -112,5 +117,32 @@ class ContaPagarServiceTest {
         assertEquals(CategoriaContaPagarEnum.LUZ, resultado.getCategoria());
         assertEquals(StatusFinanceiroEnum.PAGO, resultado.getStatus());
         assertEquals(com.example.demo.util.FusoBrasil.hoje(), resultado.getDataPagamento());
+    }
+
+    @Test
+    void criar_Parcelado_CemEmTres_UltimaParcelaAbsorveOCentavoQueFalta() {
+        assertArrayEquals(new double[]{33.33, 33.33, 33.34}, valoresDasParcelasPagar(100.0, 3));
+    }
+
+    @Test
+    void criar_Parcelado_DuzentosEmTres_UltimaParcelaDescontaOCentavoQueSobra() {
+        assertArrayEquals(new double[]{66.67, 66.67, 66.66}, valoresDasParcelasPagar(200.0, 3));
+    }
+
+    private double[] valoresDasParcelasPagar(double total, int parcelas) {
+        when(contaPagarRepository.save(any(ContaPagar.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        contaPagarPendente.setTipoPagamento(TipoPagamentoProcedimentoEnum.PARCELADO);
+        contaPagarPendente.setNumeroParcelas(parcelas);
+        contaPagarPendente.setValor(total);
+
+        contaPagarService.criar(contaPagarPendente);
+
+        ArgumentCaptor<ContaPagar> salvas = ArgumentCaptor.forClass(ContaPagar.class);
+        verify(contaPagarRepository, times(parcelas)).save(salvas.capture());
+        for (int i = 0; i < parcelas; i++) {
+            assertEquals(i + 1, salvas.getAllValues().get(i).getParcelaAtual());
+        }
+        return salvas.getAllValues().stream().mapToDouble(ContaPagar::getValor).toArray();
     }
 }

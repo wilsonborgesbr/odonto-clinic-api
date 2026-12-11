@@ -47,6 +47,7 @@ class DataDeNegocioEmJvmUtcTest {
     @Mock AnamneseRepository anamneseRepository;
     @Mock OdontogramaRepository odontogramaRepository;
     @Mock PacienteRepository pacienteRepository;
+    @Mock VersaoFinanceiroService versoes;
 
     @Mock
     private VinculoClinicaValidator vinculos;

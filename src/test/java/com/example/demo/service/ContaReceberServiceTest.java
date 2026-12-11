@@ -2,26 +2,23 @@ package com.example.demo.service;
 
 import com.example.demo.enums.FormaPagamentoEnum;
 import com.example.demo.enums.StatusFinanceiroEnum;
+import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Paciente;
 import com.example.demo.repository.ContaReceberRepository;
 import com.example.demo.repository.PacienteRepository;
-import com.example.demo.util.FusoBrasil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static com.example.demo.service.TenantTestSupport.TEST_CLINICA_ID;
@@ -40,6 +37,9 @@ class ContaReceberServiceTest {
 
     @Mock
     private VinculoClinicaValidator vinculos;
+
+    @Mock
+    private VersaoFinanceiroService versoes;
 
     @InjectMocks
     private ContaReceberService contaReceberService;
@@ -122,97 +122,34 @@ class ContaReceberServiceTest {
         verify(contaReceberRepository, times(1)).save(any(ContaReceber.class));
     }
 
+    // Baixa manual e edição (soma atômica, histórico, dia de São Paulo): RecebimentoContaReceberIntegracaoTest
+
     @Test
-    void registrarPagamento_Parcial_DeveAcumularValorPagoEManterPendente() {
-        when(contaReceberRepository.findByIdAndClinicaId("conta-123", TEST_CLINICA_ID))
-                .thenReturn(Optional.of(contaPendente));
-        when(contaReceberRepository.save(any(ContaReceber.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        ContaReceber resultado = contaReceberService.registrarPagamento("conta-123", 200.0);
-
-        assertEquals(200.0, resultado.getValorPago());
-        assertEquals(StatusFinanceiroEnum.PENDENTE, resultado.getStatus());
-        assertNull(resultado.getDataPagamento());
-        verify(contaReceberRepository, times(1)).save(any(ContaReceber.class));
+    void criar_Parcelado_CemEmTres_UltimaParcelaAbsorveOCentavoQueFalta() {
+        assertArrayEquals(new double[]{33.33, 33.33, 33.34}, valoresDasParcelasReceber(100.0, 3));
     }
 
     @Test
-    void registrarPagamento_Total_DeveAlterarStatusParaPagoEDefinirDataPagamento() {
-        when(contaReceberRepository.findByIdAndClinicaId("conta-123", TEST_CLINICA_ID))
-                .thenReturn(Optional.of(contaPendente));
-        when(contaReceberRepository.save(any(ContaReceber.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        ContaReceber resultado = contaReceberService.registrarPagamento("conta-123", 500.0);
-
-        assertEquals(500.0, resultado.getValorPago());
-        assertEquals(StatusFinanceiroEnum.PAGO, resultado.getStatus());
-        assertEquals(FusoBrasil.hoje(), resultado.getDataPagamento());
-        verify(contaReceberRepository, times(1)).save(any(ContaReceber.class));
+    void criar_Parcelado_DuzentosEmTres_UltimaParcelaDescontaOCentavoQueSobra() {
+        assertArrayEquals(new double[]{66.67, 66.67, 66.66}, valoresDasParcelasReceber(200.0, 3));
     }
 
-    // 01:30 UTC de 24/10 ainda é 22:30 de 23/10 em São Paulo: a JVM da VPS (UTC) não pode empurrar o pagamento para o dia seguinte.
-    private static final Clock NOITE_EM_SP_JA_DIA_SEGUINTE_EM_UTC =
-            Clock.fixed(Instant.parse("2026-10-24T01:30:00Z"), ZoneOffset.UTC);
-
-    @Test
-    void registrarPagamento_Total_DataPagamentoEODiaDeSaoPauloEMesmoComJvmJaNoDiaSeguinte() {
-        ReflectionTestUtils.setField(contaReceberService, "relogio", NOITE_EM_SP_JA_DIA_SEGUINTE_EM_UTC);
-        when(contaReceberRepository.findByIdAndClinicaId("conta-123", TEST_CLINICA_ID))
-                .thenReturn(Optional.of(contaPendente));
+    private double[] valoresDasParcelasReceber(double total, int parcelas) {
+        when(pacienteRepository.findByIdAndClinicaId("paciente-123", TEST_CLINICA_ID))
+                .thenReturn(Optional.of(pacienteAtivo));
         when(contaReceberRepository.save(any(ContaReceber.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        contaPendente.setTipoPagamento(TipoPagamentoProcedimentoEnum.PARCELADO);
+        contaPendente.setNumeroParcelas(parcelas);
+        contaPendente.setValorTotal(total);
 
-        ContaReceber resultado = contaReceberService.registrarPagamento("conta-123", 500.0);
+        contaReceberService.criar(contaPendente);
 
-        assertEquals(LocalDate.of(2026, 10, 23), resultado.getDataPagamento());
-    }
-
-    @Test
-    void registrarPagamento_UltimoDiaDoMesAs22h_NaoCaiNoMesSeguinte() {
-        ReflectionTestUtils.setField(contaReceberService, "relogio",
-                Clock.fixed(Instant.parse("2026-11-01T01:00:00Z"), ZoneOffset.UTC));
-        when(contaReceberRepository.findByIdAndClinicaId("conta-123", TEST_CLINICA_ID))
-                .thenReturn(Optional.of(contaPendente));
-        when(contaReceberRepository.save(any(ContaReceber.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        ContaReceber resultado = contaReceberService.registrarPagamento("conta-123", 500.0);
-
-        assertEquals(LocalDate.of(2026, 10, 31), resultado.getDataPagamento());
-    }
-
-    @Test
-    void atualizar_MarcandoComoPago_DataPagamentoEODiaDeSaoPaulo() {
-        ReflectionTestUtils.setField(contaReceberService, "relogio", NOITE_EM_SP_JA_DIA_SEGUINTE_EM_UTC);
-        when(contaReceberRepository.findByIdAndClinicaId("conta-123", TEST_CLINICA_ID))
-                .thenReturn(Optional.of(contaPendente));
-        when(contaReceberRepository.save(any(ContaReceber.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-        ContaReceber dados = ContaReceber.builder()
-                .descricao("Consulta de Canal")
-                .valorTotal(500.0)
-                .formaPagamento(FormaPagamentoEnum.PIX)
-                .dataVencimento(contaPendente.getDataVencimento())
-                .status(StatusFinanceiroEnum.PAGO)
-                .build();
-
-        ContaReceber resultado = contaReceberService.atualizar("conta-123", dados);
-
-        assertEquals(StatusFinanceiroEnum.PAGO, resultado.getStatus());
-        assertEquals(LocalDate.of(2026, 10, 23), resultado.getDataPagamento());
-        assertEquals(500.0, resultado.getValorPago());
-    }
-
-    @Test
-    void registrarPagamento_Parcial_NaoDefineDataPagamento() {
-        ReflectionTestUtils.setField(contaReceberService, "relogio", NOITE_EM_SP_JA_DIA_SEGUINTE_EM_UTC);
-        when(contaReceberRepository.findByIdAndClinicaId("conta-123", TEST_CLINICA_ID))
-                .thenReturn(Optional.of(contaPendente));
-        when(contaReceberRepository.save(any(ContaReceber.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        assertNull(contaReceberService.registrarPagamento("conta-123", 100.0).getDataPagamento());
+        ArgumentCaptor<ContaReceber> salvas = ArgumentCaptor.forClass(ContaReceber.class);
+        verify(contaReceberRepository, times(parcelas)).save(salvas.capture());
+        for (int i = 0; i < parcelas; i++) {
+            assertEquals(i + 1, salvas.getAllValues().get(i).getParcelaAtual());
+        }
+        return salvas.getAllValues().stream().mapToDouble(ContaReceber::getValorTotal).toArray();
     }
 }

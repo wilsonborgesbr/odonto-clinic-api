@@ -357,6 +357,8 @@ class VinculoEntreClinicasIntegracaoTest {
                 .distinct()
                 .flatMap(c -> Arrays.stream(c.getDeclaredFields())
                         .filter(f -> f.getName().endsWith("Id") && !f.getName().equals("clinicaId"))
+                        // @JsonIgnore: o cliente não consegue enviar, então não vira vínculo vindo da requisição
+                        .filter(f -> !f.isAnnotationPresent(com.fasterxml.jackson.annotation.JsonIgnore.class))
                         .map(f -> c.getSimpleName() + "." + f.getName()))
                 .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(VINCULOS.stream().map(Vinculo::nome).collect(Collectors.toCollection(TreeSet::new)), encontrados,
