@@ -119,7 +119,7 @@ class CaixaFinanceiroIntegracaoTest extends AssinaturaTestBase {
             NovaCobranca n = i.getArgument(1);
             String id = "pay_" + UUID.randomUUID().toString().substring(0, 12);
             return new AsaasClinicaClient.Cobranca(id, "PENDING", n.billingType(), n.valor(), null, n.vencimento(),
-                    "https://www.asaas.com/i/" + id, null, n.externalReference(), false, null);
+                    "https://www.asaas.com/i/" + id, null, n.externalReference(), false, null, null, null);
         });
         when(asaasClinica.pixQrCode(any(), anyString())).thenReturn(new AsaasClinicaClient.PixQrCode("iVBORw0KGgo=", "000201", null));
         when(asaasClinica.buscarCobrancasPorReferencia(any(), anyString())).thenReturn(List.of());

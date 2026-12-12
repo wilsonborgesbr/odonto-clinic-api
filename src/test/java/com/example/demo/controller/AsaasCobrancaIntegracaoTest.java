@@ -113,7 +113,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
             NovaCobranca n = i.getArgument(1);
             String id = "pay_" + (++pagamentos) + "_" + UUID.randomUUID().toString().substring(0, 8);
             return new AsaasClinicaClient.Cobranca(id, "PENDING", n.billingType(), n.valor(), null, n.vencimento(),
-                    "https://www.asaas.com/i/" + id, "https://www.asaas.com/b/pdf/" + id, n.externalReference(), false, null);
+                    "https://www.asaas.com/i/" + id, "https://www.asaas.com/b/pdf/" + id, n.externalReference(), false, null, null, null);
         });
         when(asaasClinica.pixQrCode(any(), anyString())).thenReturn(
                 new AsaasClinicaClient.PixQrCode("iVBORw0KGgo=", "00020101021226820014br.gov.bcb.pix", null));
@@ -464,7 +464,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
 
         when(asaasClinica.buscarCobrancasPorReferencia(any(), eq(conta.getId()))).thenReturn(List.of(new AsaasClinicaClient.Cobranca(
                 "pay_orfa", "PENDING", "PIX", new BigDecimal("120.00"), null, conta.getDataVencimento(),
-                "https://www.asaas.com/i/pay_orfa", null, conta.getId(), false, null)));
+                "https://www.asaas.com/i/pay_orfa", null, conta.getId(), false, null, null, null)));
         JsonNode j = json(gerar(dono, conta.getId(), "PIX"));
 
         assertEquals("PENDENTE", j.get("status").asString());
@@ -482,7 +482,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
 
         when(asaasClinica.buscarCobrancasPorReferencia(any(), eq(conta.getId()))).thenReturn(List.of(new AsaasClinicaClient.Cobranca(
                 "pay_orfa_paga", "RECEIVED", "PIX", new BigDecimal("200.00"), new BigDecimal("198.01"), conta.getDataVencimento(),
-                "https://www.asaas.com/i/pay_orfa_paga", null, conta.getId(), false, LocalDate.of(2026, 12, 3))));
+                "https://www.asaas.com/i/pay_orfa_paga", null, conta.getId(), false, LocalDate.of(2026, 12, 3), null, null)));
         JsonNode j = json(gerar(dono, conta.getId(), "PIX"));
 
         assertEquals("RECEBIDA", j.get("status").asString());
@@ -508,7 +508,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
 
         when(asaasClinica.buscarCobrancasPorReferencia(any(), eq(conta.getId()))).thenReturn(List.of(new AsaasClinicaClient.Cobranca(
                 "pay_orfa_dup", "CONFIRMED", "PIX", new BigDecimal("100.00"), null, conta.getDataVencimento(),
-                null, null, conta.getId(), false, LocalDate.of(2026, 12, 3))));
+                null, null, conta.getId(), false, LocalDate.of(2026, 12, 3), null, null)));
         MockHttpServletResponse r = gerar(dono, conta.getId(), "PIX");
 
         assertEquals(400, r.getStatus(), "conta já paga: não gera cobrança");
@@ -527,11 +527,11 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
         gerar(dono, conta.getId(), "PIX");
 
         org.mockito.Mockito.doReturn(new AsaasClinicaClient.Cobranca("pay_nova", "PENDING", "PIX",
-                new BigDecimal("100.00"), null, conta.getDataVencimento(), null, null, conta.getId(), false, null))
+                new BigDecimal("100.00"), null, conta.getDataVencimento(), null, null, conta.getId(), false, null, null, null))
                 .when(asaasClinica).criarCobranca(any(), any());
         when(asaasClinica.buscarCobrancasPorReferencia(any(), eq(conta.getId()))).thenReturn(List.of(new AsaasClinicaClient.Cobranca(
                 "pay_estornada", "REFUNDED", "PIX", new BigDecimal("100.00"), null, conta.getDataVencimento(), null, null,
-                conta.getId(), false, LocalDate.of(2026, 12, 1))));
+                conta.getId(), false, LocalDate.of(2026, 12, 1), null, null)));
 
         assertEquals("PENDENTE", json(gerar(dono, conta.getId(), "PIX")).get("status").asString());
         assertEquals("pay_nova", cobrancaDaConta(conta).getAsaasPaymentId());

@@ -95,8 +95,26 @@ class AsaasClinicaClientCobrancaTest {
                 LocalDate.of(2026, 12, 20), "Atendimento odontológico", "conta_1"));
 
         assertEquals(new AsaasClinicaClient.Cobranca("pay_1", "PENDING", "PIX", new BigDecimal("200.5"), new BigDecimal("198.51"),
-                LocalDate.of(2026, 12, 20), "https://www.asaas.com/i/pay_1", null, "conta_1", false, null), c);
+                LocalDate.of(2026, 12, 20), "https://www.asaas.com/i/pay_1", null, "conta_1", false, null, null, null), c);
         servidor.verify();
+    }
+
+    @Test
+    void cobranca_LeAPrevisaoDoCreditoESomaSoOsEstornosConcluidos() {
+        tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+        AsaasClinicaClient.Cobranca c = AsaasClinicaClient.cobranca(json.readTree("{\"id\":\"pay_1\","
+                + "\"estimatedCreditDate\":\"2027-01-06\",\"refunds\":[{\"status\":\"DONE\",\"value\":10.50},"
+                + "{\"status\":\"PENDING\",\"value\":7},{\"status\":\"DONE\",\"value\":2},"
+                + "{\"status\":\"CANCELLED\",\"value\":3},{\"status\":\"DONE\"}]}"));
+        assertEquals(LocalDate.of(2027, 1, 6), c.creditoPrevistoEm());
+        assertEquals(0, new BigDecimal("12.50").compareTo(c.valorDevolvido()));
+
+        for (String refunds : List.of("null", "[]", "[{\"status\":\"PENDING\",\"value\":7}]")) {
+            AsaasClinicaClient.Cobranca sem = AsaasClinicaClient.cobranca(
+                    json.readTree("{\"id\":\"pay_1\",\"refunds\":" + refunds + "}"));
+            org.junit.jupiter.api.Assertions.assertNull(sem.valorDevolvido());
+            org.junit.jupiter.api.Assertions.assertNull(sem.creditoPrevistoEm());
+        }
     }
 
     @Test

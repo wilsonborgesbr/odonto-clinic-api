@@ -402,6 +402,64 @@ class AsaasFinanceiroIntegracaoTest extends AssinaturaTestBase {
         assertEquals("ATIVO", j.get("syncStatus").asString());
     }
 
+    // ───────────── eventos do webhook ─────────────
+
+    private static final List<String> EVENTOS_DO_CARTAO = List.of("PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS",
+            "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL");
+
+    private void esperarEventosGravados() throws Exception {
+        for (int i = 0; i < 100 && documento(clinica).get("webhookEventos") == null; i++) {
+            Thread.sleep(50);
+        }
+        assertTrue(documento(clinica).getList("webhookEventos", String.class).containsAll(EVENTOS_DO_CARTAO));
+    }
+
+    @Test
+    void conexaoNova_AssinaOsEventosDoCartao_ENaoAtualizaDeNovo() throws Exception {
+        assertEquals(200, conectar(dono, CHAVE_ASAAS).getStatus());
+        ArgumentCaptor<AsaasClinicaClient.NovoWebhook> webhook = ArgumentCaptor.forClass(AsaasClinicaClient.NovoWebhook.class);
+        verify(asaasClinica).criarWebhook(any(), webhook.capture());
+        assertTrue(webhook.getValue().eventos().containsAll(EVENTOS_DO_CARTAO));
+        esperarEventosGravados();
+        assertEquals(200, get(STATUS, dono).getStatus());
+        Thread.sleep(300);
+        verify(asaasClinica, never()).atualizarEventosWebhook(any(), any(), any(), any());
+
+        assertEquals(200, chamar(HttpMethod.POST, DESCONECTAR, dono, null).getStatus());
+        assertFalse(documento(clinica).containsKey("webhookEventos"));
+    }
+
+    /** Clínica conectada antes do cartão: o webhook dela no Asaas não assina o chargeback, e ele nunca chegaria. */
+    @Test
+    void conexaoAntiga_OStatusAtualizaOsEventosUmaVez_MantendoOToken_ETentaDeNovoSeFalhar(CapturedOutput saida) throws Exception {
+        int inicioDaSaida = saida.getAll().length();
+        assertEquals(200, conectar(dono, CHAVE_ASAAS).getStatus());
+        ArgumentCaptor<AsaasClinicaClient.NovoWebhook> webhook = ArgumentCaptor.forClass(AsaasClinicaClient.NovoWebhook.class);
+        verify(asaasClinica).criarWebhook(any(), webhook.capture());
+        String token = webhook.getValue().authToken();
+        mongoTemplate.updateFirst(Query.query(Criteria.where("clinicaId").is(clinica.getId())),
+                new org.springframework.data.mongodb.core.query.Update().unset("webhookEventos"), "asaas_financeiro_conexoes");
+
+        doThrow(new AsaasClinicaApiException(400, "invalid " + token)).doNothing()
+                .when(asaasClinica).atualizarEventosWebhook(any(), any(), any(), any());
+        assertTrue(json(get(STATUS, dono)).get("asaasRespondeu").asBoolean(), "a falha não aparece para a clínica");
+        verify(asaasClinica, org.mockito.Mockito.timeout(3000)).atualizarEventosWebhook(any(), any(), any(), any());
+        Thread.sleep(300);
+        assertNull(documento(clinica).get("webhookEventos"));
+
+        assertEquals("ATIVO", json(get(STATUS, dono)).get("syncStatus").asString());
+        esperarEventosGravados();
+        ArgumentCaptor<List<String>> eventos = ArgumentCaptor.captor();
+        verify(asaasClinica, org.mockito.Mockito.times(2))
+                .atualizarEventosWebhook(eq(acessoEsperado()), eq("wh_1"), eq(token), eventos.capture());
+        assertTrue(eventos.getValue().containsAll(EVENTOS_DO_CARTAO) && eventos.getValue().contains("PAYMENT_RECEIVED"));
+
+        assertEquals(200, get(STATUS, dono).getStatus());
+        Thread.sleep(300);
+        verify(asaasClinica, org.mockito.Mockito.times(2)).atualizarEventosWebhook(any(), any(), any(), any());
+        assertFalse(saida.getAll().substring(inicioDaSaida).contains(token), "o token nunca vai para o log, nem no erro do Asaas");
+    }
+
     // ───────────── desconectar ─────────────
 
     @Test

@@ -116,6 +116,21 @@ class AsaasClinicaClientTest {
     }
 
     @Test
+    void atualizarEventosWebhook_SoOsEventosEOMesmoToken() {
+        String token = "a".repeat(64);
+        servidor.expect(requestTo(PROD + "/webhooks/wh_9"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(header("access_token", CLINICA_A.apiKey()))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$.authToken").value(token))
+                .andExpect(jsonPath("$.events.length()").value(2))
+                .andExpect(jsonPath("$.events[1]").value("PAYMENT_CHARGEBACK_REQUESTED"))
+                .andRespond(withSuccess("{\"id\":\"wh_9\",\"hasAuthToken\":true}", MediaType.APPLICATION_JSON));
+        client.atualizarEventosWebhook(CLINICA_A, "wh_9", token, List.of("PAYMENT_RECEIVED", "PAYMENT_CHARGEBACK_REQUESTED"));
+        servidor.verify();
+    }
+
+    @Test
     void removerWebhook() {
         servidor.expect(requestTo(SANDBOX + "/webhooks/wh_9"))
                 .andExpect(method(HttpMethod.DELETE))
