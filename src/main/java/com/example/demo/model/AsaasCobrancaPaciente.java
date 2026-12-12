@@ -48,6 +48,8 @@ public class AsaasCobrancaPaciente {
     private BigDecimal taxaAsaas;
     private LocalDate vencimento;
     private LocalDate pagoEm;
+    /** Dia em que o Asaas prevê liberar o dinheiro (cartão: cerca de 32 dias). Só enquanto CONFIRMADA; recebeu, fica nulo. */
+    private LocalDate creditoPrevistoEm;
     private String invoiceUrl;
     private String bankSlipUrl;
     /** Quanto este pagamento somou na conta a receber (para desfazer no estorno). */
@@ -59,6 +61,8 @@ public class AsaasCobrancaPaciente {
     private Boolean pagamentoEmDuplicidade;
     /** Parte do pagamento que não coube no saldo da conta (a devolver ao paciente). */
     private BigDecimal valorExcedente;
+    /** Total já devolvido ao paciente em estornos parciais. */
+    private BigDecimal valorDevolvido;
     /** Cancelada no Asaas pelo Bokka porque a conta foi recebida ou cancelada por fora do Asaas. */
     private Boolean canceladaPeloBokka;
     private String criadaPorUserId;

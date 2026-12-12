@@ -13,6 +13,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Conta Asaas da própria clínica (cobrança dos pacientes). Nada a ver com a assinatura do Bokka.
@@ -43,6 +44,9 @@ public class AsaasFinanceiroConexao {
     private String apiKeyUltimos4;
 
     private String webhookIdAsaas;
+
+    /** Eventos que o webhook desta clínica assina no Asaas; nulo nas conexões de antes deste campo. */
+    private List<String> webhookEventos;
 
     @ToString.Exclude
     private String webhookTokenEncrypted;

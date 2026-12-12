@@ -3,6 +3,9 @@ package com.example.demo.enums;
 /**
  * CRIANDO e INCERTA são internos: a reserva da conta enquanto o Asaas cria a cobrança, e a criação que caiu sem
  * resposta (o Asaas pode ter criado; a próxima tentativa procura antes de criar outra).
+ *
+ * <p>CONTESTADA é o chargeback do cartão em andamento: a baixa foi desfeita, mas, ao contrário de ESTORNADA, não é o fim.
+ * Se a clínica ganhar a disputa, a cobrança volta a CONFIRMADA ou RECEBIDA e a baixa é refeita.
  */
 public enum StatusCobrancaAsaasEnum {
     CRIANDO,
@@ -11,6 +14,7 @@ public enum StatusCobrancaAsaasEnum {
     VENCIDA,
     CONFIRMADA,
     RECEBIDA,
+    CONTESTADA,
     ESTORNADA,
     REMOVIDA;
 

@@ -35,8 +35,9 @@ import static com.example.demo.model.AsaasFinanceiroWebhookEvento.PROCESSANDO;
 /**
  * Eventos de cobrança da conta Asaas de cada clínica. Mesmo padrão do webhook da assinatura do Bokka, só que por
  * clínica: o índice único (clinicaId, eventId) barra a reentrega, e o estado da cobrança barra evento fora de ordem
- * (vencida depois de paga, confirmação depois do estorno). Só mexe em cobranças que o Bokka gerou; as criadas direto no
- * painel do Asaas ficam registradas e ignoradas (a conciliação é outra fase).
+ * (vencida depois de paga, confirmação depois do estorno). O Asaas entrega os eventos na ordem (webhook sequencial), e o
+ * chargeback conta com isso: pagamento confirmado depois de uma contestação é a disputa ganha. Só mexe em cobranças que
+ * o Bokka gerou; as criadas direto no painel do Asaas ficam registradas e ignoradas (a conciliação é outra fase).
  */
 @Service
 public class WebhookAsaasFinanceiroService {
@@ -50,6 +51,11 @@ public class WebhookAsaasFinanceiroService {
     static final String PAYMENT_OVERDUE = "PAYMENT_OVERDUE";
     static final String PAYMENT_REFUNDED = "PAYMENT_REFUNDED";
     static final String PAYMENT_DELETED = "PAYMENT_DELETED";
+    static final String PAYMENT_PARTIALLY_REFUNDED = "PAYMENT_PARTIALLY_REFUNDED";
+    static final String PAYMENT_REFUND_IN_PROGRESS = "PAYMENT_REFUND_IN_PROGRESS";
+    static final String PAYMENT_CHARGEBACK_REQUESTED = "PAYMENT_CHARGEBACK_REQUESTED";
+    static final String PAYMENT_CHARGEBACK_DISPUTE = "PAYMENT_CHARGEBACK_DISPUTE";
+    static final String PAYMENT_AWAITING_CHARGEBACK_REVERSAL = "PAYMENT_AWAITING_CHARGEBACK_REVERSAL";
     /** Eventos que não movem dinheiro; todo o resto (pago, estornado, chargeback...) invalida o saldo guardado. */
     static final Set<String> SEM_EFEITO_NO_SALDO = Set.of(PAYMENT_CREATED, PAYMENT_UPDATED, PAYMENT_OVERDUE, PAYMENT_DELETED);
 
@@ -69,16 +75,18 @@ public class WebhookAsaasFinanceiroService {
     private final BaixaContaReceberAsaas baixa;
     private final MongoTemplate mongoTemplate;
     private final SaldoAsaasService saldoAsaas;
+    private final CobrancaPacienteService cobrancaService;
     private Clock relogio = Clock.systemUTC();
 
     public WebhookAsaasFinanceiroService(AsaasFinanceiroWebhookEventoRepository eventos, AsaasCobrancaPacienteRepository cobrancas,
                                          BaixaContaReceberAsaas baixa, MongoTemplate mongoTemplate,
-                                         SaldoAsaasService saldoAsaas) {
+                                         SaldoAsaasService saldoAsaas, CobrancaPacienteService cobrancaService) {
         this.eventos = eventos;
         this.cobrancas = cobrancas;
         this.baixa = baixa;
         this.mongoTemplate = mongoTemplate;
         this.saldoAsaas = saldoAsaas;
+        this.cobrancaService = cobrancaService;
     }
 
     void usarRelogio(Clock relogio) {
@@ -188,6 +196,12 @@ public class WebhookAsaasFinanceiroService {
             case PAYMENT_CREATED, PAYMENT_UPDATED -> atualizada(c, p);
             case PAYMENT_OVERDUE -> vencida(c);
             case PAYMENT_CONFIRMED, PAYMENT_RECEIVED -> paga(c, p, PAYMENT_RECEIVED.equals(evento), AsaasClinicaClient.dataPagamento(payment));
+            // Disputa de chargeback ganha: pago de novo, com o dinheiro ainda a caminho (depois vem CONFIRMED ou RECEIVED)
+            case PAYMENT_AWAITING_CHARGEBACK_REVERSAL -> paga(c, p, false, AsaasClinicaClient.dataPagamento(payment));
+            case PAYMENT_CHARGEBACK_REQUESTED, PAYMENT_CHARGEBACK_DISPUTE -> contestada(c);
+            case PAYMENT_PARTIALLY_REFUNDED -> devolvidaEmParte(c, p);
+            // Ainda pode ser negado: a baixa só é desfeita no PAYMENT_REFUNDED
+            case PAYMENT_REFUND_IN_PROGRESS -> PROCESSADO;
             case PAYMENT_REFUNDED -> estornada(c);
             case PAYMENT_DELETED -> removida(c);
             default -> IGNORADO_EVENTO_NAO_TRATADO;
@@ -248,21 +262,71 @@ public class WebhookAsaasFinanceiroService {
             return IGNORADO_FORA_DE_ORDEM;
         }
         if (c.getStatus().paga()) {
-            // A baixa já foi feita por esta cobrança: RECEIVED depois de CONFIRMED só atualiza o status (e a taxa, se
-            // só chegou agora)
+            // A baixa já foi feita por esta cobrança: RECEIVED depois de CONFIRMED só atualiza o status e o que chegou
+            // agora (taxa, previsão do crédito, estorno parcial)
             boolean semTaxa = c.getTaxaAsaas() == null;
             baixa.completarTaxa(c, p);
+            boolean mudou = semTaxa && c.getTaxaAsaas() != null;
             if (recebida && c.getStatus() != StatusCobrancaAsaasEnum.RECEBIDA) {
                 c.mudarStatus(StatusCobrancaAsaasEnum.RECEBIDA);
-                salvar(c);
-            } else if (semTaxa && c.getTaxaAsaas() != null) {
+                mudou = true;
+            }
+            mudou |= baixa.atualizarCredito(c, p);
+            mudou |= baixa.registrarDevolucao(c, p);
+            if (mudou) {
                 salvar(c);
             }
             return PROCESSADO;
         }
+        boolean disputaGanha = c.getStatus() == StatusCobrancaAsaasEnum.CONTESTADA;
         LocalDate dia = pagoEm != null ? pagoEm : FusoBrasil.hoje(relogio);
         baixa.registrarPagamento(c, p, recebida, dia);
         salvar(c);
+        if (disputaGanha) {
+            log.info("Contestação da cobrança Asaas {} vencida pela clínica {}: baixa refeita.", c.getAsaasPaymentId(), c.getClinicaId());
+            // Cobrança nova gerada durante a disputa: o paciente não pode pagar a mesma conta duas vezes
+            cobrancaService.cancelarAbertaDaConta(c.getClinicaId(), c.getContaReceberId());
+        }
+        return PROCESSADO;
+    }
+
+    /**
+     * Chargeback: o paciente contestou a compra no cartão e o Asaas segura o dinheiro. A baixa é desfeita agora; perder a
+     * disputa traz PAYMENT_REFUNDED, ganhar traz a confirmação de novo.
+     */
+    private String contestada(AsaasCobrancaPaciente c) {
+        if (c.getStatus() == StatusCobrancaAsaasEnum.CONTESTADA) {
+            return PROCESSADO;
+        }
+        if (c.getStatus() == StatusCobrancaAsaasEnum.ESTORNADA) {
+            return IGNORADO_FORA_DE_ORDEM;
+        }
+        if (c.getValorBaixado() != null) {
+            baixa.estornar(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), c.getValorBaixado());
+        }
+        // Nada deste pagamento vale mais, nem o que havia a devolver; se a clínica ganhar, a baixa refaz tudo do zero
+        c.setValorBaixado(null);
+        c.setValorExcedente(null);
+        c.setPagamentoEmDuplicidade(null);
+        c.setValorDevolvido(null);
+        c.setCreditoPrevistoEm(null);
+        c.mudarStatus(StatusCobrancaAsaasEnum.CONTESTADA);
+        salvar(c);
+        log.warn("Cobrança Asaas {} contestada no cartão (chargeback) na clínica {}.", c.getAsaasPaymentId(), c.getClinicaId());
+        return PROCESSADO;
+    }
+
+    private String devolvidaEmParte(AsaasCobrancaPaciente c, Cobranca p) {
+        if (!c.getStatus().paga()) {
+            return IGNORADO_FORA_DE_ORDEM;
+        }
+        if (p.valorDevolvido() == null) {
+            log.warn("Estorno parcial da cobrança Asaas {} na clínica {} sem nenhum estorno concluído no evento.",
+                    c.getAsaasPaymentId(), c.getClinicaId());
+        }
+        if (baixa.registrarDevolucao(c, p)) {
+            salvar(c);
+        }
         return PROCESSADO;
     }
 
@@ -273,6 +337,11 @@ public class WebhookAsaasFinanceiroService {
         if (c.getValorBaixado() != null) {
             baixa.estornar(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), c.getValorBaixado());
         }
+        // Tudo voltou ao paciente, inclusive o excedente: não sobra nada a devolver
+        c.setValorBaixado(null);
+        c.setValorExcedente(null);
+        c.setPagamentoEmDuplicidade(null);
+        c.setCreditoPrevistoEm(null);
         c.mudarStatus(StatusCobrancaAsaasEnum.ESTORNADA);
         salvar(c);
         return PROCESSADO;

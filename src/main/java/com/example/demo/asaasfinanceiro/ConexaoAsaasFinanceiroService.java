@@ -72,7 +72,9 @@ public class ConexaoAsaasFinanceiroService {
     static final String NOME_WEBHOOK = "Bokka";
     /** Só cobranças por enquanto; os eventos de nota fiscal entram quando a NFS-e for implementada. */
     static final List<String> EVENTOS_WEBHOOK = List.of("PAYMENT_CREATED", "PAYMENT_UPDATED", "PAYMENT_CONFIRMED",
-            "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED", "PAYMENT_DELETED");
+            "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED", "PAYMENT_DELETED",
+            "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_CHARGEBACK_REQUESTED",
+            "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL");
 
     private record Consulta<T>(T dados, AsaasClinicaApiException erro) {
         boolean ok() { return erro == null; }
@@ -147,6 +149,10 @@ public class ConexaoAsaasFinanceiroService {
                 return resposta(repository.findByClinicaId(user.getClinicaId()).orElse(null), false, null);
             }
         }
+        // Depois do save: a gravação da conexão inteira não pode apagar a lista de eventos recém-atualizada
+        if (status.ok()) {
+            atualizarEventosDoWebhook(c, acesso);
+        }
         String aviso = c.getSyncStatus() == SyncStatusAsaasEnum.ERRO_AUTH ? AVISO_CHAVE_RECUSADA : null;
         return resposta(c, status.ok(), aviso);
     }
@@ -217,6 +223,7 @@ public class ConexaoAsaasFinanceiroService {
             c.setApiKeyUltimos4(apiKey.substring(apiKey.length() - 4));
             c.setWebhookIdAsaas(webhookId);
             c.setWebhookTokenEncrypted(cripto.cifrar(clinicaId, CAMPO_WEBHOOK_TOKEN, token));
+            c.setWebhookEventos(EVENTOS_WEBHOOK);
             c.setContaNome(dados.dados().nome());
             c.setContaStatusKyc(status.dados().geral());
             c.setMunicipioIntegrado(municipioIntegrado(municipio));
@@ -301,6 +308,7 @@ public class ConexaoAsaasFinanceiroService {
         LocalDateTime agora = LocalDateTime.now();
         mongoTemplate.updateFirst(Query.query(Criteria.where("clinicaId").is(clinicaId)),
                 new Update().unset("apiKeyEncrypted").unset("webhookTokenEncrypted").unset("webhookIdAsaas")
+                        .unset("webhookEventos")
                         .set("syncStatus", SyncStatusAsaasEnum.DESCONECTADO)
                         .set("desconectadoPorUserId", user.getId())
                         .set("desconectadoEm", agora)
@@ -363,6 +371,49 @@ public class ConexaoAsaasFinanceiroService {
     }
 
     // ───────────── webhook ─────────────
+
+    /** Para quem vai gerar cobrança: garante, sem esperar, que o webhook da clínica assina todos os eventos tratados. */
+    public void atualizarEventosDoWebhook(String clinicaId) {
+        AsaasFinanceiroConexao c = repository.findByClinicaId(clinicaId).orElse(null);
+        Acesso acesso = c == null || !c.conectada() || eventosEmDia(c) ? null : acesso(c);
+        if (acesso != null) {
+            atualizarEventosDoWebhook(c, acesso);
+        }
+    }
+
+    /**
+     * Clínica conectada antes de o Bokka tratar um evento novo: o webhook dela no Asaas não o assina, e ele nunca
+     * chegaria. Em segundo plano; se falhar, a próxima consulta de status ou cobrança tenta de novo.
+     */
+    private void atualizarEventosDoWebhook(AsaasFinanceiroConexao c, Acesso acesso) {
+        if (eventosEmDia(c)) {
+            return;
+        }
+        String clinicaId = c.getClinicaId();
+        String webhookId = c.getWebhookIdAsaas();
+        String tokenCifrado = c.getWebhookTokenEncrypted();
+        disparar(() -> {
+            try {
+                client.atualizarEventosWebhook(acesso, webhookId, cripto.decifrar(clinicaId, CAMPO_WEBHOOK_TOKEN, tokenCifrado),
+                        EVENTOS_WEBHOOK);
+                // Só se ainda for o mesmo webhook (a clínica pode ter desconectado ou trocado de conta no meio)
+                mongoTemplate.updateFirst(Query.query(Criteria.where("clinicaId").is(clinicaId).and("webhookIdAsaas").is(webhookId)),
+                        new Update().set("webhookEventos", EVENTOS_WEBHOOK), AsaasFinanceiroConexao.class);
+                log.info("Eventos do webhook Asaas da clínica {} atualizados.", clinicaId);
+            } catch (AsaasClinicaApiException e) {
+                // Só o status: a mensagem de recusa poderia repetir o que foi enviado, e o token vai no corpo
+                log.warn("Eventos do webhook Asaas da clínica {} não atualizados: HTTP {}", clinicaId, e.status());
+            } catch (RuntimeException e) {
+                log.warn("Eventos do webhook Asaas da clínica {} não atualizados: {}", clinicaId, e.getClass().getSimpleName());
+            }
+            return null;
+        });
+    }
+
+    private static boolean eventosEmDia(AsaasFinanceiroConexao c) {
+        return c.getWebhookIdAsaas() == null || c.getWebhookTokenEncrypted() == null
+                || (c.getWebhookEventos() != null && c.getWebhookEventos().containsAll(EVENTOS_WEBHOOK));
+    }
 
     public boolean webhookDisponivel() {
         return cripto.disponivel();

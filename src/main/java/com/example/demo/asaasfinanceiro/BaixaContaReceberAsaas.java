@@ -23,13 +23,16 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
  * Único ponto em que o Asaas mexe na conta a receber, e só nas contas que têm cobrança Asaas. As marcas
  * {@code asaasPagamentosBaixados}/{@code asaasPagamentosEstornados} fazem a mesma baixa ou o mesmo estorno nunca contar
- * duas vezes quando o Asaas reenvia o evento. A baixa nunca soma além do saldo: se a conta já foi recebida por fora (no
- * todo ou em parte), o que sobra fica na cobrança como excedente, com o alerta de duplicidade.
+ * duas vezes quando o Asaas reenvia o evento. Um pagamento está sempre em uma das duas, nunca nas duas: a disputa de
+ * chargeback ganha refaz a baixa de um pagamento desfeito, e ele pode ser desfeito de novo depois. A baixa nunca soma
+ * além do saldo: se a conta já foi recebida por fora (no todo ou em parte), o que sobra fica na cobrança como excedente,
+ * com o alerta de duplicidade.
  */
 @Component
 public class BaixaContaReceberAsaas {
@@ -75,7 +78,8 @@ public class BaixaContaReceberAsaas {
     public Resultado registrarPagamento(AsaasCobrancaPaciente c, AsaasClinicaClient.Cobranca p, boolean recebida, LocalDate dia) {
         BigDecimal valor = p.valor() != null ? p.valor() : c.getValor();
         Baixa b = valor == null ? Baixa.semConta()
-                : baixar(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), valor, p.valorLiquido(), dia, forma(p, c));
+                : baixar(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), valor, p.valorLiquido(), dia, forma(p, c),
+                        credito(p, recebida), recebida);
         if (b.resultado() == Resultado.BAIXADA) {
             c.setValorBaixado(b.aplicado());
             if (b.excedente().signum() > 0) {
@@ -101,11 +105,13 @@ public class BaixaContaReceberAsaas {
             c.setValorLiquido(p.valorLiquido());
             c.setTaxaAsaas(taxa);
         }
+        c.setCreditoPrevistoEm(credito(p, recebida));
+        registrarDevolucao(c, p);
         return b.resultado();
     }
 
     public Baixa baixar(String clinicaId, String contaId, String paymentId, BigDecimal valor, BigDecimal valorLiquido,
-                        LocalDate pagoEm, FormaPagamentoEnum forma) {
+                        LocalDate pagoEm, FormaPagamentoEnum forma, LocalDate creditoPrevistoEm, boolean recebida) {
         for (int tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
             ContaReceber conta = mongoTemplate.findOne(daClinica(clinicaId, contaId), ContaReceber.class);
             if (conta == null) {
@@ -114,6 +120,9 @@ public class BaixaContaReceberAsaas {
             if (conta.getAsaasPagamentosBaixados() != null && conta.getAsaasPagamentosBaixados().contains(paymentId)) {
                 Baixa b = jaBaixada(conta, paymentId, valor, pagoEm);
                 completarTaxa(clinicaId, contaId, paymentId, valor, valorLiquido);
+                if (creditoPrevistoEm != null || recebida) {
+                    gravarCredito(clinicaId, contaId, paymentId, creditoPrevistoEm);
+                }
                 return b;
             }
             BigDecimal saldo = RecebimentosContaReceber.saldo(conta);
@@ -130,13 +139,14 @@ public class BaixaContaReceberAsaas {
                     .forma(forma)
                     .formaPrevista(conta.getFormaPagamento())
                     .data(pagoEm)
+                    .creditoPrevistoEm(creditoPrevistoEm)
                     .origem(OrigemRecebimentoEnum.ASAAS)
                     .registradoPorNome(RESPONSAVEL)
                     .asaasPaymentId(paymentId)
                     .registradoEm(LocalDateTime.now())
                     .build();
             if (recebimentos.somar(conta, aplicado, r, pagoEm, Criteria.where(BAIXADOS).ne(paymentId),
-                    new Update().addToSet(BAIXADOS, paymentId))) {
+                    new Update().addToSet(BAIXADOS, paymentId).pull(ESTORNADOS, paymentId))) {
                 return new Baixa(Resultado.BAIXADA, aplicado, valor.subtract(aplicado));
             }
         }
@@ -150,7 +160,7 @@ public class BaixaContaReceberAsaas {
      */
     private Baixa jaBaixada(ContaReceber conta, String paymentId, BigDecimal valor, LocalDate pagoEm) {
         BigDecimal aplicado = conta.getRecebimentos() == null ? valor : conta.getRecebimentos().stream()
-                .filter(r -> paymentId.equals(r.getAsaasPaymentId()) && r.getValor() != null)
+                .filter(r -> paymentId.equals(r.getAsaasPaymentId()) && r.getEstornadoEm() == null && r.getValor() != null)
                 .map(r -> RecebimentosContaReceber.dinheiro(r.getValor()))
                 .findFirst().orElse(valor);
         // Marca gravada sem a quitação (baixa antiga em dois passos): quita agora
@@ -176,7 +186,7 @@ public class BaixaContaReceberAsaas {
         mongoTemplate.updateFirst(daClinica(clinicaId, contaId)
                         .addCriteria(Criteria.where("recebimentos").elemMatch(
                                 Criteria.where("asaasPaymentId").is(paymentId).and("estornadoEm").is(null))),
-                new Update().set("recebimentos.$.estornadoEm", LocalDateTime.now()),
+                new Update().set("recebimentos.$.estornadoEm", LocalDateTime.now()).unset("recebimentos.$.creditoPrevistoEm"),
                 ContaReceber.class);
         // Conta mexida à mão depois da baixa: o estorno nunca deixa o valor pago negativo
         mongoTemplate.updateFirst(daClinica(clinicaId, contaId).addCriteria(Criteria.where("valorPago").lt(0.0)),
@@ -219,7 +229,8 @@ public class BaixaContaReceberAsaas {
         }
         ContaReceber conta = mongoTemplate.findOne(daClinica(clinicaId, contaId), ContaReceber.class);
         Recebimento semTaxa = conta == null || conta.getRecebimentos() == null ? null : conta.getRecebimentos().stream()
-                .filter(r -> paymentId.equals(r.getAsaasPaymentId()) && r.getValorLiquido() == null && r.getValor() != null)
+                .filter(r -> paymentId.equals(r.getAsaasPaymentId()) && r.getEstornadoEm() == null
+                        && r.getValorLiquido() == null && r.getValor() != null)
                 .findFirst().orElse(null);
         if (semTaxa == null) {
             return;
@@ -233,6 +244,110 @@ public class BaixaContaReceberAsaas {
                 ContaReceber.class).getModifiedCount() > 0) {
             versoes.mudou(clinicaId);
         }
+    }
+
+    /**
+     * Estorno parcial já concluído no Asaas: o que foi devolvido sai primeiro do excedente (dinheiro que nem era da conta)
+     * e só o resto sai da conta, que volta a PENDENTE se deixar de estar coberta. O Asaas manda o total devolvido até
+     * agora, então o mesmo estorno em outro evento não desconta de novo. Devolve true se a cobrança mudou.
+     */
+    public boolean registrarDevolucao(AsaasCobrancaPaciente c, AsaasClinicaClient.Cobranca p) {
+        if (p.valorDevolvido() == null || c.getValor() == null || !c.getStatus().paga()) {
+            return false;
+        }
+        BigDecimal total = p.valorDevolvido().min(c.getValor());
+        BigDecimal novo = total.subtract(ouZero(c.getValorDevolvido()));
+        if (novo.signum() <= 0) {
+            return false;
+        }
+        BigDecimal excedente = ouZero(c.getValorExcedente());
+        BigDecimal doExcedente = novo.min(excedente);
+        BigDecimal daConta = novo.subtract(doExcedente);
+        if (daConta.signum() > 0 && c.getValorBaixado() != null) {
+            BigDecimal fica = c.getValorBaixado().subtract(daConta).max(BigDecimal.ZERO);
+            reduzirRecebimento(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), fica);
+            c.setValorBaixado(fica);
+        }
+        if (doExcedente.signum() > 0) {
+            BigDecimal sobra = excedente.subtract(doExcedente);
+            c.setValorExcedente(sobra.signum() > 0 ? sobra : null);
+            c.setPagamentoEmDuplicidade(sobra.signum() > 0);
+        }
+        c.setValorDevolvido(total);
+        return true;
+    }
+
+    /** Deixa o recebimento deste pagamento valendo {@code fica}. Já reduzido (evento retomado): não mexe. */
+    private void reduzirRecebimento(String clinicaId, String contaId, String paymentId, BigDecimal fica) {
+        for (int tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+            ContaReceber conta = mongoTemplate.findOne(daClinica(clinicaId, contaId), ContaReceber.class);
+            Recebimento r = conta == null || conta.getRecebimentos() == null ? null : conta.getRecebimentos().stream()
+                    .filter(x -> paymentId.equals(x.getAsaasPaymentId()) && x.getEstornadoEm() == null && x.getValor() != null)
+                    .findFirst().orElse(null);
+            BigDecimal sai = r == null ? BigDecimal.ZERO : RecebimentosContaReceber.dinheiro(r.getValor()).subtract(fica);
+            if (sai.signum() <= 0) {
+                return;
+            }
+            BigDecimal pago = RecebimentosContaReceber.dinheiro(conta.getValorPago()).subtract(sai).max(BigDecimal.ZERO);
+            Update u = new Update().set("valorPago", pago.doubleValue())
+                    .set("recebimentos.$.valor", fica.doubleValue())
+                    .set("recebimentos.$.valorDevolvido", RecebimentosContaReceber.dinheiro(r.getValorDevolvido()).add(sai).doubleValue())
+                    .set("updatedAt", LocalDateTime.now());
+            if (r.getTaxaAsaas() != null) {
+                // O Asaas não devolve a taxa no estorno
+                u.set("recebimentos.$.valorLiquido", liquido(fica, RecebimentosContaReceber.dinheiro(r.getTaxaAsaas())).doubleValue());
+            }
+            if (conta.getStatus() == StatusFinanceiroEnum.PAGO && conta.getValorTotal() != null
+                    && RecebimentosContaReceber.dinheiro(conta.getValorTotal()).subtract(pago)
+                    .compareTo(RecebimentosContaReceber.CENTAVO) >= 0) {
+                u.set("status", StatusFinanceiroEnum.PENDENTE).unset("dataPagamento");
+            }
+            if (mongoTemplate.updateFirst(RecebimentosContaReceber.comoFoiLida(conta).addCriteria(
+                    Criteria.where("recebimentos").elemMatch(Criteria.where("id").is(r.getId())
+                            .and("valor").is(r.getValor()).and("estornadoEm").is(null))), u, ContaReceber.class).getModifiedCount() > 0) {
+                versoes.mudou(clinicaId);
+                return;
+            }
+        }
+        throw new OptimisticLockingFailureException("Conta a receber " + contaId + " alterada durante o estorno parcial do Asaas.");
+    }
+
+    /**
+     * Quando o dinheiro de um pagamento já baixado cai: a previsão pode chegar ou mudar num evento seguinte, e deixa de
+     * existir quando ele é recebido. Devolve true se a cobrança mudou.
+     */
+    public boolean atualizarCredito(AsaasCobrancaPaciente c, AsaasClinicaClient.Cobranca p) {
+        boolean recebida = c.getStatus() == StatusCobrancaAsaasEnum.RECEBIDA;
+        LocalDate credito = credito(p, recebida);
+        if (credito == null && !recebida) {
+            return false;
+        }
+        // Mesmo com a cobrança em dia: uma queda no meio da baixa pode ter deixado a previsão só no recebimento
+        gravarCredito(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), credito);
+        if (Objects.equals(credito, c.getCreditoPrevistoEm())) {
+            return false;
+        }
+        c.setCreditoPrevistoEm(credito);
+        return true;
+    }
+
+    private void gravarCredito(String clinicaId, String contaId, String paymentId, LocalDate credito) {
+        Update u = credito == null ? new Update().unset("recebimentos.$.creditoPrevistoEm")
+                : new Update().set("recebimentos.$.creditoPrevistoEm", credito);
+        if (mongoTemplate.updateFirst(daClinica(clinicaId, contaId).addCriteria(Criteria.where("recebimentos").elemMatch(
+                        Criteria.where("asaasPaymentId").is(paymentId).and("estornadoEm").is(null)
+                                .and("creditoPrevistoEm").ne(credito))), u, ContaReceber.class).getModifiedCount() > 0) {
+            versoes.mudou(clinicaId);
+        }
+    }
+
+    /** Dia previsto do crédito, só para dinheiro que ainda não caiu. Na disputa ganha, a previsão antiga não vale mais. */
+    private static LocalDate credito(AsaasClinicaClient.Cobranca p, boolean recebida) {
+        return recebida || "AWAITING_CHARGEBACK_REVERSAL".equals(p.status()) ? null : p.creditoPrevistoEm();
+    }
+
+    private static BigDecimal ouZero(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
     }
 
     /** valor - líquido do pagamento; null se o Asaas ainda não informou o líquido ou se ele não faz sentido. */
@@ -264,6 +379,7 @@ public class BaixaContaReceberAsaas {
         }
         if (c.getTipo() == TipoCobrancaAsaasEnum.PIX) return FormaPagamentoEnum.PIX;
         if (c.getTipo() == TipoCobrancaAsaasEnum.BOLETO) return FormaPagamentoEnum.BOLETO;
+        if (c.getTipo() == TipoCobrancaAsaasEnum.CREDIT_CARD) return FormaPagamentoEnum.CARTAO_CREDITO;
         return null;
     }
 

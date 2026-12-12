@@ -21,7 +21,7 @@ public final class CobrancaAsaasDTOs {
     /** Vencimento opcional: sem ele vale o da conta (ou hoje, se já passou). */
     public record GerarCobrancaRequest(
             @NotBlank(message = "Informe a conta a receber.") String contaReceberId,
-            @NotNull(message = "Escolha Pix ou boleto.") TipoCobrancaAsaasEnum tipo,
+            @NotNull(message = "Escolha Pix, boleto ou cartão de crédito.") TipoCobrancaAsaasEnum tipo,
             LocalDate vencimento) {}
 
     /** A cobrança mais recente de uma conta, sem os dados do Pix e do boleto (esses vêm no GET por conta). */
@@ -35,7 +35,9 @@ public final class CobrancaAsaasDTOs {
             String linkPagamento,
             boolean pagamentoEmDuplicidade,
             BigDecimal valorExcedente,
-            boolean canceladaPeloBokka) {}
+            boolean canceladaPeloBokka,
+            LocalDate creditoPrevistoEm,
+            BigDecimal valorDevolvido) {}
 
     /** Conta a receber do paciente com a cobrança Asaas mais recente ({@code cobranca} nula quando nunca houve). */
     public record ContaDoPaciente(
@@ -60,7 +62,7 @@ public final class CobrancaAsaasDTOs {
 
     /**
      * {@code pix}/{@code boleto} só vêm com a cobrança em aberto e o Asaas respondendo; senão ficam nulos e a tela usa
-     * {@code linkPagamento} (página do Asaas com Pix e boleto).
+     * {@code linkPagamento} (página do Asaas). No cartão são sempre nulos: o paciente paga só pelo {@code linkPagamento}.
      */
     public record CobrancaResponse(
             String id,
@@ -79,5 +81,7 @@ public final class CobrancaAsaasDTOs {
             boolean pagamentoEmDuplicidade,
             LocalDateTime criadaEm,
             BigDecimal valorExcedente,
-            boolean canceladaPeloBokka) {}
+            boolean canceladaPeloBokka,
+            LocalDate creditoPrevistoEm,
+            BigDecimal valorDevolvido) {}
 }

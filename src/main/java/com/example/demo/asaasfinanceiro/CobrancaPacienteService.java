@@ -58,7 +58,7 @@ import java.util.function.Supplier;
 import static com.example.demo.asaasfinanceiro.AsaasFinanceiroAsyncConfig.ASAAS_FINANCEIRO_CONSULTA_EXECUTOR;
 
 /**
- * Cobrança Pix ou boleto na conta Asaas da clínica, sempre a partir de uma conta a receber já existente. É uma opção a
+ * Cobrança Pix, boleto ou cartão de crédito na conta Asaas da clínica, sempre a partir de uma conta a receber já existente. É uma opção a
  * mais: a conta a receber continua funcionando 100% manual para quem não usa o Asaas, e nada aqui a altera ao gerar a
  * cobrança (só o pagamento confirmado pelo webhook dá a baixa).
  *
@@ -163,6 +163,7 @@ public class CobrancaPacienteService {
         Pagador pagador = pagador(paciente);
 
         boolean procurar = aberta != null;
+        conexoes.atualizarEventosDoWebhook(clinicaId);
         AsaasCobrancaPaciente reserva = reservar(clinicaId, conta, req.tipo(), user, aberta);
         Acesso acesso = conexao.acesso();
         // Retomada de INCERTA: enquanto não se confirmou no Asaas que não há órfã, a reserva nunca é apagada
@@ -262,7 +263,11 @@ public class CobrancaPacienteService {
             return resposta(aberta, conexao);
         }
         throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta conta já tem uma cobrança "
-                + (aberta.getTipo() == TipoCobrancaAsaasEnum.PIX ? "Pix" : "por boleto")
+                + switch (aberta.getTipo()) {
+                    case PIX -> "Pix";
+                    case BOLETO -> "por boleto";
+                    case CREDIT_CARD -> "no cartão de crédito";
+                }
                 + " em aberto no Asaas. Use a cobrança atual ou cancele-a no Asaas antes de gerar outra.");
     }
 
@@ -310,11 +315,12 @@ public class CobrancaPacienteService {
 
     /**
      * Cobrança com a referência desta conta que o Bokka ainda não conhece (criada por uma tentativa que caiu). Estornada
-     * não serve: não cobra mais nada e não pode virar a cobrança da conta.
+     * ou contestada não serve: não cobra mais nada e não pode virar a cobrança da conta.
      */
     private Cobranca adotavel(Acesso acesso, String clinicaId, String contaId) {
         for (Cobranca c : client.buscarCobrancasPorReferencia(acesso, contaId)) {
-            if (statusDe(c.status()) != StatusCobrancaAsaasEnum.ESTORNADA
+            StatusCobrancaAsaasEnum status = statusDe(c.status());
+            if (status != StatusCobrancaAsaasEnum.ESTORNADA && status != StatusCobrancaAsaasEnum.CONTESTADA
                     && cobrancas.findByClinicaIdAndAsaasPaymentId(clinicaId, c.id()).isEmpty()) {
                 return c;
             }
@@ -355,10 +361,11 @@ public class CobrancaPacienteService {
         }
         return switch (asaas) {
             case "OVERDUE" -> StatusCobrancaAsaasEnum.VENCIDA;
-            case "CONFIRMED" -> StatusCobrancaAsaasEnum.CONFIRMADA;
+            // Disputa de chargeback ganha pela clínica: o dinheiro é dela e está a caminho
+            case "CONFIRMED", "AWAITING_CHARGEBACK_REVERSAL" -> StatusCobrancaAsaasEnum.CONFIRMADA;
             case "RECEIVED", "RECEIVED_IN_CASH" -> StatusCobrancaAsaasEnum.RECEBIDA;
-            case "REFUNDED", "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUTE", "AWAITING_CHARGEBACK_REVERSAL" ->
-                    StatusCobrancaAsaasEnum.ESTORNADA;
+            case "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUTE" -> StatusCobrancaAsaasEnum.CONTESTADA;
+            case "REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS" -> StatusCobrancaAsaasEnum.ESTORNADA;
             default -> StatusCobrancaAsaasEnum.PENDENTE;
         };
     }
@@ -547,7 +554,8 @@ public class CobrancaPacienteService {
         double saldo = BigDecimal.valueOf(Math.max(0.0, total - pago)).setScale(2, RoundingMode.HALF_UP).doubleValue();
         ResumoCobranca resumo = c == null ? null : new ResumoCobranca(c.getId(), c.getTipo(), c.getStatus(), c.getValor(),
                 c.getVencimento(), c.getPagoEm(), c.getInvoiceUrl(), Boolean.TRUE.equals(c.getPagamentoEmDuplicidade()),
-                c.getValorExcedente(), Boolean.TRUE.equals(c.getCanceladaPeloBokka()));
+                c.getValorExcedente(), Boolean.TRUE.equals(c.getCanceladaPeloBokka()), c.getCreditoPrevistoEm(),
+                c.getValorDevolvido());
         return new ContaDoPaciente(conta.getId(), conta.getProcedimentoId(), conta.getDescricao(), conta.getValorTotal(),
                 conta.getValorPago(), saldo, conta.getDataVencimento(), conta.getDataPagamento(), conta.getStatus(),
                 conta.getParcelaAtual(), conta.getNumeroParcelas(), resumo, conta.getFormaPagamento(),
@@ -564,7 +572,7 @@ public class CobrancaPacienteService {
                 if (c.getTipo() == TipoCobrancaAsaasEnum.PIX) {
                     PixQrCode q = comPrazo(() -> client.pixQrCode(conexao.acesso(), c.getAsaasPaymentId()));
                     pix = new Pix(q.copiaECola(), q.imagemBase64(), q.expiraEm());
-                } else {
+                } else if (c.getTipo() == TipoCobrancaAsaasEnum.BOLETO) {
                     LinhaDigitavel l = comPrazo(() -> client.linhaDigitavel(conexao.acesso(), c.getAsaasPaymentId()));
                     boleto = new Boleto(l.linhaDigitavel(), l.codigoBarras());
                 }
@@ -578,7 +586,8 @@ public class CobrancaPacienteService {
         return new CobrancaResponse(c.getId(), c.getContaReceberId(), c.getTipo(), c.getStatus(), c.getValor(),
                 c.getValorLiquido(), c.getTaxaAsaas(), c.getVencimento(), c.getPagoEm(), c.getInvoiceUrl(),
                 c.getBankSlipUrl(), pix, boleto, Boolean.TRUE.equals(c.getPagamentoEmDuplicidade()), c.getCreatedAt(),
-                c.getValorExcedente(), Boolean.TRUE.equals(c.getCanceladaPeloBokka()));
+                c.getValorExcedente(), Boolean.TRUE.equals(c.getCanceladaPeloBokka()), c.getCreditoPrevistoEm(),
+                c.getValorDevolvido());
     }
 
     private <T> T comPrazo(Supplier<T> chamada) {

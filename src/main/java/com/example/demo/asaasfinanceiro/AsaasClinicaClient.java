@@ -76,9 +76,10 @@ public class AsaasClinicaClient {
     public record NovaCobranca(String customer, String billingType, BigDecimal valor, LocalDate vencimento,
                                String descricao, String externalReference) {}
 
+    /** {@code valorDevolvido}: soma dos estornos (parciais) já concluídos, null se nenhum. */
     public record Cobranca(String id, String status, String billingType, BigDecimal valor, BigDecimal valorLiquido,
                            LocalDate vencimento, String invoiceUrl, String bankSlipUrl, String externalReference,
-                           boolean removida, LocalDate pagoEm) {}
+                           boolean removida, LocalDate pagoEm, LocalDate creditoPrevistoEm, BigDecimal valorDevolvido) {}
 
     public record PixQrCode(String imagemBase64, String copiaECola, LocalDateTime expiraEm) {}
 
@@ -160,6 +161,15 @@ public class AsaasClinicaClient {
             throw new AsaasClinicaApiException("Resposta do Asaas sem o id do webhook.", null);
         }
         return id;
+    }
+
+    /**
+     * Troca a lista de eventos de um webhook já cadastrado. O Asaas mantém o que não for enviado; o token vai junto para
+     * a autenticação não depender disso.
+     */
+    public void atualizarEventosWebhook(Acesso acesso, String webhookId, String authToken, List<String> eventos) {
+        enviar(acesso, http.put().uri(url(acesso, "/webhooks/{id}"), webhookId),
+                Map.of("authToken", authToken, "events", eventos));
     }
 
     public void removerWebhook(Acesso acesso, String webhookId) {
@@ -262,7 +272,20 @@ public class AsaasClinicaClient {
     public static Cobranca cobranca(JsonNode p) {
         return new Cobranca(texto(p, "id"), texto(p, "status"), texto(p, "billingType"), decimal(p, "value"),
                 decimal(p, "netValue"), data(p, "dueDate"), texto(p, "invoiceUrl"), texto(p, "bankSlipUrl"),
-                texto(p, "externalReference"), p != null && p.path("deleted").asBoolean(false), dataPagamento(p));
+                texto(p, "externalReference"), p != null && p.path("deleted").asBoolean(false), dataPagamento(p),
+                data(p, "estimatedCreditDate"), valorDevolvido(p));
+    }
+
+    /** O Asaas manda o estorno concluir antes de contar: só os DONE entram na soma. */
+    private static BigDecimal valorDevolvido(JsonNode p) {
+        BigDecimal total = null;
+        for (JsonNode r : p == null ? JSON.createArrayNode() : p.path("refunds")) {
+            BigDecimal valor = decimal(r, "value");
+            if ("DONE".equals(texto(r, "status")) && valor != null && valor.signum() > 0) {
+                total = total == null ? valor : total.add(valor);
+            }
+        }
+        return total;
     }
 
     /** Dia do pagamento: o informado pelo pagador, senão a confirmação, senão o crédito. */
