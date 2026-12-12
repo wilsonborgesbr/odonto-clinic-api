@@ -7,7 +7,7 @@ import java.util.Optional;
 
 public interface OdontogramaRepository extends MongoRepository<Odontograma, String> {
 
-    List<Odontograma> findByClinicaIdAndPacienteId(String clinicaId, String pacienteId);
+    List<Odontograma> findByClinicaIdAndPacienteIdOrderByCreatedAtDesc(String clinicaId, String pacienteId);
 
     Optional<Odontograma> findTopByClinicaIdAndPacienteIdOrderByCreatedAtDesc(String clinicaId, String pacienteId);
 

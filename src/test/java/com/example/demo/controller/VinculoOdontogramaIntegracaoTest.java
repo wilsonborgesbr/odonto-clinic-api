@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.email.EmailService;
+import com.example.demo.model.Odontograma;
 import com.example.demo.model.Procedimento;
 import org.bson.Document;
 import org.bson.types.ObjectId;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -578,5 +580,37 @@ class VinculoOdontogramaIntegracaoTest {
         assertNull(dente(odonto, "16"), "o dente acrescentado é removido");
         assertEquals(1, dentes(odonto).size());
         assertEquals("HIGIDO", dente(odonto, "11").getString("condicao"));
+    }
+
+    // ───────────── ordem da lista ─────────────
+
+    private String odontogramaCriadoEm(Clinica c, String pacienteId, LocalDateTime criadoEm) {
+        Odontograma o = new Odontograma();
+        o.setClinicaId(c.id());
+        o.setPacienteId(pacienteId);
+        o.setDataAvaliacao(criadoEm.toLocalDate());
+        o.setCreatedAt(criadoEm);
+        return mongo.insert(o).getId();
+    }
+
+    @Test
+    void listaDoPaciente_VemDoMaisRecenteParaOMaisAntigo_ComOPrimeiroIgualAoRecente() throws Exception {
+        Clinica c = registrar();
+        String paciente = criarPaciente(c);
+        // Fora de ordem na gravação, e dois no mesmo dia: só o horário de criação desempata
+        String meio = odontogramaCriadoEm(c, paciente, LocalDateTime.of(2026, 3, 10, 9, 0));
+        String antigo = odontogramaCriadoEm(c, paciente, LocalDateTime.of(2025, 1, 5, 9, 0));
+        String recente = odontogramaCriadoEm(c, paciente, LocalDateTime.of(2026, 3, 10, 15, 0));
+        odontogramaCriadoEm(c, criarPaciente(c), LocalDateTime.of(2026, 6, 1, 9, 0));
+        odontogramaCriadoEm(registrar(), paciente, LocalDateTime.of(2026, 6, 1, 9, 0));
+
+        MvcResult lista = mvc.perform(comJwt(get("/api/odontogramas/paciente/" + paciente), c, null)).andReturn();
+        assertEquals(200, lista.getResponse().getStatus());
+        List<String> ids = new ArrayList<>();
+        JSON.readTree(lista.getResponse().getContentAsString()).forEach(o -> ids.add(o.get("id").asString()));
+        assertEquals(List.of(recente, meio, antigo), ids);
+
+        MvcResult r = mvc.perform(comJwt(get("/api/odontogramas/paciente/" + paciente + "/recente"), c, null)).andReturn();
+        assertEquals(ids.get(0), JSON.readTree(r.getResponse().getContentAsString()).get("id").asString());
     }
 }

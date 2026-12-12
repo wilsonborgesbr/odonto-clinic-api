@@ -50,7 +50,7 @@ public class OdontogramaService {
     }
 
     public List<Odontograma> listarPorPacienteId(String pacienteId) {
-        return odontogramaRepository.findByClinicaIdAndPacienteId(
+        return odontogramaRepository.findByClinicaIdAndPacienteIdOrderByCreatedAtDesc(
                 AuthContextHelper.currentClinicaId(), pacienteId);
     }
 
