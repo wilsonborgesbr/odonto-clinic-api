@@ -49,7 +49,8 @@ Sem dar para consultar agora, **sempre 200**:
   - criada (inclusive as parcelas e as geradas por procedimento);
   - editada;
   - recebida (baixa manual, edição para paga, baixa do Asaas, taxa do Asaas que chegou depois);
-  - estornada pelo Asaas;
+  - estornada (no todo ou em parte) ou contestada no cartão, e a volta da disputa ganha;
+  - com a previsão de crédito do cartão mudando ou caindo;
   - excluída.
 - Por clínica. Clínica sem nenhuma mudança ainda: `{"versao": 0, "atualizadoEm": null}`.
 - Não consulta o Asaas, e é só uma leitura por id no banco.
@@ -75,6 +76,10 @@ Cada item de `recebimentos` (ver `contrato-recebimentos-conta-receber.md`) ganha
   `valorLiquido` ficam `null` até um evento seguinte trazê-lo. Aí são preenchidos uma única vez, e a versão sobe.
 - Líquido sem sentido (maior que o valor ou negativo) é ignorado: fica `null`.
 - Recebimentos gravados antes deste campo: `valorLiquido` `null`; usar `valor`.
+- **Cartão de crédito:** a conta fica `PAGO` no dia em que o paciente paga, mas o saldo do Asaas só sobe cerca de 32 dias
+  depois. Enquanto isso, o recebimento traz `creditoPrevistoEm` (ver `contrato-recebimentos-conta-receber.md`): somar os
+  recebimentos com esse campo preenchido dá o "a receber do cartão" e explica a diferença entre o caixa e o saldo.
+- **Estorno parcial:** `valor` e `valorLiquido` já vêm reduzidos. O Asaas não devolve a taxa.
 
 ## Para o Frontend: somar o caixa por recebimento (baixa parcial na hora)
 

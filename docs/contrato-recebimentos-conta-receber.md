@@ -47,12 +47,14 @@ Resposta 200: a conta inteira, com `recebimentos`:
     {
       "id": "1f0c...",
       "valor": 150.0,
+      "valorDevolvido": null,
       "taxaAsaas": null,
       "valorLiquido": 150.0,
       "forma": "CARTAO_CREDITO",
       "formaPrevista": "PIX",
       "formaConfere": false,
       "data": "2026-12-09",
+      "creditoPrevistoEm": null,
       "origem": "MANUAL",
       "registradoPorUserId": "6600...",
       "registradoPorNome": "Wilson Borges",
@@ -69,8 +71,13 @@ Resposta 200: a conta inteira, com `recebimentos`:
 - `valorLiquido`: o que fica para a clínica. Fora do Asaas (`MANUAL`, `EDICAO`) é igual a `valor` e `taxaAsaas` é `null`.
   No `ASAAS`, é `valor` menos a taxa do Asaas (ver `contrato-caixa-financeiro.md`). Pode vir `null` num pagamento do
   Asaas cuja taxa ainda não chegou e nos recebimentos gravados antes deste campo: usar `valor` nesses casos.
-- `estornadoEm` só aparece em recebimento do Asaas estornado depois. O valor já saiu de `valorPago`; o registro fica
-  no histórico (riscado na tela, por exemplo).
+- `estornadoEm` só aparece em recebimento do Asaas estornado depois ou contestado no cartão (chargeback). O valor já saiu
+  de `valorPago`; o registro fica no histórico (riscado na tela, por exemplo). Se a clínica ganhar a disputa, o dinheiro
+  entra de novo como **outro** recebimento, com a `data` do pagamento original.
+- `creditoPrevistoEm`: só no `ASAAS`, quando o paciente já pagou mas o dinheiro ainda não caiu (cartão: cerca de 32
+  dias). É o "a receber em dd/mm". Volta a `null` quando o dinheiro cai.
+- `valorDevolvido`: só no `ASAAS` com estorno parcial. `valor` e `valorLiquido` **já vêm sem** essa parte; não descontar
+  de novo.
 
 Erros:
 

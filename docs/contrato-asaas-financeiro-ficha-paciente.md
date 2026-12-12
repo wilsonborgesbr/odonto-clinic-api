@@ -111,7 +111,7 @@ opcional; vazio vale como ausente (todas as contas). Só lê o Bokka: não chama
 
 - `cobranca` é `null` quando a conta nunca teve cobrança no Asaas.
 - `formaPagamento` (prevista) e `recebimentos` (histórico com a forma usada): ver `contrato-recebimentos-conta-receber.md`.
-- `cobranca.status`: os mesmos do contrato de cobranças (`PENDENTE`, `VENCIDA`, `CONFIRMADA`, `RECEBIDA`, `ESTORNADA`,
+- `cobranca.status`: os mesmos do contrato de cobranças (`PENDENTE`, `VENCIDA`, `CONFIRMADA`, `RECEBIDA`, `CONTESTADA`, `ESTORNADA`,
   `REMOVIDA`). Para o Pix copia-e-cola e a linha digitável, abrir o modal (`GET .../cobrancas/conta/{id}`).
 - Permissão: `AUDITORIA_FINANCEIRA`. Plano: Pro e Master (no Start, 403 com `codigo: "FORA_DO_PLANO"`).
 - 404 `Paciente não encontrado.` para paciente de outra clínica. Paciente sem contas: `[]`.

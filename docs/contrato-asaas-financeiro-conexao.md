@@ -87,6 +87,10 @@ O plano devolvido por `GET /api/assinatura/planos` ganhou o campo `asaasFinancei
 `asaas-access-token` (comparação em tempo constante). Neste incremento só autentica e responde 200; o processamento
 dos eventos vem no próximo.
 
+Eventos assinados: criação, atualização, confirmação, recebimento, vencimento, remoção, estorno (em processamento, parcial
+e total) e chargeback (aberto, em disputa, ganho). Clínica conectada antes do cartão de crédito tem o webhook atualizado
+sozinha, em segundo plano, na próxima consulta de `GET /status` ou na próxima cobrança gerada. Não precisa reconectar.
+
 ## Configuração do servidor
 
 | Propriedade | Variável | Produção |

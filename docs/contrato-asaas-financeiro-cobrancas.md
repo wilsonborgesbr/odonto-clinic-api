@@ -1,4 +1,4 @@
-# Contrato: cobrança de pacientes pelo Asaas (Pix e boleto)
+# Contrato: cobrança de pacientes pelo Asaas (Pix, boleto e cartão de crédito)
 
 Incremento 2 da integração Asaas Financeiro. Pré-requisito: a clínica conectou a conta Asaas
 (`docs/contrato-asaas-financeiro-conexao.md`).
@@ -24,7 +24,7 @@ comportamento. Gerar a cobrança não altera a conta a receber; só o pagamento 
 | Campo | Obrigatório | Observação |
 |---|---|---|
 | `contaReceberId` | sim | conta a receber da clínica |
-| `tipo` | sim | `PIX` ou `BOLETO` |
+| `tipo` | sim | `PIX`, `BOLETO` ou `CREDIT_CARD` (cartão de crédito) |
 | `vencimento` | não | `yyyy-MM-dd`, hoje ou depois. Sem ele: o vencimento da conta; se já passou, hoje |
 
 - **Valor:** o saldo em aberto da conta (`valorTotal - valorPago`). Não vem no pedido.
@@ -36,6 +36,8 @@ comportamento. Gerar a cobrança não altera a conta a receber; só o pagamento 
   parcela). Nunca a descrição da conta, que pode ter dado clínico.
 - **Notificações do Asaas ao paciente** (e-mail, SMS, WhatsApp): o Bokka não mexe; vale o que a clínica configurou
   no painel do Asaas.
+- **Cartão de crédito:** a resposta traz só o `linkPagamento` (`pix` e `boleto` sempre `null`). O paciente digita o
+  cartão na página do Asaas; nenhum dado de cartão passa pelo Bokka. É à vista: o parcelamento do Asaas não é usado.
 - **Clique duplo:** com uma cobrança em aberto na conta, pedir de novo o mesmo tipo devolve a mesma cobrança (200).
 
 Resposta 200 (também do GET abaixo):
@@ -58,16 +60,20 @@ Resposta 200 (também do GET abaixo):
   "pagamentoEmDuplicidade": false,
   "criadaEm": "2026-12-08T17:30:00",
   "valorExcedente": null,
-  "canceladaPeloBokka": false
+  "canceladaPeloBokka": false,
+  "creditoPrevistoEm": null,
+  "valorDevolvido": null
 }
 ```
 
 | Campo | Observação |
 |---|---|
-| `status` | `PENDENTE`, `VENCIDA`, `CONFIRMADA`, `RECEBIDA`, `ESTORNADA`, `REMOVIDA` |
+| `status` | `PENDENTE`, `VENCIDA`, `CONFIRMADA`, `RECEBIDA`, `CONTESTADA`, `ESTORNADA`, `REMOVIDA` |
 | `pix` | só em cobrança PIX em aberto; `qrCodeBase64` é PNG (`data:image/png;base64,` + valor) |
 | `boleto` | só em cobrança BOLETO em aberto: `linhaDigitavel`, `codigoBarras` |
-| `pix`/`boleto` nulos com cobrança em aberto | o Asaas não respondeu a tempo: mostrar `linkPagamento` (página do Asaas com Pix e boleto) e oferecer "atualizar" (GET) |
+| `pix`/`boleto` nulos com cobrança PIX ou BOLETO em aberto | o Asaas não respondeu a tempo: mostrar `linkPagamento` (página do Asaas com Pix e boleto) e oferecer "atualizar" (GET) |
+| `creditoPrevistoEm` | `yyyy-MM-dd`: dia em que o Asaas prevê liberar o dinheiro ("a receber em dd/mm"). Só vem preenchido com a cobrança `CONFIRMADA`; quando o dinheiro cai (`RECEBIDA`), volta a `null`. Na prática, é o cartão: cerca de 32 dias |
+| `valorDevolvido` | total já devolvido ao paciente em estornos parciais feitos no painel do Asaas; `null` se não houve |
 | `valorLiquido`, `taxaAsaas` | preenchidos quando o pagamento é confirmado |
 | `pagamentoEmDuplicidade` | `true`: o paciente pagou no Asaas mais do que o saldo da conta (já quitada, cancelada ou recebida em parte por outro meio). Só o saldo foi somado; a tela deve avisar (pode ser caso de devolução) |
 | `valorExcedente` | quanto foi pago a mais que o saldo; `null` se não houve |
@@ -77,7 +83,7 @@ Erros (formato padrão `ErroPadrao`):
 
 | Status | `mensagem` | Quando |
 |---|---|---|
-| 400 | `{"tipo": "Escolha Pix ou boleto."}` / `{"contaReceberId": "Informe a conta a receber."}` | validação |
+| 400 | `{"tipo": "Escolha Pix, boleto ou cartão de crédito."}` / `{"contaReceberId": "Informe a conta a receber."}` | validação |
 | 400 | `{"vencimento": "A data de vencimento não pode estar no passado."}` | |
 | 400 | `Esta conta a receber já está paga.` / `Esta conta a receber está cancelada.` / `Esta conta a receber não tem saldo em aberto para cobrar.` | |
 | 400 | `O CPF do paciente está vazio ou inválido. Corrija o cadastro do paciente para gerar a cobrança.` | levar ao cadastro do paciente |
@@ -87,7 +93,7 @@ Erros (formato padrão `ErroPadrao`):
 | 404 | `Conta a receber não encontrada.` | inclui conta de outra clínica |
 | 409 | `Conecte a conta Asaas da clínica antes de gerar cobranças pelo Asaas.` | |
 | 409 | `O Asaas recusou a chave salva (revogada ou expirada). Desconecte e conecte de novo com uma chave nova.` | a conexão passa a `ERRO_AUTH` |
-| 409 | `Esta conta já tem uma cobrança Pix em aberto no Asaas. ...` (ou "por boleto") | pediu o outro tipo |
+| 409 | `Esta conta já tem uma cobrança Pix em aberto no Asaas. ...` (ou "por boleto", ou "no cartão de crédito") | pediu outro tipo |
 | 409 | `Já existe uma cobrança sendo gerada para esta conta. Aguarde alguns segundos e confira de novo.` | dois cliques simultâneos |
 | 503 | `O Asaas não respondeu. Tente novamente em alguns minutos.` | tentar de novo é seguro (não duplica). Se a cobrança chegou a ser criada e o paciente já pagou, a nova tentativa devolve a cobrança `RECEBIDA` e a baixa já é dada |
 
@@ -101,18 +107,25 @@ encontrada.` para conta inexistente ou de outra clínica.
 
 | Evento do Asaas | Cobrança | Conta a receber |
 |---|---|---|
-| Pagamento recebido/confirmado | `RECEBIDA` / `CONFIRMADA` | soma o valor em `valorPago` (no máximo o saldo) e grava um recebimento `ASAAS` com a forma (Pix, boleto; recebida em dinheiro no painel: `DINHEIRO`); quitou o saldo: `PAGO` com `dataPagamento` = dia do pagamento no Asaas |
+| Pagamento recebido/confirmado | `RECEBIDA` / `CONFIRMADA` | soma o valor em `valorPago` (no máximo o saldo) e grava um recebimento `ASAAS` com a forma (Pix, boleto, cartão de crédito; recebida em dinheiro no painel: `DINHEIRO`); quitou o saldo: `PAGO` com `dataPagamento` = dia do pagamento no Asaas |
 | Pagamento maior que o saldo (conta recebida em parte por fora) | idem + `pagamentoEmDuplicidade: true` e `valorExcedente` | soma só o saldo e quita |
 | Pagamento com a conta já quitada ou cancelada | idem + `pagamentoEmDuplicidade: true`, `valorExcedente` = valor pago | não muda |
 | Estorno | `ESTORNADA` | desfaz só o que esta cobrança somou (o recebimento fica no histórico com `estornadoEm`); deixou de cobrir: volta a `PENDENTE` |
+| Estorno em processamento | não muda | não muda (ainda pode ser negado; a baixa só é desfeita no estorno concluído) |
+| Estorno parcial concluído | continua `RECEBIDA` ou `CONFIRMADA`, com `valorDevolvido` | o devolvido sai primeiro do `valorExcedente`; o resto sai do recebimento e do `valorPago`. Deixou de cobrir: volta a `PENDENTE` |
+| Contestação no cartão (chargeback) aberta ou em disputa | `CONTESTADA` | desfaz a baixa, como no estorno |
+| Disputa ganha pela clínica | volta a `CONFIRMADA` e depois a `RECEBIDA` | refaz a baixa, com a data do pagamento original. Cobrança nova gerada durante a disputa é cancelada no Asaas. Conta já recebida por fora: não soma e marca `pagamentoEmDuplicidade` |
+| Disputa perdida | `ESTORNADA` | não muda (a baixa já tinha sido desfeita) |
 | Vencida | `VENCIDA` (nunca rebaixa uma paga) | não muda |
 | Removida no Asaas | `REMOVIDA` (a conta pode receber nova cobrança) | não muda |
+
+`CONTESTADA` não ocupa a conta: dá para gerar outra cobrança enquanto a disputa corre (pode levar meses).
 
 Reentregas do mesmo evento não somam de novo. Cobranças criadas direto no painel do Asaas são registradas e ignoradas
 (a conciliação delas é uma fase futura).
 
 ## Fora deste incremento
 
-Cartão, parcelamento pelo Asaas, cancelar cobrança pelo Bokka, nota fiscal e extrato/conciliação.
+Parcelamento pelo Asaas (no cartão inclusive), venda na maquininha do Asaas, cancelar cobrança pelo Bokka, nota fiscal e extrato/conciliação.
 Atenção: hoje a conta a receber pode ser apagada ou editada com uma cobrança aberta no Asaas; isso será tratado junto
 com o cancelamento.
