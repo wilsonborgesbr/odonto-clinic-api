@@ -27,8 +27,7 @@ import java.util.Optional;
  *   <li>Wilson como SÓCIO em consultoriotainahsantos (controle equivalente ao proprietário)</li>
  * </ul>
  *
- * <p>Roda DEPOIS do {@link CleanDbOnStartup} (que dropa o banco se ativado).
- * Se um user ou clínica já existir, é pulado — pode rodar quantas vezes quiser.
+ * <p>Se um user ou clínica já existir, é pulado — pode rodar quantas vezes quiser.
  */
 @Component
 @Order(2)
