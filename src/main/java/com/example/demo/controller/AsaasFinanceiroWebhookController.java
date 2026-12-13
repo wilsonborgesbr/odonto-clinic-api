@@ -91,7 +91,8 @@ public class AsaasFinanceiroWebhookController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
         try {
-            String resultado = webhookService.receber(clinicaId, eventId, evento, json.get("payment"));
+            String resultado = webhookService.receber(clinicaId, eventId, evento,
+                    json.get(evento.startsWith("INVOICE_") ? "invoice" : "payment"));
             if (WebhookAsaasFinanceiroService.EM_ANDAMENTO.equals(resultado)) {
                 return ResponseEntity.status(HttpStatus.CONFLICT).build();
             }

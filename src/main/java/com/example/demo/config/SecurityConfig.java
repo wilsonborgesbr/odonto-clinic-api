@@ -43,6 +43,7 @@ public class SecurityConfig {
     private static final String FUNCIONARIOS = PermissaoEnum.FUNCIONARIOS.name();
     private static final String CONVENIOS = PermissaoEnum.CONVENIOS.name();
     private static final String AUDITORIA_FINANCEIRA = PermissaoEnum.AUDITORIA_FINANCEIRA.name();
+    private static final String EMITIR_NOTA_FISCAL = PermissaoEnum.EMITIR_NOTA_FISCAL.name();
 
     @Autowired
     private SecurityFilter securityFilter;
@@ -103,6 +104,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/contas-pagar").hasAnyAuthority(AUDITORIA_FINANCEIRA, ESTOQUE)
                         .requestMatchers("/api/contas-pagar/**", "/api/contas-receber/**").hasAuthority(AUDITORIA_FINANCEIRA)
                         .requestMatchers("/api/financeiro/asaas/cobrancas", "/api/financeiro/asaas/cobrancas/**").hasAuthority(AUDITORIA_FINANCEIRA)
+                        .requestMatchers("/api/financeiro/asaas/notas", "/api/financeiro/asaas/notas/**").hasAuthority(EMITIR_NOTA_FISCAL)
                         // Polling da tela financeira (o saldo do Asaas é checado no serviço: só proprietário e sócio)
                         .requestMatchers(HttpMethod.GET, "/api/financeiro/versao").hasAuthority(AUDITORIA_FINANCEIRA)
                         // O financeiro mostra o valor investido em estoque

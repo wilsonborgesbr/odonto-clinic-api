@@ -4,7 +4,7 @@ import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Acesso;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Cobranca;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.LinhaDigitavel;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.NovaCobranca;
-import com.example.demo.asaasfinanceiro.AsaasClinicaClient.NovoCliente;
+import com.example.demo.asaasfinanceiro.ClienteAsaasPaciente.Pagador;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.PixQrCode;
 import com.example.demo.asaasfinanceiro.ConexaoAsaasFinanceiroService.ConexaoAtiva;
 import com.example.demo.dto.CobrancaAsaasDTOs.Boleto;
@@ -18,12 +18,10 @@ import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.enums.TipoCobrancaAsaasEnum;
 import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.model.AsaasCobrancaPaciente;
-import com.example.demo.model.AsaasPacienteVinculo;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Paciente;
 import com.example.demo.model.User;
 import com.example.demo.repository.AsaasCobrancaPacienteRepository;
-import com.example.demo.repository.AsaasPacienteVinculoRepository;
 import com.example.demo.repository.ContaReceberRepository;
 import com.example.demo.repository.PacienteRepository;
 import com.example.demo.util.FusoBrasil;
@@ -76,9 +74,9 @@ public class CobrancaPacienteService {
     static final String MSG_SEM_SALDO = "Esta conta a receber não tem saldo em aberto para cobrar.";
     static final String MSG_PACIENTE_NAO_ENCONTRADO = "Paciente da conta a receber não encontrado.";
     static final String MSG_PACIENTE_DA_FICHA = "Paciente não encontrado.";
-    static final String MSG_CPF_PACIENTE = "O CPF do paciente está vazio ou inválido. Corrija o cadastro do paciente para gerar a cobrança.";
-    static final String MSG_CPF_RESPONSAVEL = "O CPF do responsável pelo paciente está inválido. Corrija o cadastro do paciente para gerar a cobrança.";
-    static final String MSG_NOME_PACIENTE = "O nome do paciente está vazio. Corrija o cadastro do paciente para gerar a cobrança.";
+    static final String MSG_CPF_PACIENTE = ClienteAsaasPaciente.msgCpfPaciente(ClienteAsaasPaciente.ACAO_COBRANCA);
+    static final String MSG_CPF_RESPONSAVEL = ClienteAsaasPaciente.msgCpfResponsavel(ClienteAsaasPaciente.ACAO_COBRANCA);
+    static final String MSG_NOME_PACIENTE = ClienteAsaasPaciente.msgNomePaciente(ClienteAsaasPaciente.ACAO_COBRANCA);
     static final String MSG_VENCIMENTO_PASSADO = "A data de vencimento não pode estar no passado.";
     static final String MSG_GERANDO = "Já existe uma cobrança sendo gerada para esta conta. Aguarde alguns segundos e confira de novo.";
     static final String MSG_ASAAS_FORA = ConexaoAsaasFinanceiroService.MSG_ASAAS_FORA;
@@ -90,7 +88,7 @@ public class CobrancaPacienteService {
     static final Duration PRAZO_DETALHES = Duration.ofSeconds(8);
 
     private final AsaasCobrancaPacienteRepository cobrancas;
-    private final AsaasPacienteVinculoRepository vinculos;
+    private final ClienteAsaasPaciente clientes;
     private final ContaReceberRepository contas;
     private final PacienteRepository pacientes;
     private final ConexaoAsaasFinanceiroService conexoes;
@@ -99,12 +97,12 @@ public class CobrancaPacienteService {
     private final Executor executor;
     private Clock relogio = Clock.systemUTC();
 
-    public CobrancaPacienteService(AsaasCobrancaPacienteRepository cobrancas, AsaasPacienteVinculoRepository vinculos,
+    public CobrancaPacienteService(AsaasCobrancaPacienteRepository cobrancas, ClienteAsaasPaciente clientes,
                                    ContaReceberRepository contas, PacienteRepository pacientes,
                                    ConexaoAsaasFinanceiroService conexoes, AsaasClinicaClient client,
                                    BaixaContaReceberAsaas baixa, @Qualifier(ASAAS_FINANCEIRO_CONSULTA_EXECUTOR) Executor executor) {
         this.cobrancas = cobrancas;
-        this.vinculos = vinculos;
+        this.clientes = clientes;
         this.contas = contas;
         this.pacientes = pacientes;
         this.conexoes = conexoes;
@@ -115,13 +113,6 @@ public class CobrancaPacienteService {
 
     void usarRelogio(Clock relogio) {
         this.relogio = relogio;
-    }
-
-    private record Pagador(String nome, String cpf, boolean responsavel) {
-        @Override
-        public String toString() {
-            return "Pagador[responsavel=" + responsavel + "]";
-        }
     }
 
     // ───────────── gerar ─────────────
@@ -160,7 +151,7 @@ public class CobrancaPacienteService {
 
         Paciente paciente = pacientes.findByIdAndClinicaId(conta.getPacienteId(), clinicaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_PACIENTE_NAO_ENCONTRADO));
-        Pagador pagador = pagador(paciente);
+        Pagador pagador = ClienteAsaasPaciente.pagador(paciente, ClienteAsaasPaciente.ACAO_COBRANCA);
 
         boolean procurar = aberta != null;
         conexoes.atualizarEventosDoWebhook(clinicaId);
@@ -170,7 +161,7 @@ public class CobrancaPacienteService {
         boolean procurado = !procurar;
         boolean postEnviado = false;
         try {
-            String customer = cliente(conexao, clinicaId, paciente, pagador);
+            String customer = clientes.resolver(conexao, clinicaId, paciente, pagador);
             Cobranca criada = null;
             if (procurar) {
                 criada = adotavel(acesso, clinicaId, conta.getId());
@@ -205,7 +196,7 @@ public class CobrancaPacienteService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, ConexaoAsaasFinanceiroService.AVISO_CHAVE_RECUSADA);
             }
             // Cliente removido no painel do Asaas, por exemplo: a próxima tentativa resolve o cliente de novo
-            vinculos.findByClinicaIdAndPacienteId(clinicaId, paciente.getId()).ifPresent(vinculos::delete);
+            clientes.esquecer(clinicaId, paciente.getId());
             log.warn("Asaas recusou a cobrança da conta {} na clínica {}: {}", conta.getId(), clinicaId, e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagemRecusa(e));
         } catch (RuntimeException e) {
@@ -229,25 +220,6 @@ public class CobrancaPacienteService {
         }
         LocalDate daConta = conta.getDataVencimento();
         return daConta == null || daConta.isBefore(hoje) ? hoje : daConta;
-    }
-
-    /** Responsável com nome e CPF preenchidos paga pelo paciente; senão, o próprio paciente. */
-    private static Pagador pagador(Paciente p) {
-        String cpfResponsavel = Cpf.digitos(p.getResponsavelCpf());
-        if (cpfResponsavel != null && p.getResponsavelNome() != null && !p.getResponsavelNome().isBlank()) {
-            if (!Cpf.valido(cpfResponsavel)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_CPF_RESPONSAVEL);
-            }
-            return new Pagador(p.getResponsavelNome().trim(), cpfResponsavel, true);
-        }
-        if (p.getNomeCompleto() == null || p.getNomeCompleto().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_NOME_PACIENTE);
-        }
-        String cpf = Cpf.digitos(p.getCpf());
-        if (!Cpf.valido(cpf)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_CPF_PACIENTE);
-        }
-        return new Pagador(p.getNomeCompleto().trim(), cpf, false);
     }
 
     /** Texto administrativo genérico: nunca a descrição da conta, que pode ter procedimento, dente ou diagnóstico. */
@@ -368,77 +340,6 @@ public class CobrancaPacienteService {
             case "REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS" -> StatusCobrancaAsaasEnum.ESTORNADA;
             default -> StatusCobrancaAsaasEnum.PENDENTE;
         };
-    }
-
-    // ───────────── cliente (customer) ─────────────
-
-    /**
-     * Vínculo válido (mesma conexão e mesmo pagador) é reaproveitado; o cliente criado pelo Bokka é atualizado quando o
-     * cadastro do paciente mudou. Sem vínculo: reaproveita o cliente que a clínica já tinha no Asaas com o mesmo CPF
-     * (sem sobrescrever nada), senão cria.
-     */
-    private String cliente(ConexaoAtiva conexao, String clinicaId, Paciente paciente, Pagador pagador) {
-        Acesso acesso = conexao.acesso();
-        AsaasPacienteVinculo v = vinculos.findByClinicaIdAndPacienteId(clinicaId, paciente.getId()).orElse(null);
-        LocalDateTime agora = LocalDateTime.now();
-        if (v != null && v.getAsaasCustomerId() != null && Objects.equals(v.getConexaoDesde(), conexao.conectadoEm())
-                && pagador.cpf().equals(v.getPagadorCpfCnpj())) {
-            if (!Boolean.TRUE.equals(v.getCriadoPeloBokka()) || !cadastroMudou(paciente, v)) {
-                return v.getAsaasCustomerId();
-            }
-            try {
-                client.atualizarCliente(acesso, v.getAsaasCustomerId(), novoCliente(paciente, pagador));
-                v.setUltimaAtualizacaoCadastroEm(agora);
-                v.setUpdatedAt(agora);
-                vinculos.save(v);
-                return v.getAsaasCustomerId();
-            } catch (AsaasClinicaApiException e) {
-                if (e.indisponivel() || e.chaveRecusada()) {
-                    throw e;
-                }
-                if (!e.naoEncontrado()) {
-                    // Dado de contato que o Asaas não aceitou: cobra mesmo assim com o cadastro que já está lá
-                    log.warn("Asaas não atualizou o cliente do paciente {} na clínica {}: {}", paciente.getId(), clinicaId, e.getMessage());
-                    return v.getAsaasCustomerId();
-                }
-            }
-        }
-
-        String customer = client.buscarClientePorCpfCnpj(acesso, pagador.cpf());
-        boolean criado = false;
-        if (customer == null) {
-            customer = client.criarCliente(acesso, novoCliente(paciente, pagador));
-            criado = true;
-        }
-        AsaasPacienteVinculo novo = v != null ? v : AsaasPacienteVinculo.builder()
-                .clinicaId(clinicaId).pacienteId(paciente.getId()).createdAt(agora).build();
-        novo.setAsaasCustomerId(customer);
-        novo.setPagadorCpfCnpj(pagador.cpf());
-        novo.setCriadoPeloBokka(criado);
-        novo.setConexaoDesde(conexao.conectadoEm());
-        novo.setUltimaAtualizacaoCadastroEm(agora);
-        novo.setUpdatedAt(agora);
-        try {
-            vinculos.save(novo);
-        } catch (DuplicateKeyException e) {
-            // Outra cobrança do mesmo paciente gravou o vínculo agora: o cliente resolvido continua valendo
-        }
-        return customer;
-    }
-
-    private static boolean cadastroMudou(Paciente paciente, AsaasPacienteVinculo v) {
-        return paciente.getUpdatedAt() != null && (v.getUltimaAtualizacaoCadastroEm() == null
-                || paciente.getUpdatedAt().isAfter(v.getUltimaAtualizacaoCadastroEm()));
-    }
-
-    /** Contato só quando tem formato aceitável: e-mail ou celular malformado não pode impedir a cobrança. */
-    private static NovoCliente novoCliente(Paciente p, Pagador pagador) {
-        String email = p.getEmail() != null && p.getEmail().trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+") ? p.getEmail().trim() : null;
-        String celular = Cpf.digitos(p.getTelefoneCelular());
-        if (celular != null && celular.length() != 10 && celular.length() != 11) {
-            celular = null;
-        }
-        return new NovoCliente(pagador.nome(), pagador.cpf(), email, celular, null);
     }
 
     // ───────────── cancelar a cobrança aberta de uma conta recebida por fora ─────────────

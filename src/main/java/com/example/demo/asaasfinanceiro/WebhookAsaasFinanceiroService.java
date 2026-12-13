@@ -3,6 +3,7 @@ package com.example.demo.asaasfinanceiro;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Cobranca;
 import com.example.demo.enums.StatusCobrancaAsaasEnum;
 import com.example.demo.model.AsaasCobrancaPaciente;
+import com.example.demo.model.AsaasNotaFiscal;
 import com.example.demo.model.AsaasFinanceiroWebhookEvento;
 import com.example.demo.repository.AsaasCobrancaPacienteRepository;
 import com.example.demo.repository.AsaasFinanceiroWebhookEventoRepository;
@@ -76,17 +77,20 @@ public class WebhookAsaasFinanceiroService {
     private final MongoTemplate mongoTemplate;
     private final SaldoAsaasService saldoAsaas;
     private final CobrancaPacienteService cobrancaService;
+    private final NotaFiscalAsaasService notaFiscalService;
     private Clock relogio = Clock.systemUTC();
 
     public WebhookAsaasFinanceiroService(AsaasFinanceiroWebhookEventoRepository eventos, AsaasCobrancaPacienteRepository cobrancas,
                                          BaixaContaReceberAsaas baixa, MongoTemplate mongoTemplate,
-                                         SaldoAsaasService saldoAsaas, CobrancaPacienteService cobrancaService) {
+                                         SaldoAsaasService saldoAsaas, CobrancaPacienteService cobrancaService,
+                                         NotaFiscalAsaasService notaFiscalService) {
         this.eventos = eventos;
         this.cobrancas = cobrancas;
         this.baixa = baixa;
         this.mongoTemplate = mongoTemplate;
         this.saldoAsaas = saldoAsaas;
         this.cobrancaService = cobrancaService;
+        this.notaFiscalService = notaFiscalService;
     }
 
     void usarRelogio(Clock relogio) {
@@ -98,8 +102,11 @@ public class WebhookAsaasFinanceiroService {
      * erro fica registrado como ERRO e responde 200, para não travar a fila da clínica no Asaas.
      */
     public String receber(String clinicaId, String eventId, String evento, JsonNode payment) {
-        String paymentId = payment != null && payment.isObject() && payment.hasNonNull("id") ? payment.get("id").asString() : null;
-        Reivindicacao r = reivindicar(clinicaId, eventId, evento, paymentId);
+        boolean nota = evento != null && evento.startsWith("INVOICE_");
+        String id = payment != null && payment.isObject() && payment.hasNonNull("id") ? payment.get("id").asString() : null;
+        String paymentId = nota ? null : id;
+        String invoiceId = nota ? id : null;
+        Reivindicacao r = reivindicar(clinicaId, eventId, evento, paymentId, invoiceId);
         if (r == Reivindicacao.CONCLUIDO) {
             return DUPLICADO;
         }
@@ -107,7 +114,7 @@ public class WebhookAsaasFinanceiroService {
             return EM_ANDAMENTO;
         }
         try {
-            String resultado = processar(clinicaId, evento, paymentId == null ? null : payment);
+            String resultado = processar(clinicaId, evento, id == null ? null : payment);
             concluir(clinicaId, eventId, resultado, null);
             return resultado;
         } catch (DataAccessException e) {
@@ -124,11 +131,11 @@ public class WebhookAsaasFinanceiroService {
 
     // ───────────── idempotência do evento ─────────────
 
-    private Reivindicacao reivindicar(String clinicaId, String eventId, String evento, String paymentId) {
+    private Reivindicacao reivindicar(String clinicaId, String eventId, String evento, String paymentId, String invoiceId) {
         LocalDateTime agora = LocalDateTime.now();
         try {
             eventos.insert(AsaasFinanceiroWebhookEvento.builder()
-                    .clinicaId(clinicaId).eventId(eventId).eventType(evento).asaasPaymentId(paymentId)
+                    .clinicaId(clinicaId).eventId(eventId).eventType(evento).asaasPaymentId(paymentId).asaasInvoiceId(invoiceId)
                     .resultado(PROCESSANDO).recebidoEm(agora).build());
             return Reivindicacao.PROCESSAR;
         } catch (DuplicateKeyException e) {
@@ -167,6 +174,9 @@ public class WebhookAsaasFinanceiroService {
     // ───────────── processamento ─────────────
 
     private String processar(String clinicaId, String evento, JsonNode payment) {
+        if (payment != null && evento != null && evento.startsWith("INVOICE_")) {
+            return comRetentativa(() -> notaFiscalService.webhook(clinicaId, evento, AsaasClinicaClient.notaFiscal(payment)));
+        }
         if (payment == null || evento == null || !evento.startsWith("PAYMENT_")) {
             return IGNORADO_EVENTO_NAO_TRATADO;
         }
@@ -174,9 +184,13 @@ public class WebhookAsaasFinanceiroService {
             // Inclusive pagamento de cobrança criada no painel do Asaas: o saldo da conta mudou do mesmo jeito
             saldoAsaas.invalidar(clinicaId);
         }
+        return comRetentativa(() -> aplicar(clinicaId, evento, payment));
+    }
+
+    private static String comRetentativa(java.util.function.Supplier<String> aplicar) {
         for (int tentativa = 1; ; tentativa++) {
             try {
-                return aplicar(clinicaId, evento, payment);
+                return aplicar.get();
             } catch (OptimisticLockingFailureException | DuplicateKeyException e) {
                 if (tentativa >= TENTATIVAS) {
                     throw e;
@@ -301,6 +315,7 @@ public class WebhookAsaasFinanceiroService {
         if (c.getStatus() == StatusCobrancaAsaasEnum.ESTORNADA) {
             return IGNORADO_FORA_DE_ORDEM;
         }
+        boolean tirouValor = c.getValorBaixado() != null && c.getValorBaixado().signum() > 0;
         if (c.getValorBaixado() != null) {
             baixa.estornar(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), c.getValorBaixado());
         }
@@ -312,6 +327,8 @@ public class WebhookAsaasFinanceiroService {
         c.setCreditoPrevistoEm(null);
         c.mudarStatus(StatusCobrancaAsaasEnum.CONTESTADA);
         salvar(c);
+        notaFiscalService.alertarPagamentoDesfeito(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), tirouValor,
+                AsaasNotaFiscal.Alerta.CHARGEBACK);
         log.warn("Cobrança Asaas {} contestada no cartão (chargeback) na clínica {}.", c.getAsaasPaymentId(), c.getClinicaId());
         return PROCESSADO;
     }
@@ -334,6 +351,7 @@ public class WebhookAsaasFinanceiroService {
         if (c.getStatus() == StatusCobrancaAsaasEnum.ESTORNADA) {
             return PROCESSADO;
         }
+        boolean tirouValor = c.getValorBaixado() != null && c.getValorBaixado().signum() > 0;
         if (c.getValorBaixado() != null) {
             baixa.estornar(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), c.getValorBaixado());
         }
@@ -344,6 +362,8 @@ public class WebhookAsaasFinanceiroService {
         c.setCreditoPrevistoEm(null);
         c.mudarStatus(StatusCobrancaAsaasEnum.ESTORNADA);
         salvar(c);
+        notaFiscalService.alertarPagamentoDesfeito(c.getClinicaId(), c.getContaReceberId(), c.getAsaasPaymentId(), tirouValor,
+                AsaasNotaFiscal.Alerta.ESTORNO);
         return PROCESSADO;
     }
 
