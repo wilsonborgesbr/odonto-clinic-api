@@ -1,6 +1,6 @@
 # Plano de Arquitetura: Código de 6 Dígitos na Recuperação de Senha do Bokka
 
-> **Status:** Proposta de Arquitetura e Especificação Técnica (Fase de Desenho)  
+> **Status:** Implementado (c047421)  
 > **Autor:** Arquiteto de Software do Bokka  
 > **Data:** 26 de Outubro de 2026  
 > **Versão:** 1.0.0  
