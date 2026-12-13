@@ -480,6 +480,51 @@ class AuthFluxosIntegracaoTest {
         assertTrue(pacientes == 401 || pacientes == 403);
     }
 
+    // ───────────── limite do cadastro e Swagger ─────────────
+
+    private String ipAleatorio() {
+        return "10.70." + (int) (Math.random() * 250) + "." + (int) (Math.random() * 250);
+    }
+
+    private MvcResult tentarRegistrar(String codigo, String email, String ip) throws Exception {
+        String body = "{\"clinicaCodigo\":\"" + codigo + "\",\"clinicaNome\":\"Clínica " + codigo + "\","
+                + "\"adminNome\":\"Dono " + codigo + "\",\"adminEmail\":\"" + email + "\",\"adminPassword\":\"" + SENHA + "\"}";
+        return postJson("/auth/register-clinica", body, ip, null);
+    }
+
+    private void assertBarradoSemCriar(MvcResult r, String codigo) throws Exception {
+        assertEquals(429, r.getResponse().getStatus());
+        assertEquals(AuthController.MSG_LIMITE_CADASTRO, corpo(r).get("mensagem").asString());
+        assertFalse(mongo.exists(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("codigo").is(codigo)), "clinicas"));
+    }
+
+    @Test
+    void registerClinica_LimitaPorIp_SemBarrarOutroIp() throws Exception {
+        String ip = ipAleatorio();
+        for (int i = 0; i < AuthController.MAX_CADASTROS_POR_IP; i++) {
+            registrar("ip-" + unico(), "ip-" + unico() + "@teste.com", ip);
+        }
+        String codigo = "ip-" + unico();
+        assertBarradoSemCriar(tentarRegistrar(codigo, "ip-" + unico() + "@teste.com", ip), codigo);
+
+        registrar("ip-" + unico(), "ip-" + unico() + "@teste.com", ipAleatorio());
+    }
+
+    @Test
+    void registerClinica_LimitaPorEmailMesmoTrocandoDeIp() throws Exception {
+        String email = "alvo-" + unico() + "@teste.com";
+        for (int i = 0; i < AuthController.MAX_CADASTROS_POR_EMAIL; i++) {
+            registrar("em-" + unico(), email, ipAleatorio());
+        }
+        String codigo = "em-" + unico();
+        // Maiúsculas não driblam o limite
+        assertBarradoSemCriar(tentarRegistrar(codigo, email.toUpperCase(), ipAleatorio()), codigo);
+
+        registrar("em-" + unico(), "outro-" + unico() + "@teste.com", ipAleatorio());
+    }
+
+
     private static final class AuthTokenServiceMensagem {
         static final String PADRAO = "Link inválido ou expirado. Solicite um novo.";
     }

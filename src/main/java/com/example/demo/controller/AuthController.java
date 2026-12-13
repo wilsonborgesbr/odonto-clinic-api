@@ -94,6 +94,12 @@ public class AuthController {
     static final String MSG_CODIGO_EM_USO = "Código de clínica já em uso.";
     static final String MSG_LIMITE_CONSULTA_CODIGO = "Muitas consultas seguidas. Aguarde um minuto e tente novamente.";
     private static final Duration JANELA_CONSULTA_CODIGO = Duration.ofMinutes(1);
+    // Cada cadastro cria clínica e usuário e manda e-mail: o limite por e-mail impede inundar a caixa de alguém
+    // trocando de IP, já que o mesmo e-mail pode existir em várias clínicas
+    static final int MAX_CADASTROS_POR_IP = 10;
+    static final int MAX_CADASTROS_POR_EMAIL = 3;
+    static final String MSG_LIMITE_CADASTRO = "Muitas tentativas de cadastro em pouco tempo. Tente novamente mais tarde.";
+    private static final Duration JANELA_CADASTRO = Duration.ofHours(1);
     private static final Pattern CODIGO_CLINICA = Pattern.compile(RegisterClinicaRequestDTO.REGEX_CODIGO);
 
     /**
@@ -168,11 +174,18 @@ public class AuthController {
 
     /**
      * Auto-cadastro de nova clínica. Cria a Clínica + teste grátis de 7 dias + primeiro User (PROPRIETARIO)
-     * numa única chamada. Único endpoint público de escrita além do login.
+     * numa única chamada. Único endpoint público de escrita além do login. Limitado por IP e por e-mail.
      */
     @PostMapping("/register-clinica")
     public ResponseEntity<AuthResponseDTO> registerClinica(@RequestBody @Valid RegisterClinicaRequestDTO data,
                                                            HttpServletRequest request) {
+        boolean porIp = rateLimitService.registrarSePermitido("cadastro:ip:" + request.getRemoteAddr(),
+                MAX_CADASTROS_POR_IP, JANELA_CADASTRO);
+        boolean porEmail = rateLimitService.registrarSePermitido("cadastro:email:" + FormatadorTexto.email(data.getAdminEmail()),
+                MAX_CADASTROS_POR_EMAIL, JANELA_CADASTRO);
+        if (!porIp || !porEmail) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_CADASTRO);
+        }
         LimiteSenha.exigir("adminPassword", data.getAdminPassword());
         String codigo = data.getClinicaCodigo().toLowerCase();
 

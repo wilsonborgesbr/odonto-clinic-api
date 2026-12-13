@@ -136,7 +136,8 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
         }
         assertTrue(unicos(User.class).contains("email_clinica_unique"));
         assertTrue(unicos(Dentista.class).containsAll(List.of("clinica_cpf_unique", "clinica_cro_unique")));
-        for (String chave : List.of("login:email:" + EMAIL, "login:ip:127.0.0.1", "validar-codigo:email:" + EMAIL, "validar-codigo:ip:127.0.0.1")) {
+        for (String chave : List.of("login:email:" + EMAIL, "login:ip:127.0.0.1", "validar-codigo:email:" + EMAIL, "validar-codigo:ip:127.0.0.1",
+                "cadastro:ip:127.0.0.1", "cadastro:email:" + EMAIL, "cadastro:email:dono.a@teste.com")) {
             rateLimitService.esquecer(chave);
         }
 

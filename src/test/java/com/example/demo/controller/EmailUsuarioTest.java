@@ -52,6 +52,8 @@ class EmailUsuarioTest {
     private com.example.demo.service.PlanoLimiteService planoLimiteService;
     @Mock
     private com.example.demo.service.AssinaturaService assinaturaService;
+    @Mock
+    private com.example.demo.service.RateLimitService rateLimitService;
 
     @InjectMocks
     private UsuarioController usuarioController;
@@ -117,6 +119,7 @@ class EmailUsuarioTest {
 
     @Test
     void registerClinica_NormalizaEmailDoProprietarioEDadosDaClinica() {
+        when(rateLimitService.registrarSePermitido(anyString(), anyInt(), any())).thenReturn(true);
         when(clinicaRepository.existsByCodigo("nova-clinica")).thenReturn(false);
         when(clinicaRepository.save(any(Clinica.class))).thenAnswer(i -> {
             Clinica c = i.getArgument(0);
