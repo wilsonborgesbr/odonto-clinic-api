@@ -26,6 +26,8 @@ public enum PermissaoEnum {
 
     // Financeiro
     AUDITORIA_FINANCEIRA,
+    /** Emitir, consultar e cancelar NFS-e pelo Asaas da clínica (gera custo e obrigação tributária). */
+    EMITIR_NOTA_FISCAL,
 
     // Master (só proprietário/sócio por padrão)
     USUARIOS_E_PERMISSOES,

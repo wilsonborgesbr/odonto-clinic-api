@@ -37,6 +37,11 @@ public class AsaasPacienteVinculo {
     private Boolean criadoPeloBokka;
     private LocalDateTime conexaoDesde;
     private LocalDateTime ultimaAtualizacaoCadastroEm;
+    /**
+     * Quando o endereço do paciente foi enviado ao cliente do Asaas (só cliente criado pelo Bokka). Nulo: o cliente ainda não
+     * tem o endereço (criado antes da NFS-e ou pelo caminho sem endereço) e é sincronizado antes de emitir a nota.
+     */
+    private LocalDateTime enderecoSincronizadoEm;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

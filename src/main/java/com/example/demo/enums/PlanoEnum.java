@@ -40,6 +40,8 @@ public enum PlanoEnum {
     public boolean googleAgenda() { return googleAgenda; }
     /** Conectar a conta Asaas da própria clínica (cobrança de pacientes). */
     public boolean asaasFinanceiro() { return asaasFinanceiro; }
+    /** Emitir NFS-e: depende da conta Asaas da clínica, então segue a mesma régua (Pro e Master). */
+    public boolean notaFiscal() { return asaasFinanceiro; }
 
     public BigDecimal valor(CicloAssinaturaEnum ciclo) {
         return ciclo == CicloAssinaturaEnum.ANUAL ? valorAnual : valorMensal;

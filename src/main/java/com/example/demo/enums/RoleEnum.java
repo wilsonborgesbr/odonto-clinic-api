@@ -30,6 +30,7 @@ public enum RoleEnum {
             PermissaoEnum.ESTOQUE,
             PermissaoEnum.CONVENIOS,
             PermissaoEnum.AUDITORIA_FINANCEIRA,
+            PermissaoEnum.EMITIR_NOTA_FISCAL,
             PermissaoEnum.USUARIOS_E_PERMISSOES
     )),
 
@@ -54,10 +55,11 @@ public enum RoleEnum {
             PermissaoEnum.DOCUMENTOS
     )),
 
-    /** Financeiro — só auditoria e dashboard */
+    /** Financeiro — auditoria, notas fiscais e dashboard */
     FINANCEIRO(EnumSet.of(
             PermissaoEnum.DASHBOARD,
-            PermissaoEnum.AUDITORIA_FINANCEIRA
+            PermissaoEnum.AUDITORIA_FINANCEIRA,
+            PermissaoEnum.EMITIR_NOTA_FISCAL
     )),
 
     /** Estoquista — só controle de estoque */
