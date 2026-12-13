@@ -524,6 +524,12 @@ class AuthFluxosIntegracaoTest {
         registrar("em-" + unico(), "outro-" + unico() + "@teste.com", ipAleatorio());
     }
 
+    @Test
+    void swaggerDesligadoForaDoPerfilLocal() throws Exception {
+        for (String caminho : List.of("/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui/index.html")) {
+            assertEquals(404, mvc.perform(get(caminho)).andReturn().getResponse().getStatus(), caminho);
+        }
+    }
 
     private static final class AuthTokenServiceMensagem {
         static final String PADRAO = "Link inválido ou expirado. Solicite um novo.";
