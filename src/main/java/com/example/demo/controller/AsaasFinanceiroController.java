@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.asaasfinanceiro.ConexaoAsaasFinanceiroService;
+import com.example.demo.asaasfinanceiro.ConfiguracaoFiscalAsaasService;
 import com.example.demo.asaasfinanceiro.SaldoAsaasService;
 import com.example.demo.dto.SaldoAsaasResponse;
 import com.example.demo.model.User;
@@ -25,10 +26,13 @@ public class AsaasFinanceiroController {
 
     private final ConexaoAsaasFinanceiroService conexaoService;
     private final SaldoAsaasService saldoService;
+    private final ConfiguracaoFiscalAsaasService configuracaoFiscal;
 
-    public AsaasFinanceiroController(ConexaoAsaasFinanceiroService conexaoService, SaldoAsaasService saldoService) {
+    public AsaasFinanceiroController(ConexaoAsaasFinanceiroService conexaoService, SaldoAsaasService saldoService,
+                                     ConfiguracaoFiscalAsaasService configuracaoFiscal) {
         this.conexaoService = conexaoService;
         this.saldoService = saldoService;
+        this.configuracaoFiscal = configuracaoFiscal;
     }
 
     /** Saldo da conta Asaas da clínica. Nunca dá erro por causa do Asaas: {@code disponivel: false} com o motivo. */
@@ -42,7 +46,7 @@ public class AsaasFinanceiroController {
         return ResponseEntity.ok(conexaoService.status(AuthContextHelper.currentUser()));
     }
 
-    /** Conectar ou desconectar muda o saldo que a tela deve ver: o guardado (ou o erro guardado) é descartado. */
+    /** Conectar ou desconectar muda o saldo e a aptidão fiscal que a tela deve ver: o guardado é descartado. */
     @PostMapping("/conectar")
     public ResponseEntity<StatusResponse> conectar(@RequestBody @Valid ConectarRequest pedido) {
         User user = AuthContextHelper.currentUser();
@@ -50,6 +54,7 @@ public class AsaasFinanceiroController {
             return ResponseEntity.ok(conexaoService.conectar(user, pedido.apiKey()));
         } finally {
             saldoService.invalidar(user.getClinicaId());
+            configuracaoFiscal.invalidarAptidao(user.getClinicaId());
         }
     }
 
@@ -60,6 +65,7 @@ public class AsaasFinanceiroController {
             return ResponseEntity.ok(conexaoService.desconectar(user));
         } finally {
             saldoService.invalidar(user.getClinicaId());
+            configuracaoFiscal.invalidarAptidao(user.getClinicaId());
         }
     }
 }

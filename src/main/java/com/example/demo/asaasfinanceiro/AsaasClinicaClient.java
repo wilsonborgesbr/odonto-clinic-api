@@ -55,7 +55,58 @@ public class AsaasClinicaClient {
 
     public record DadosComerciais(String nome, String email) {}
 
-    public record OpcoesMunicipais(String tipoAutenticacao, Boolean suportaCancelamento) {}
+    /** {@code ajudaCodigoServico}: orientação do Asaas sobre o código do serviço municipal (pode ser nula). */
+    public record OpcoesMunicipais(String tipoAutenticacao, Boolean suportaCancelamento, Boolean usaRegimesEspeciais,
+                                   String ajudaCodigoServico) {
+        public OpcoesMunicipais(String tipoAutenticacao, Boolean suportaCancelamento) {
+            this(tipoAutenticacao, suportaCancelamento, null, null);
+        }
+    }
+
+    /**
+     * Informações fiscais da conta (configuradas no painel do Asaas). Só indicadores: usuário, senha, token e
+     * certificado da prefeitura nunca são lidos nem guardados pelo Bokka.
+     */
+    public record InformacoesFiscais(String regimeSimplesNacional, Boolean simplesNacional,
+                                     boolean inscricaoMunicipalInformada, boolean credencialPrefeituraEnviada) {}
+
+    /** Serviço da lista da prefeitura da conta. {@code aliquotaIss} como o Asaas devolve (percentual). */
+    public record ServicoMunicipal(String id, String descricao, BigDecimal aliquotaIss) {}
+
+    public record PaginaServicos(List<ServicoMunicipal> servicos, boolean temMais, int total, int offset, int limit) {}
+
+    /** Alíquotas em percentual, como a clínica configurou. */
+    public record Impostos(boolean reterIss, BigDecimal iss, BigDecimal pis, BigDecimal cofins, BigDecimal csll,
+                           BigDecimal inss, BigDecimal ir) {}
+
+    /**
+     * NFS-e a agendar: {@code payment} (vinculada à cobrança) ou {@code customer} (avulsa). Serviço da lista
+     * ({@code servicoMunicipalId}) ou código manual, nunca os dois. O toString não mostra a descrição.
+     */
+    public record NovaNotaFiscal(String payment, String customer, String descricao, String observacoes, BigDecimal valor,
+                                 LocalDate competencia, String servicoMunicipalId, String servicoMunicipalCodigo,
+                                 String servicoMunicipalNome, Impostos impostos, String externalReference) {
+        @Override
+        public String toString() {
+            return "NovaNotaFiscal[externalReference=" + externalReference + "]";
+        }
+    }
+
+    /**
+     * NFS-e lida da API ou do webhook (mesmo formato). {@code mensagem}: o statusDescription da prefeitura, já sem
+     * números de documento e limitado; mesmo assim nunca vai para o log.
+     */
+    public record NotaFiscal(String id, String status, String mensagem, String payment, String customer, BigDecimal valor,
+                             LocalDate competencia, String numero, String codigoVerificacao, String rpsSerie,
+                             String rpsNumero, String pdfUrl, String xmlUrl, String externalReference) {
+        @Override
+        public String toString() {
+            return "NotaFiscal[id=" + id + ", status=" + status + "]";
+        }
+    }
+
+    /** Endereço do cliente; a cidade o Asaas deduz do CEP. */
+    public record EnderecoCliente(String cep, String logradouro, String numero, String complemento, String bairro) {}
 
     /** O toString não mostra o token. */
     public record NovoWebhook(String nome, String url, String email, String authToken, List<String> eventos) {
@@ -65,8 +116,17 @@ public class AsaasClinicaClient {
         }
     }
 
-    /** O toString não mostra CPF, e-mail nem telefone. */
-    public record NovoCliente(String nome, String cpfCnpj, String email, String celular, String externalReference) {
+    /** O toString não mostra CPF, e-mail, telefone nem endereço. */
+    public record NovoCliente(String nome, String cpfCnpj, String email, String celular, String externalReference,
+                              EnderecoCliente endereco) {
+        public NovoCliente(String nome, String cpfCnpj, String email, String celular, String externalReference) {
+            this(nome, cpfCnpj, email, celular, externalReference, null);
+        }
+
+        public NovoCliente semEndereco() {
+            return new NovoCliente(nome, cpfCnpj, email, celular, externalReference, null);
+        }
+
         @Override
         public String toString() {
             return "NovoCliente[externalReference=" + externalReference + "]";
@@ -137,7 +197,48 @@ public class AsaasClinicaClient {
         JsonNode c = get(acesso, "/fiscalInfo/municipalOptions");
         Boolean cancelamento = c != null && c.hasNonNull("supportsCancellation")
                 ? c.get("supportsCancellation").asBoolean() : null;
-        return new OpcoesMunicipais(texto(c, "authenticationType"), cancelamento);
+        Boolean regimesEspeciais = c != null && c.hasNonNull("usesSpecialTaxRegimes")
+                ? c.get("usesSpecialTaxRegimes").asBoolean() : null;
+        return new OpcoesMunicipais(texto(c, "authenticationType"), cancelamento, regimesEspeciais,
+                limitar(texto(c, "municipalServiceCodeHelp"), 1000));
+    }
+
+    /** Informações fiscais da conta; nulo quando a conta ainda não as configurou no Asaas (404). */
+    public InformacoesFiscais informacoesFiscais(Acesso acesso) {
+        JsonNode c;
+        try {
+            c = get(acesso, "/fiscalInfo/");
+        } catch (AsaasClinicaApiException e) {
+            if (e.naoEncontrado()) {
+                return null;
+            }
+            throw e;
+        }
+        String regime = texto(c, "simpleNationalType");
+        Boolean simples = regime != null ? !"NOT_OPTANT".equals(regime)
+                : c != null && c.hasNonNull("simplesNacional") ? c.get("simplesNacional").asBoolean() : null;
+        boolean credencial = c != null && (c.path("certificateSent").asBoolean(false)
+                || c.path("passwordSent").asBoolean(false) || c.path("accessTokenSent").asBoolean(false));
+        return new InformacoesFiscais(regime, simples, texto(c, "municipalInscription") != null, credencial);
+    }
+
+    /** Lista paginada de serviços da prefeitura da conta ({@code limit} até 100). */
+    public PaginaServicos servicosMunicipais(Acesso acesso, String descricao, int offset, int limit) {
+        boolean filtrar = descricao != null && !descricao.isBlank();
+        JsonNode c = executar(() -> (filtrar
+                ? http.get().uri(url(acesso, "/fiscalInfo/services?description={d}&offset={o}&limit={l}"), descricao.trim(), offset, limit)
+                : http.get().uri(url(acesso, "/fiscalInfo/services?offset={o}&limit={l}"), offset, limit))
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+        List<ServicoMunicipal> servicos = new ArrayList<>();
+        for (JsonNode item : c == null ? JSON.createArrayNode() : c.path("data")) {
+            if (texto(item, "id") != null) {
+                servicos.add(new ServicoMunicipal(texto(item, "id"), limitar(texto(item, "description"), 300),
+                        decimal(item, "issTax")));
+            }
+        }
+        int total = c != null && c.path("totalCount").isNumber() ? c.get("totalCount").asInt() : servicos.size();
+        return new PaginaServicos(servicos, c != null && c.path("hasMore").asBoolean(false), total, offset, limit);
     }
 
     public String criarWebhook(Acesso acesso, NovoWebhook novo) {
@@ -268,6 +369,90 @@ public class AsaasClinicaClient {
         return new LinhaDigitavel(texto(c, "identificationField"), texto(c, "barCode"));
     }
 
+    // ───────────── notas fiscais (NFS-e) ─────────────
+
+    /** Agenda a NFS-e (status inicial SCHEDULED). Nunca envia {@code updatePayment}: a cobrança não muda. */
+    public NotaFiscal agendarNotaFiscal(Acesso acesso, NovaNotaFiscal nova) {
+        Map<String, Object> taxes = new LinkedHashMap<>();
+        Impostos i = nova.impostos();
+        taxes.put("retainIss", i.reterIss());
+        taxes.put("iss", i.iss());
+        taxes.put("pis", i.pis());
+        taxes.put("cofins", i.cofins());
+        taxes.put("csll", i.csll());
+        taxes.put("inss", i.inss());
+        taxes.put("ir", i.ir());
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        if (nova.payment() != null) corpo.put("payment", nova.payment());
+        else corpo.put("customer", nova.customer());
+        corpo.put("serviceDescription", nova.descricao());
+        corpo.put("observations", nova.observacoes() == null ? "" : nova.observacoes());
+        corpo.put("value", nova.valor());
+        corpo.put("deductions", BigDecimal.ZERO);
+        corpo.put("effectiveDate", nova.competencia().toString());
+        if (nova.servicoMunicipalId() != null) corpo.put("municipalServiceId", nova.servicoMunicipalId());
+        else corpo.put("municipalServiceCode", nova.servicoMunicipalCodigo());
+        corpo.put("municipalServiceName", nova.servicoMunicipalNome());
+        corpo.put("externalReference", nova.externalReference());
+        corpo.put("taxes", taxes);
+        return notaComId(enviar(acesso, http.post().uri(url(acesso, "/invoices")), corpo));
+    }
+
+    /** Emite agora a nota agendada. */
+    public NotaFiscal autorizarNotaFiscal(Acesso acesso, String invoiceId) {
+        return notaComId(postSemCorpo(acesso, "/invoices/{id}/authorize", invoiceId));
+    }
+
+    /** Pede o cancelamento à prefeitura (só nota autorizada, em município que aceita cancelar pela API). */
+    public NotaFiscal cancelarNotaFiscal(Acesso acesso, String invoiceId) {
+        return notaComId(postSemCorpo(acesso, "/invoices/{id}/cancel", invoiceId));
+    }
+
+    public NotaFiscal consultarNotaFiscal(Acesso acesso, String invoiceId) {
+        return notaComId(executar(() -> http.get().uri(url(acesso, "/invoices/{id}"), invoiceId)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class)));
+    }
+
+    /** Notas com esta referência externa (o id da nota no Bokka): acha a nota criada por uma tentativa que caiu. */
+    public List<NotaFiscal> buscarNotasPorReferencia(Acesso acesso, String externalReference) {
+        JsonNode c = executar(() -> http.get().uri(url(acesso, "/invoices?externalReference={ref}&limit=10"), externalReference)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+        List<NotaFiscal> lista = new ArrayList<>();
+        for (JsonNode n : c == null ? JSON.createArrayNode() : c.path("data")) {
+            NotaFiscal nota = notaFiscal(n);
+            // O filtro é conferido aqui também: uma nota de outra referência nunca é adotada
+            if (nota.id() != null && externalReference.equals(nota.externalReference())) {
+                lista.add(nota);
+            }
+        }
+        return lista;
+    }
+
+    /** Lê uma NFS-e da API ou do nó {@code invoice} do webhook. */
+    public static NotaFiscal notaFiscal(JsonNode n) {
+        String mensagem = DadosPessoais.semDocumentos(texto(n, "statusDescription"));
+        return new NotaFiscal(texto(n, "id"), texto(n, "status"), limitar(mensagem, 500), texto(n, "payment"),
+                texto(n, "customer"), decimal(n, "value"), data(n, "effectiveDate"), limitar(texto(n, "number"), 60),
+                limitar(texto(n, "validationCode"), 100), limitar(texto(n, "rpsSerie"), 20), limitar(texto(n, "rpsNumber"), 30),
+                limitar(texto(n, "pdfUrl"), 1000), limitar(texto(n, "xmlUrl"), 1000), texto(n, "externalReference"));
+    }
+
+    private static NotaFiscal notaComId(JsonNode resposta) {
+        NotaFiscal nota = notaFiscal(resposta);
+        if (nota.id() == null) {
+            throw new AsaasClinicaApiException("Resposta do Asaas sem o id da nota fiscal.", null);
+        }
+        return nota;
+    }
+
+    private JsonNode postSemCorpo(Acesso acesso, String caminho, String id) {
+        return executar(() -> http.post().uri(url(acesso, caminho), id)
+                .header("access_token", acesso.apiKey())
+                .retrieve().onStatus(s -> s.isError(), this::falhar).body(JsonNode.class));
+    }
+
     /** Lê uma cobrança da API ou do payload do webhook (mesmo formato). */
     public static Cobranca cobranca(JsonNode p) {
         return new Cobranca(texto(p, "id"), texto(p, "status"), texto(p, "billingType"), decimal(p, "value"),
@@ -303,6 +488,15 @@ public class AsaasClinicaClient {
         if (novo.email() != null) corpo.put("email", novo.email());
         if (novo.celular() != null) corpo.put("mobilePhone", novo.celular());
         if (novo.externalReference() != null) corpo.put("externalReference", novo.externalReference());
+        EnderecoCliente e = novo.endereco();
+        if (e != null) {
+            String cep = e.cep() == null ? "" : e.cep().replaceAll("\\D", "");
+            if (cep.length() == 8) corpo.put("postalCode", cep);
+            if (preenchido(e.logradouro())) corpo.put("address", e.logradouro().trim());
+            if (preenchido(e.numero())) corpo.put("addressNumber", e.numero().trim());
+            if (preenchido(e.complemento())) corpo.put("complement", limitar(e.complemento().trim(), 255));
+            if (preenchido(e.bairro())) corpo.put("province", e.bairro().trim());
+        }
         return corpo;
     }
 
@@ -371,6 +565,14 @@ public class AsaasClinicaClient {
 
     private static String texto(JsonNode no, String campo) {
         return no != null && no.hasNonNull(campo) && !no.get(campo).asString().isBlank() ? no.get(campo).asString() : null;
+    }
+
+    private static boolean preenchido(String v) {
+        return v != null && !v.isBlank();
+    }
+
+    private static String limitar(String v, int max) {
+        return v == null || v.length() <= max ? v : v.substring(0, max);
     }
 
     private static String primeiro(String... valores) {

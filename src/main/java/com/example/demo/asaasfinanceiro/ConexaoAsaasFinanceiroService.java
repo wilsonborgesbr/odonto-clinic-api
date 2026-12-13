@@ -70,11 +70,13 @@ public class ConexaoAsaasFinanceiroService {
     static final int MAX_CONEXOES_POR_JANELA = 10;
     static final Duration JANELA_CONEXOES = Duration.ofMinutes(15);
     static final String NOME_WEBHOOK = "Bokka";
-    /** Só cobranças por enquanto; os eventos de nota fiscal entram quando a NFS-e for implementada. */
+    /** Cobranças e notas fiscais (NFS-e). Conexão antiga recebe a lista nova na próxima cobrança ou nota. */
     static final List<String> EVENTOS_WEBHOOK = List.of("PAYMENT_CREATED", "PAYMENT_UPDATED", "PAYMENT_CONFIRMED",
             "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED", "PAYMENT_DELETED",
             "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_CHARGEBACK_REQUESTED",
-            "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL");
+            "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL",
+            "INVOICE_CREATED", "INVOICE_UPDATED", "INVOICE_SYNCHRONIZED", "INVOICE_AUTHORIZED",
+            "INVOICE_PROCESSING_CANCELLATION", "INVOICE_CANCELED", "INVOICE_CANCELLATION_DENIED", "INVOICE_ERROR");
 
     private record Consulta<T>(T dados, AsaasClinicaApiException erro) {
         boolean ok() { return erro == null; }
@@ -105,6 +107,13 @@ public class ConexaoAsaasFinanceiroService {
         this.props = props;
         this.rateLimitService = rateLimitService;
         this.executor = executor;
+    }
+
+    private org.springframework.context.ApplicationEventPublisher eventos;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void usarEventos(org.springframework.context.ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
     }
 
     // ───────────── status ─────────────
@@ -362,6 +371,16 @@ public class ConexaoAsaasFinanceiroService {
 
     /** O Asaas recusou a chave numa chamada qualquer: a conexão passa a ERRO_AUTH e a tela pede uma chave nova. */
     public void marcarChaveRecusada(String clinicaId) {
+        try {
+            marcarErroAuth(clinicaId);
+        } finally {
+            if (eventos != null) {
+                eventos.publishEvent(new ChaveAsaasRecusadaEvento(clinicaId));
+            }
+        }
+    }
+
+    private void marcarErroAuth(String clinicaId) {
         mongoTemplate.updateFirst(Query.query(Criteria.where("clinicaId").is(clinicaId)
                         .and("syncStatus").is(SyncStatusAsaasEnum.ATIVO)),
                 new Update().set("syncStatus", SyncStatusAsaasEnum.ERRO_AUTH).set("updatedAt", LocalDateTime.now())

@@ -10,6 +10,7 @@ public class AsaasClinicaApiException extends RuntimeException {
 
     private final int status;
     private final List<String> descricoes;
+    private final List<String> codigos;
 
     public AsaasClinicaApiException(int status, String codigos) {
         this(status, codigos, List.of());
@@ -20,16 +21,22 @@ public class AsaasClinicaApiException extends RuntimeException {
         super("Asaas (conta da clínica) " + status + (codigos == null || codigos.isBlank() ? "" : " (" + codigos + ")"));
         this.status = status;
         this.descricoes = List.copyOf(descricoes);
+        this.codigos = codigos == null || codigos.isBlank() ? List.of()
+                : java.util.Arrays.stream(codigos.split(",")).map(String::trim).filter(c -> !c.isEmpty()).toList();
     }
 
     public AsaasClinicaApiException(String mensagem, Throwable causa) {
         super(mensagem, causa);
         this.status = 0;
         this.descricoes = List.of();
+        this.codigos = List.of();
     }
 
     /** Textos de erro do Asaas, em português, para mostrar ao usuário. */
     public List<String> descricoes() { return descricoes; }
+
+    /** Códigos de erro do Asaas (campo {@code code} de {@code errors}), por exemplo {@code invalid_person_type}. */
+    public boolean temCodigo(String codigo) { return codigos.contains(codigo); }
 
     /** 0 = sem resposta do Asaas (rede, tempo esgotado ou resposta ilegível). */
     public int status() { return status; }
