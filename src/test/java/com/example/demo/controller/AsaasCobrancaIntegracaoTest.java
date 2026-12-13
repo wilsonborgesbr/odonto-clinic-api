@@ -20,6 +20,7 @@ import com.example.demo.model.AsaasFinanceiroConexao;
 import com.example.demo.model.AsaasFinanceiroWebhookEvento;
 import com.example.demo.model.Clinica;
 import com.example.demo.model.ContaReceber;
+import com.example.demo.model.Endereco;
 import com.example.demo.model.Paciente;
 import com.example.demo.model.User;
 import com.example.demo.repository.AsaasCobrancaPacienteRepository;
@@ -205,6 +206,65 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
     }
 
     // ───────────── gerar cobrança ─────────────
+
+    private static final Endereco ENDERECO = Endereco.builder().cep("01310-100").logradouro("Avenida Paulista")
+            .numero("1000").complemento("Sala 5").bairro("Bela Vista").cidade("São Paulo").estado("SP").build();
+
+    /** A NFS-e precisa do endereço do tomador: o cliente criado pelo Bokka já leva o do paciente, sem ir para o log. */
+    @Test
+    void clienteNovoLevaOEnderecoDoPaciente_SemEnderecoNoLog(CapturedOutput saida) throws Exception {
+        Paciente comEndereco = paciente(clinica, b -> b.endereco(ENDERECO));
+        int inicio = saida.getAll().length();
+
+        assertEquals(200, gerar(dono, conta(comEndereco, 300.0, 0).getId(), "PIX").getStatus());
+
+        ArgumentCaptor<NovoCliente> cliente = ArgumentCaptor.forClass(NovoCliente.class);
+        verify(asaasClinica).criarCliente(eq(acessoDaClinica()), cliente.capture());
+        assertEquals(new AsaasClinicaClient.EnderecoCliente("01310-100", "Avenida Paulista", "1000", "Sala 5", "Bela Vista"),
+                cliente.getValue().endereco());
+        assertFalse(cliente.getValue().toString().contains("Paulista"));
+        String log = saida.getAll().substring(inicio);
+        assertFalse(log.contains("Paulista") || log.contains("01310") || log.contains("Bela Vista") || log.contains("52998224725"), log);
+    }
+
+    @Test
+    void pacienteSemEndereco_ClienteSemEndereco() throws Exception {
+        assertEquals(200, gerar(dono, conta(paciente, 300.0, 0).getId(), "PIX").getStatus());
+
+        ArgumentCaptor<NovoCliente> cliente = ArgumentCaptor.forClass(NovoCliente.class);
+        verify(asaasClinica).criarCliente(any(), cliente.capture());
+        assertNull(cliente.getValue().endereco());
+    }
+
+    /** Um CEP que o Asaas não reconhece não pode impedir a cobrança: cria o cliente de novo sem o endereço. */
+    @Test
+    void enderecoRecusadoPeloAsaas_CriaOClienteSemEnderecoECobraMesmoAssim(CapturedOutput saida) throws Exception {
+        Paciente comEndereco = paciente(clinica, b -> b.endereco(ENDERECO));
+        when(asaasClinica.criarCliente(any(), any()))
+                .thenThrow(new AsaasClinicaApiException(400, "invalid_postalCode", List.of("O CEP 01310-100 é inválido.")))
+                .thenReturn("cus_sem_endereco");
+        int inicio = saida.getAll().length();
+
+        MockHttpServletResponse r = gerar(dono, conta(comEndereco, 300.0, 0).getId(), "PIX");
+
+        assertEquals(200, r.getStatus(), r.getContentAsString());
+        ArgumentCaptor<NovoCliente> clientes = ArgumentCaptor.forClass(NovoCliente.class);
+        verify(asaasClinica, times(2)).criarCliente(any(), clientes.capture());
+        assertNotNull(clientes.getAllValues().get(0).endereco());
+        assertNull(clientes.getAllValues().get(1).endereco());
+        assertEquals("52998224725", clientes.getAllValues().get(1).cpfCnpj());
+        String log = saida.getAll().substring(inicio);
+        assertFalse(log.contains("01310") || log.contains("Paulista") || log.contains("52998224725"), log);
+    }
+
+    @Test
+    void asaasForaAoCriarClienteComEndereco_NaoTentaDeNovo() throws Exception {
+        Paciente comEndereco = paciente(clinica, b -> b.endereco(ENDERECO));
+        when(asaasClinica.criarCliente(any(), any())).thenThrow(new AsaasClinicaApiException(503, ""));
+
+        assertEquals(503, gerar(dono, conta(comEndereco, 300.0, 0).getId(), "PIX").getStatus());
+        verify(asaasClinica, times(1)).criarCliente(any(), any());
+    }
 
     @Test
     void gerarPix_CriaClienteECobrancaPeloSaldo_ComDescricaoGenerica_SemMexerNaConta(CapturedOutput saida) throws Exception {

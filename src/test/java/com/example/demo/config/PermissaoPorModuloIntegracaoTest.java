@@ -48,10 +48,11 @@ class PermissaoPorModuloIntegracaoTest {
 
     /** Só exigem login: cada um confere a permissão por dentro ou é do próprio usuário. */
     /** /api/assinatura: o resumo é de todo logado e o resto é só de dono/sócio, conferido em AssinaturaFluxoIntegracaoTest. */
-    /** Conexão do Asaas (status/conectar/desconectar) e saldo: só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest e CaixaFinanceiroIntegracaoTest. */
+    /** Conexão do Asaas (status/conectar/desconectar), saldo e configuração fiscal: só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest, CaixaFinanceiroIntegracaoTest e AsaasFiscalIntegracaoTest. */
     private static final List<String> SEM_REGRA_DE_MODULO = List.of("/api/usuarios", "/api/dashboard", "/api/cadastros",
             "/api/google-calendar", "/api/public", "/api/assinatura", "/api/financeiro/asaas/status",
-            "/api/financeiro/asaas/conectar", "/api/financeiro/asaas/desconectar", "/api/financeiro/asaas/saldo");
+            "/api/financeiro/asaas/conectar", "/api/financeiro/asaas/desconectar", "/api/financeiro/asaas/saldo",
+            "/api/financeiro/asaas/fiscal");
 
     private record Rota(String metodo, String url, Set<PermissaoEnum> permissoes, boolean exigeTodas, boolean soDono) {
         boolean permite(Set<PermissaoEnum> efetivas) {
@@ -96,6 +97,12 @@ class PermissaoPorModuloIntegracaoTest {
             rota("POST", "/api/financeiro/asaas/cobrancas", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/financeiro/asaas/cobrancas/conta/" + ID, AUDITORIA_FINANCEIRA),
             rota("GET", "/api/financeiro/asaas/cobrancas/paciente/" + ID, AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/financeiro/asaas/notas", EMITIR_NOTA_FISCAL),
+            rota("GET", "/api/financeiro/asaas/notas", EMITIR_NOTA_FISCAL),
+            rota("GET", "/api/financeiro/asaas/notas/conta/" + ID, EMITIR_NOTA_FISCAL),
+            rota("GET", "/api/financeiro/asaas/notas/" + ID, EMITIR_NOTA_FISCAL),
+            rota("POST", "/api/financeiro/asaas/notas/" + ID + "/atualizar", EMITIR_NOTA_FISCAL),
+            rota("POST", "/api/financeiro/asaas/notas/" + ID + "/cancelar", EMITIR_NOTA_FISCAL),
             rota("GET", "/api/financeiro/versao", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/paciente/" + ID, AUDITORIA_FINANCEIRA),
