@@ -2,8 +2,8 @@
  * Índices que sustentam o painel: agenda por período (filtro de/ate) e gráfico de produtividade (9 métricas).
  * Contrato: docs/contrato-grafico-produtividade.md, seção 5.2 (5 índices obrigatórios).
  *
- * O projeto NÃO cria índices automaticamente (auto-index-creation desligado), então estes índices só existem
- * se este script for executado. Sem eles, toda consulta por clinicaId varre a coleção inteira (de todas as clínicas).
+ * O projeto NÃO liga a criação automática de índices. Os 4 de agendamentos e contas_receber também são criados na subida
+ * do backend (RelatorioIndices.java, mesmo nome e mesma chave); o de pacientes só existe se este script for executado. Sem eles, toda consulta por clinicaId varre a coleção inteira (de todas as clínicas).
  *   - agendamentos_clinica_data_status                  : agendamentos { clinicaId, dataHoraInicio, status }
  *       filtro de/ate de GET /api/agendamentos e contagem por dia/status (consulta coberta):
  *       CONSULTAS_REALIZADAS, AGENDAMENTOS, FALTAS, COMPARECIMENTO e CANCELAMENTOS

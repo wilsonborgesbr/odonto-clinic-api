@@ -9,6 +9,7 @@ import com.example.demo.model.AsaasCobrancaPaciente;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Recebimento;
 import com.example.demo.service.RecebimentosContaReceber;
+import com.example.demo.service.ComissaoApuracao;
 import com.example.demo.service.VersaoFinanceiroService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,12 +64,14 @@ public class BaixaContaReceberAsaas {
     private final MongoTemplate mongoTemplate;
     private final RecebimentosContaReceber recebimentos;
     private final VersaoFinanceiroService versoes;
+    private final ComissaoApuracao comissoes;
 
     public BaixaContaReceberAsaas(MongoTemplate mongoTemplate, RecebimentosContaReceber recebimentos,
-                                  VersaoFinanceiroService versoes) {
+                                  VersaoFinanceiroService versoes, ComissaoApuracao comissoes) {
         this.mongoTemplate = mongoTemplate;
         this.recebimentos = recebimentos;
         this.versoes = versoes;
+        this.comissoes = comissoes;
     }
 
     /**
@@ -200,6 +203,8 @@ public class BaixaContaReceberAsaas {
                     ContaReceber.class);
         }
         versoes.mudou(clinicaId);
+        // Estorno ou chargeback de recebimento já fechado vira ajuste no próximo fechamento do dentista
+        comissoes.conciliarContaSemFalhar(clinicaId, contaId);
     }
 
     /**
@@ -243,6 +248,7 @@ public class BaixaContaReceberAsaas {
                         .set("recebimentos.$.valorLiquido", liquido.doubleValue()),
                 ContaReceber.class).getModifiedCount() > 0) {
             versoes.mudou(clinicaId);
+            comissoes.conciliarContaSemFalhar(clinicaId, contaId);
         }
     }
 
@@ -306,6 +312,7 @@ public class BaixaContaReceberAsaas {
                     Criteria.where("recebimentos").elemMatch(Criteria.where("id").is(r.getId())
                             .and("valor").is(r.getValor()).and("estornadoEm").is(null))), u, ContaReceber.class).getModifiedCount() > 0) {
                 versoes.mudou(clinicaId);
+                comissoes.conciliarContaSemFalhar(clinicaId, contaId);
                 return;
             }
         }

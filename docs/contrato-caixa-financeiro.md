@@ -83,6 +83,14 @@ Cada item de `recebimentos` (ver `contrato-recebimentos-conta-receber.md`) ganha
 
 ## Para o Frontend: somar o caixa por recebimento (baixa parcial na hora)
 
+O backend usa esta mesma regra no gráfico de produtividade e nos relatórios (`AgregacaoDiariaService.resumirPagamentos`).
+Se ela mudar em `lib/caixa.ts`, precisa mudar lá também: `RegraCaixaMongoLocalTest` compara os dois ao centavo com uma
+massa gerada pelo próprio `caixa.ts` (`src/test/resources/caixa/gerar-paridade.mjs`).
+
+Divisão por forma de pagamento (relatório de faturamento): a forma de um recebimento é `forma ?? formaPrevista`. A `forma`
+só é nula na baixa manual pelo contrato antigo (`?valor=`); nesse caso vale a forma prevista da conta, gravada no
+recebimento. Os totais não dependem da forma.
+
 A listagem `GET /api/contas-receber` já traz `recebimentos` em cada conta. Para "Receita do mês", "Caixa disponível" e o
 fluxo de 6 meses contarem a baixa parcial no dia em que ela acontece:
 

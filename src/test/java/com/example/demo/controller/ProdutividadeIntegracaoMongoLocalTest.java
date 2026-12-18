@@ -9,6 +9,7 @@ import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.model.Agendamento;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Dentista;
+import com.example.demo.model.Recebimento;
 import com.example.demo.model.User;
 import com.example.demo.service.ProdutividadeService;
 import org.bson.Document;
@@ -33,6 +34,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -526,6 +528,47 @@ class ProdutividadeIntegracaoMongoLocalTest {
                 assertEquals(java.util.List.of(2026), java.util.stream.StreamSupport.stream(vazio.get("anosDisponiveis").spliterator(), false)
                         .map(JsonNode::intValue).toList(), metrica);
             }
+        } finally {
+            ReflectionTestUtils.setField(service, "relogio", relogioOriginal);
+            mongo.getDb().drop();
+        }
+    }
+
+    private static Recebimento recebimento(double valor, double liquido, LocalDate data, boolean estornado) {
+        return Recebimento.builder().valor(valor).valorLiquido(liquido).data(data)
+                .estornadoEm(estornado ? data.atTime(10, 0) : null).build();
+    }
+
+    /** O gráfico segue a regra do caixa: baixa parcial no dia dela, sem a taxa do Asaas e sem o que foi estornado. */
+    @Test
+    void faturamentoETicketMedio_SeguemARegraDoCaixa() throws Exception {
+        Object relogioOriginal = ReflectionTestUtils.getField(service, "relogio");
+        try {
+            ReflectionTestUtils.setField(service, "relogio", RELOGIO);
+            mongo.getDb().drop();
+            // Em aberto, com uma parte paga no Asaas (taxa de 1,99) e um pagamento contestado
+            mongo.save(ContaReceber.builder().clinicaId(A).pacienteId("p1").descricao("c").valorTotal(500.0).valorPago(200.0)
+                    .dataVencimento(LocalDate.of(2026, 10, 20)).status(StatusFinanceiroEnum.PENDENTE).recebimentos(List.of(
+                            recebimento(200, 198.01, LocalDate.of(2026, 10, 5), false),
+                            recebimento(300, 298.01, LocalDate.of(2026, 10, 6), true))).build());
+            // Quitada em outubro, mas a primeira metade entrou em setembro
+            mongo.save(ContaReceber.builder().clinicaId(A).pacienteId("p2").descricao("c").valorTotal(100.0).valorPago(100.0)
+                    .dataVencimento(LocalDate.of(2026, 10, 5)).dataPagamento(LocalDate.of(2026, 10, 5)).status(StatusFinanceiroEnum.PAGO)
+                    .recebimentos(List.of(recebimento(50, 50, LocalDate.of(2026, 9, 10), false),
+                            recebimento(50, 50, LocalDate.of(2026, 10, 5), false))).build());
+
+            JsonNode faturamento = ok("FATURAMENTO", "MES");
+            igual("248.01", faturamento.get("total"), "198,01 + 50");
+            igual("50.00", faturamento.get("totalAnterior"), "a metade de setembro fica em setembro");
+            igual("248.01", ponto(faturamento, "2026-10-05").get("valor"), "");
+            assertEquals(2, ponto(faturamento, "2026-10-05").get("detalhes").get("recebimentos").longValue());
+            assertTrue(ponto(faturamento, "2026-10-06").get("semExpediente").booleanValue(), "pagamento estornado não é movimento");
+
+            JsonNode ticket = ok("TICKET_MEDIO", "MES");
+            igual("124.01", ticket.get("total"), "248,01 / 2 pacientes");
+            assertEquals(2, ponto(ticket, "2026-10-05").get("detalhes").get("pacientesPagantes").longValue());
+
+            igual("300.00", ok("A_RECEBER", "MES").get("total"), "o saldo em aberto não muda: 500 - 200");
         } finally {
             ReflectionTestUtils.setField(service, "relogio", relogioOriginal);
             mongo.getDb().drop();

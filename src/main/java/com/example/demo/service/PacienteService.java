@@ -188,6 +188,10 @@ public class PacienteService {
         pacienteExistente.setTipoSanguineo(dadosAtualizados.getTipoSanguineo());
         pacienteExistente.setTipoPaciente(dadosAtualizados.getTipoPaciente());
         pacienteExistente.setConvenioId(dadosAtualizados.getConvenioId());
+        pacienteExistente.setNumeroCarteirinha(dadosAtualizados.getNumeroCarteirinha());
+        pacienteExistente.setPlanoConvenio(dadosAtualizados.getPlanoConvenio());
+        pacienteExistente.setValidadeCarteirinha(dadosAtualizados.getValidadeCarteirinha());
+        pacienteExistente.setTitularConvenio(dadosAtualizados.getTitularConvenio());
         pacienteExistente.setTipoPagamento(dadosAtualizados.getTipoPagamento());
         pacienteExistente.setComoConheceu(dadosAtualizados.getComoConheceu());
         pacienteExistente.setUpdatedAt(LocalDateTime.now());

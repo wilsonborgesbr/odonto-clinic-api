@@ -151,6 +151,9 @@ public final class FormatadorTexto {
         p.setTelefoneCelular(celular(p.getTelefoneCelular()));
         p.setTelefoneFixo(fixo(p.getTelefoneFixo()));
         p.setTelefoneEmergencia(telefone(p.getTelefoneEmergencia(), "Telefone de emergência"));
+        p.setNumeroCarteirinha(nome(p.getNumeroCarteirinha()));
+        p.setPlanoConvenio(nome(p.getPlanoConvenio()));
+        p.setTitularConvenio(nome(p.getTitularConvenio()));
         normalizar(p.getEndereco());
     }
 

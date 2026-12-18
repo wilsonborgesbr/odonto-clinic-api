@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import com.example.demo.validation.DataNaoFutura;
 import jakarta.validation.Valid;
 import com.example.demo.enums.SexoEnum;
@@ -81,6 +82,18 @@ public class Paciente {
     private TipoPaciente tipoPaciente;
 
     private String convenioId;
+
+    // Convênio: tudo opcional, também para quem é particular
+    @Size(max = 40, message = "O número da carteirinha deve ter no máximo 40 caracteres.")
+    private String numeroCarteirinha;
+
+    @Size(max = 80, message = "O plano do convênio deve ter no máximo 80 caracteres.")
+    private String planoConvenio;
+
+    private LocalDate validadeCarteirinha;
+
+    @Size(max = 120, message = "O nome do titular deve ter no máximo 120 caracteres.")
+    private String titularConvenio;
 
     private TipoPagamento tipoPagamento;
     private ComoConheceu comoConheceu;

@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.enums.NomeProcedimentoEnum;
 import com.example.demo.asaasfinanceiro.CobrancaPacienteService;
 import com.example.demo.enums.FormaPagamentoEnum;
 import com.example.demo.enums.OrigemRecebimentoEnum;
@@ -8,6 +9,7 @@ import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
 import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Paciente;
+import com.example.demo.model.Procedimento;
 import com.example.demo.model.Recebimento;
 import com.example.demo.model.User;
 import com.example.demo.repository.ContaReceberRepository;
@@ -17,6 +19,8 @@ import com.example.demo.util.FusoBrasil;
 import com.example.demo.util.Parcelamento;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -54,6 +58,9 @@ public class ContaReceberService {
     @Autowired
     private VersaoFinanceiroService versoes;
 
+    @Autowired
+    private ComissaoApuracao comissoes;
+
     static final String MSG_VALOR_POSITIVO = "Valor recebido deve ser maior que zero.";
     static final String MSG_DATA_FUTURA = "A data do recebimento não pode estar no futuro.";
     static final String MSG_JA_PAGA = "Esta conta a receber já está paga.";
@@ -76,6 +83,7 @@ public class ContaReceberService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
 
         vinculos.procedimento(conta.getProcedimentoId(), null, clinicaId);
+        definirDentista(conta, clinicaId);
 
         conta.setId(null);
         conta.setClinicaId(clinicaId);
@@ -118,6 +126,9 @@ public class ContaReceberService {
                 cr.setDataVencimento(primeiroVencimento.plusMonths(i));
                 cr.setStatus(StatusFinanceiroEnum.PENDENTE);
                 cr.setObservacoes(conta.getObservacoes());
+                cr.setDentistaId(conta.getDentistaId());
+                cr.setPercentualComissaoAplicado(conta.getPercentualComissaoAplicado());
+                cr.setOrigemPercentualComissao(conta.getOrigemPercentualComissao());
                 cr.setCreatedAt(LocalDateTime.now());
                 cr.setUpdatedAt(LocalDateTime.now());
                 ContaReceber saved = contaReceberRepository.save(cr);
@@ -229,6 +240,8 @@ public class ContaReceberService {
             u.set("numeroParcelas", dadosAtualizados.getNumeroParcelas() != null ? dadosAtualizados.getNumeroParcelas() : 1);
             definir(u, "dataVencimento", dadosAtualizados.getDataVencimento());
             definir(u, "observacoes", dadosAtualizados.getObservacoes());
+            trocarDentista(u, dadosAtualizados.getDentistaId(), atual,
+                    dadosAtualizados.getProcedimentoId() != null ? dadosAtualizados.getProcedimentoId() : atual.getProcedimentoId(), clinicaId);
             u.set("updatedAt", LocalDateTime.now());
 
             if (novoStatus != null) {
@@ -256,6 +269,7 @@ public class ContaReceberService {
                 if (saiuDoAberto || mudouOTotal) {
                     cobrancasAsaas.cancelarAbertaDaConta(clinicaId, id);
                 }
+                comissoes.conciliarContaSemFalhar(clinicaId, id);
                 return buscarPorId(id);
             }
         }
@@ -268,6 +282,62 @@ public class ContaReceberService {
         contaReceberRepository.delete(conta);
         versoes.mudou(conta.getClinicaId());
         cobrancasAsaas.cancelarAbertaDaConta(conta.getClinicaId(), conta.getId());
+        comissoes.conciliarContaSemFalhar(conta.getClinicaId(), conta.getId());
+    }
+
+    /**
+     * Dentista informado: o da clínica, com o retrato do percentual padrão dele. Sem dentista e com procedimento: herda o
+     * dentista e o percentual do procedimento. O percentual nunca vem do corpo (só leitura no JSON).
+     */
+    private void definirDentista(ContaReceber conta, String clinicaId) {
+        String dentistaId = conta.getDentistaId();
+        if (dentistaId != null && !dentistaId.isBlank()) {
+            RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(dentistaId, clinicaId),
+                    nomeDoProcedimento(conta.getProcedimentoId(), clinicaId));
+            conta.setPercentualComissaoAplicado(r.percentual());
+            conta.setOrigemPercentualComissao(r.origem());
+            return;
+        }
+        conta.setDentistaId(null);
+        if (conta.getProcedimentoId() != null && !conta.getProcedimentoId().isBlank()) {
+            Query q = Query.query(Criteria.where("id").is(conta.getProcedimentoId()).and("clinicaId").is(clinicaId));
+            q.fields().include("dentistaId", "percentualComissaoAplicado", "origemPercentualComissao");
+            Procedimento p = mongoTemplate.findOne(q, Procedimento.class);
+            if (p != null && p.getDentistaId() != null && !p.getDentistaId().isBlank()) {
+                conta.setDentistaId(p.getDentistaId());
+                conta.setPercentualComissaoAplicado(p.getPercentualComissaoAplicado());
+                conta.setOrigemPercentualComissao(p.getOrigemPercentualComissao());
+            }
+        }
+    }
+
+    /** O nome do procedimento da conta, para a regra de comissão; conta avulsa não tem. */
+    private NomeProcedimentoEnum nomeDoProcedimento(String procedimentoId, String clinicaId) {
+        if (procedimentoId == null || procedimentoId.isBlank()) {
+            return null;
+        }
+        Query q = Query.query(Criteria.where("id").is(procedimentoId).and("clinicaId").is(clinicaId));
+        q.fields().include("nomeProcedimento");
+        Procedimento p = mongoTemplate.findOne(q, Procedimento.class);
+        return p == null ? null : p.getNomeProcedimento();
+    }
+
+    /**
+     * Na edição: ausente mantém, texto vazio desvincula, outro dentista refaz o retrato do percentual pela regra do
+     * procedimento que a conta terá depois da edição.
+     */
+    private void trocarDentista(Update u, String novo, ContaReceber atual, String procedimentoId, String clinicaId) {
+        if (novo == null || novo.equals(atual.getDentistaId())) {
+            return;
+        }
+        if (novo.isBlank()) {
+            u.unset("dentistaId").unset("percentualComissaoAplicado").unset("origemPercentualComissao");
+            return;
+        }
+        RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(novo, clinicaId),
+                nomeDoProcedimento(procedimentoId, clinicaId));
+        u.set("dentistaId", novo).set("origemPercentualComissao", r.origem());
+        definir(u, "percentualComissaoAplicado", r.percentual());
     }
 
     private static Recebimento recebimento(BigDecimal valor, FormaPagamentoEnum forma, FormaPagamentoEnum prevista, LocalDate dia,

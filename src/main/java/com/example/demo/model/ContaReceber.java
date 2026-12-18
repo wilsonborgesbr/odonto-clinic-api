@@ -1,5 +1,6 @@
 package com.example.demo.model;
 
+import com.example.demo.enums.OrigemPercentualEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.example.demo.enums.FormaPagamentoEnum;
@@ -68,6 +69,14 @@ public class ContaReceber {
     private StatusFinanceiroEnum status = StatusFinanceiroEnum.PENDENTE;
 
     private String observacoes;
+    /** Dentista a quem a receita é atribuída. Contas antigas podem não ter: ficam em "Sem dentista vinculado". */
+    private String dentistaId;
+    /** Retrato do percentual de comissão do dentista; muda pelo procedimento ou ao trocar o dentista, nunca pelo corpo. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double percentualComissaoAplicado;
+    /** De onde veio o retrato do percentual; nulo nos retratos anteriores às regras. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private OrigemPercentualEnum origemPercentualComissao;
 
     /**
      * Procedimento que gerou esta parcela pela geração automática; a edição manual não muda. É a chave do índice único
