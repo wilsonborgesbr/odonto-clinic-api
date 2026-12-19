@@ -94,6 +94,7 @@ public class AgendamentoService {
                 && salvo.getProcedimentoId() == null) {
             Procedimento proc = new Procedimento();
             proc.setPacienteId(salvo.getPacienteId());
+            proc.setDentistaId(salvo.getDentistaId());
             proc.setNomeProcedimento(salvo.getNomeProcedimento());
             proc.setStatus(StatusProcedimentoEnum.AGENDADO);
             proc.setDataRealizacao(salvo.getDataHoraInicio().toLocalDate());

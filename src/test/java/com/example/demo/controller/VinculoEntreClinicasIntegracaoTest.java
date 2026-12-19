@@ -86,6 +86,8 @@ class VinculoEntreClinicasIntegracaoTest {
             new Vinculo(Procedimento.class, "odontogramaId", Odontograma.class, "/api/procedimentos", true, false),
             new Vinculo(ContaReceber.class, "pacienteId", Paciente.class, "/api/contas-receber", true, false),
             new Vinculo(ContaReceber.class, "procedimentoId", Procedimento.class, "/api/contas-receber", true, false),
+            new Vinculo(ContaReceber.class, "dentistaId", Dentista.class, "/api/contas-receber", true, false),
+            new Vinculo(Procedimento.class, "dentistaId", Dentista.class, "/api/procedimentos", true, false),
             new Vinculo(Paciente.class, "convenioId", Convenio.class, "/api/pacientes", true, false));
 
     /** Evita o choque de nome com org.bson.Document. */

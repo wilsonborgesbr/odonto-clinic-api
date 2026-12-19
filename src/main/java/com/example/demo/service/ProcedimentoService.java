@@ -1,5 +1,8 @@
 package com.example.demo.service;
 
+import com.example.demo.enums.NomeProcedimentoEnum;
+import com.example.demo.enums.OrigemPercentualEnum;
+import com.example.demo.model.Dentista;
 import com.example.demo.enums.FormaPagamentoEnum;
 import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.enums.StatusFinanceiroEnum;
@@ -61,6 +64,12 @@ public class ProcedimentoService {
     @Autowired
     private OdontogramaRepository odontogramaRepository;
 
+    @Autowired
+    private VinculoClinicaValidator vinculos;
+
+    @Autowired
+    private ComissaoApuracao comissoes;
+
     public Procedimento criar(Procedimento procedimento) {
         String clinicaId = AuthContextHelper.currentClinicaId();
 
@@ -84,6 +93,7 @@ public class ProcedimentoService {
 
         procedimento.setId(null);
         procedimento.setClinicaId(clinicaId);
+        vincularDentista(procedimento, procedimento.getDentistaId(), clinicaId);
         // O Jackson preenche o campo direto, sem passar pelo setter: normaliza as faces aqui.
         procedimento.setFaces(procedimento.facesInformadas());
 
@@ -227,6 +237,9 @@ public class ProcedimentoService {
         cr.setCreatedAt(LocalDateTime.now());
         cr.setUpdatedAt(LocalDateTime.now());
         cr.setGeradaDoProcedimentoId(p.getId());
+        cr.setDentistaId(p.getDentistaId());
+        cr.setPercentualComissaoAplicado(p.getPercentualComissaoAplicado());
+        cr.setOrigemPercentualComissao(p.getOrigemPercentualComissao());
         return cr;
     }
 
@@ -265,6 +278,7 @@ public class ProcedimentoService {
         }
 
         // Atualização de campos clínicos e administrativos
+        NomeProcedimentoEnum nomeAntes = procedimentoExistente.getNomeProcedimento();
         procedimentoExistente.setNomeProcedimento(dadosAtualizados.getNomeProcedimento());
         procedimentoExistente.setDescricao(dadosAtualizados.getDescricao());
         procedimentoExistente.setDente(dadosAtualizados.getDente());
@@ -302,10 +316,84 @@ public class ProcedimentoService {
             }
         }
 
+        // Dentista: ausente (null) mantém; texto vazio desvincula; outro dentista refaz o retrato do percentual
+        String dentistaAntes = procedimentoExistente.getDentistaId();
+        Double percentualAntes = procedimentoExistente.getPercentualComissaoAplicado();
+        OrigemPercentualEnum origemAntes = procedimentoExistente.getOrigemPercentualComissao();
+        if (dadosAtualizados.getDentistaId() != null && !dadosAtualizados.getDentistaId().equals(dentistaAntes)) {
+            vincularDentista(procedimentoExistente, dadosAtualizados.getDentistaId(), clinicaId);
+        } else if (nomeAntes != procedimentoExistente.getNomeProcedimento()) {
+            refazerPelaRegra(procedimentoExistente, clinicaId);
+        }
+
         // Atualiza a data de modificação
         procedimentoExistente.setUpdatedAt(LocalDateTime.now());
 
-        return procedimentoRepository.save(procedimentoExistente);
+        Procedimento salvo = procedimentoRepository.save(procedimentoExistente);
+        if (!java.util.Objects.equals(dentistaAntes, salvo.getDentistaId())
+                || !java.util.Objects.equals(percentualAntes, salvo.getPercentualComissaoAplicado())
+                || origemAntes != salvo.getOrigemPercentualComissao()) {
+            levarDentistaParaAsContas(salvo);
+        }
+        comissoes.conciliarProcedimentoSemFalhar(clinicaId, salvo.getId());
+        return salvo;
+    }
+
+    /** Vazio desvincula; um dentista da clínica é vinculado com o retrato do percentual que as regras dele dão. */
+    private void vincularDentista(Procedimento p, String dentistaId, String clinicaId) {
+        if (dentistaId == null || dentistaId.isBlank()) {
+            p.setDentistaId(null);
+            p.setPercentualComissaoAplicado(null);
+            p.setOrigemPercentualComissao(null);
+            return;
+        }
+        p.setDentistaId(dentistaId);
+        RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(dentistaId, clinicaId),
+                p.getNomeProcedimento());
+        p.setPercentualComissaoAplicado(r.percentual());
+        p.setOrigemPercentualComissao(r.origem());
+    }
+
+    /**
+     * Novo nome com o mesmo dentista: refaz o retrato pela regra do novo procedimento. Só quando o dentista tem regras;
+     * ajuste manual e retrato antigo com valor gravado (origem desconhecida, pode ter sido manual) ficam como estão.
+     */
+    private void refazerPelaRegra(Procedimento p, String clinicaId) {
+        OrigemPercentualEnum origem = p.getOrigemPercentualComissao();
+        if (p.getDentistaId() == null || p.getDentistaId().isBlank() || origem == OrigemPercentualEnum.MANUAL
+                || (origem == null && p.getPercentualComissaoAplicado() != null)) {
+            return;
+        }
+        Dentista d = mongoTemplate.findOne(
+                Query.query(Criteria.where("id").is(p.getDentistaId()).and("clinicaId").is(clinicaId)), Dentista.class);
+        if (d == null || !RegraComissaoResolver.temRegras(d)) {
+            return;
+        }
+        RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(d, p.getNomeProcedimento());
+        p.setPercentualComissaoAplicado(r.percentual());
+        p.setOrigemPercentualComissao(r.origem());
+    }
+
+    /** As contas a receber do procedimento acompanham o dentista e o percentual; o que já foi fechado não muda. */
+    private void levarDentistaParaAsContas(Procedimento p) {
+        Update u = new Update();
+        if (p.getDentistaId() == null) {
+            u.unset("dentistaId");
+        } else {
+            u.set("dentistaId", p.getDentistaId());
+        }
+        if (p.getPercentualComissaoAplicado() == null) {
+            u.unset("percentualComissaoAplicado");
+        } else {
+            u.set("percentualComissaoAplicado", p.getPercentualComissaoAplicado());
+        }
+        if (p.getOrigemPercentualComissao() == null) {
+            u.unset("origemPercentualComissao");
+        } else {
+            u.set("origemPercentualComissao", p.getOrigemPercentualComissao());
+        }
+        mongoTemplate.updateMulti(Query.query(Criteria.where("clinicaId").is(p.getClinicaId()).and("procedimentoId").is(p.getId())),
+                u, ContaReceber.class);
     }
 
     public void deletar(String id) {
@@ -313,5 +401,6 @@ public class ProcedimentoService {
                 .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Procedimento não encontrado."));
         procedimentoRepository.delete(proc);
+        comissoes.conciliarProcedimentoSemFalhar(proc.getClinicaId(), proc.getId());
     }
 }

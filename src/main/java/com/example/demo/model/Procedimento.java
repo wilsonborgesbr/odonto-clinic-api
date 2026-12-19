@@ -1,5 +1,8 @@
 package com.example.demo.model;
 
+import com.example.demo.enums.EspecialidadeEnum;
+import com.example.demo.enums.OrigemPercentualEnum;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.example.demo.enums.FaceDenteEnum;
 import com.example.demo.enums.FormaPagamentoEnum;
@@ -66,6 +69,23 @@ public class Procedimento {
     private Integer numeroDeSessoes;
     private Integer sessaoAtual;
     private String observacoesTecnicas;
+    /** Dentista que executa o procedimento. Nasce com o dentista do agendamento; antigos podem não ter. */
+    private String dentistaId;
+    /**
+     * Retrato do percentual padrão do dentista quando o procedimento ganhou (ou trocou de) dentista. Fora de
+     * /api/procedimentos: lê-se e muda-se pelas rotas de comissão do relatório.
+     */
+    @JsonIgnore
+    private Double percentualComissaoAplicado;
+    /** De onde veio o retrato do percentual; nulo nos retratos anteriores às regras. */
+    @JsonIgnore
+    private OrigemPercentualEnum origemPercentualComissao;
+
+    /** A especialidade fixa do procedimento (só leitura; nula sem nome). */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public EspecialidadeEnum getEspecialidade() {
+        return nomeProcedimento == null ? null : nomeProcedimento.getEspecialidade();
+    }
 
     /**
      * Trava curta da geração de contas a receber (ProcedimentoService). Mapeada para sobreviver ao save() da edição, que

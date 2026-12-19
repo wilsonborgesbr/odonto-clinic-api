@@ -104,6 +104,37 @@ class PermissaoPorModuloIntegracaoTest {
             rota("POST", "/api/financeiro/asaas/notas/" + ID + "/atualizar", EMITIR_NOTA_FISCAL),
             rota("POST", "/api/financeiro/asaas/notas/" + ID + "/cancelar", EMITIR_NOTA_FISCAL),
             rota("GET", "/api/financeiro/versao", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/faturamento", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/fluxo-caixa", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/dre", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/inadimplencia", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/produtividade/dentistas", AGENDAMENTOS),
+            rota("GET", "/api/relatorios/procedimentos", PROCEDIMENTOS),
+            rotaComTodas("GET", "/api/relatorios/retencao", PACIENTES, AGENDAMENTOS),
+            rota("GET", "/api/relatorios/origem-pacientes", PACIENTES),
+            rota("GET", "/api/relatorios/estoque", ESTOQUE),
+            rota("GET", "/api/relatorios/comissoes", AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/relatorios/comissoes/fechamentos", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/fechamentos", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/fechamentos/" + ID, AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/relatorios/comissoes/fechamentos/" + ID + "/pagar", AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/relatorios/comissoes/fechamentos/" + ID + "/cancelar", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/configuracao", AUDITORIA_FINANCEIRA),
+            rotaSoDono("PUT", "/api/relatorios/comissoes/configuracao", AUDITORIA_FINANCEIRA),
+            rotaSoDono("PUT", "/api/relatorios/comissoes/dentistas/" + ID, AUDITORIA_FINANCEIRA),
+            rotaSoDono("PUT", "/api/relatorios/comissoes/dentistas/" + ID + "/remuneracao", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/catalogo-procedimentos", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/dentistas/" + ID + "/regras", AUDITORIA_FINANCEIRA),
+            rotaSoDono("PUT", "/api/relatorios/comissoes/dentistas/" + ID + "/regras", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/diarias", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/diarias/sugestoes", AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/relatorios/comissoes/diarias", AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/relatorios/comissoes/diarias/lote", AUDITORIA_FINANCEIRA),
+            rota("PUT", "/api/relatorios/comissoes/diarias/" + ID, AUDITORIA_FINANCEIRA),
+            rota("DELETE", "/api/relatorios/comissoes/diarias/" + ID, AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/comissoes/procedimentos/" + ID, AUDITORIA_FINANCEIRA),
+            rotaSoDono("PUT", "/api/relatorios/comissoes/procedimentos/" + ID, AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/relatorios/dentistas/faturamento", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber", AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/paciente/" + ID, AUDITORIA_FINANCEIRA),
             rota("GET", "/api/contas-receber/status/PENDENTE", AUDITORIA_FINANCEIRA),
@@ -205,8 +236,8 @@ class PermissaoPorModuloIntegracaoTest {
             String caso = quem + " " + rota.metodo() + " " + rota.url() + " -> " + r.statusCode();
             assertEquals(!permitido, r.statusCode() == 403, caso);
             if (!permitido) {
-                assertTrue(r.body().contains(temPermissao ? "Somente o proprietário ou sócio pode "
-                        : "Sem permissão para acessar este recurso."), caso);
+                assertTrue(temPermissao ? r.body().matches("(?s).*Somente o proprietário ou (um )?sócio pode .*")
+                        : r.body().contains("Sem permissão para acessar este recurso."), caso);
             } else {
                 assertTrue(r.statusCode() < 500 && r.statusCode() != 401, caso);
             }

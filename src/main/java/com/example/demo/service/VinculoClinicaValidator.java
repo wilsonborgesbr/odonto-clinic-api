@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.model.Dentista;
+
 import java.util.Optional;
 
 /**
@@ -42,6 +44,12 @@ public class VinculoClinicaValidator {
         if (precisaConferir(novo, atual)) {
             exigir(dentistaRepository.findByIdAndClinicaId(novo, clinicaId), "Dentista não encontrado.");
         }
+    }
+
+    /** O dentista a vincular (com o percentual de comissão padrão, para o retrato). */
+    public Dentista dentistaDaClinica(String id, String clinicaId) {
+        return dentistaRepository.findByIdAndClinicaId(id, clinicaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dentista não encontrado."));
     }
 
     public void procedimento(String novo, String atual, String clinicaId) {

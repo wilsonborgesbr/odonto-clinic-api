@@ -10,5 +10,6 @@ public enum CategoriaContaPagarEnum {
     INTERNET,
     MANUTENCAO,
     IMPOSTO,
+    COMISSAO,
     OUTRO
 }

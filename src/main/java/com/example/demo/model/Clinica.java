@@ -1,5 +1,7 @@
 package com.example.demo.model;
 
+import com.example.demo.enums.BaseComissaoEnum;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -60,6 +62,8 @@ public class Clinica {
 
     /** True enquanto a assinatura da clínica está ativa. Soft delete. */
     private Boolean ativo;
+    /** Sobre o que a comissão dos dentistas é calculada. Nula vale {@code RECEBIDO_LIQUIDO}. */
+    private BaseComissaoEnum baseComissao;
 
     private LocalDateTime createdAt;
 
