@@ -6,9 +6,9 @@ import java.math.RoundingMode;
 /** Fonte única de preços e limites: o frontend envia só {plano, ciclo}, nunca o valor. Limite nulo = ilimitado. */
 public enum PlanoEnum {
 
-    START("Start", new BigDecimal("69.90"), new BigDecimal("718.80"), 1, 2, false, false, false),
-    PRO("Pro", new BigDecimal("119.90"), new BigDecimal("1198.80"), 3, 5, true, true, true),
-    MASTER("Master", new BigDecimal("199.90"), new BigDecimal("2038.80"), null, null, true, true, true);
+    START("Start", new BigDecimal("69.90"), new BigDecimal("718.80"), 1, 2, false, false, false, false),
+    PRO("Pro", new BigDecimal("119.90"), new BigDecimal("1198.80"), 3, 5, true, true, true, true),
+    MASTER("Master", new BigDecimal("199.90"), new BigDecimal("2038.80"), null, null, true, true, true, true);
 
     private final String nome;
     private final BigDecimal valorMensal;
@@ -18,9 +18,11 @@ public enum PlanoEnum {
     private final boolean estoque;
     private final boolean googleAgenda;
     private final boolean asaasFinanceiro;
+    private final boolean relatoriosAvancados;
 
     PlanoEnum(String nome, BigDecimal valorMensal, BigDecimal valorAnual, Integer limiteDentistas,
-              Integer limiteUsuarios, boolean estoque, boolean googleAgenda, boolean asaasFinanceiro) {
+              Integer limiteUsuarios, boolean estoque, boolean googleAgenda, boolean asaasFinanceiro,
+              boolean relatoriosAvancados) {
         this.nome = nome;
         this.valorMensal = valorMensal;
         this.valorAnual = valorAnual;
@@ -29,6 +31,7 @@ public enum PlanoEnum {
         this.estoque = estoque;
         this.googleAgenda = googleAgenda;
         this.asaasFinanceiro = asaasFinanceiro;
+        this.relatoriosAvancados = relatoriosAvancados;
     }
 
     public String nome() { return nome; }
@@ -42,6 +45,8 @@ public enum PlanoEnum {
     public boolean asaasFinanceiro() { return asaasFinanceiro; }
     /** Emitir NFS-e: depende da conta Asaas da clínica, então segue a mesma régua (Pro e Master). */
     public boolean notaFiscal() { return asaasFinanceiro; }
+    /** Relatórios avançados: DRE, fluxo de caixa detalhado e comparativo por dentista. Os essenciais são de todos os planos. */
+    public boolean relatoriosAvancados() { return relatoriosAvancados; }
 
     public BigDecimal valor(CicloAssinaturaEnum ciclo) {
         return ciclo == CicloAssinaturaEnum.ANUAL ? valorAnual : valorMensal;

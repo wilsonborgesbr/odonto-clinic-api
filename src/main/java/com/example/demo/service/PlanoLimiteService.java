@@ -28,6 +28,9 @@ public class PlanoLimiteService {
             "GET /api/google-calendar/conexoes", "POST /api/google-calendar/desconectar");
     static final String MSG_ASAAS_FINANCEIRO = "A cobrança de pacientes pelo Asaas faz parte do plano Pro. Mude de plano para usar este recurso.";
     static final String MSG_NOTA_FISCAL = "A emissão de notas fiscais pelo Asaas faz parte do plano Pro. Mude de plano para usar este recurso.";
+    static final String MSG_RELATORIOS = "Os relatórios avançados fazem parte do plano Pro. Mude de plano para usar este recurso.";
+    /** Todo relatório nasce avançado. Estes abrem no Start, no modo resumido (o RelatorioService recusa o que for avançado). */
+    private static final Set<String> RELATORIOS_LIBERADOS = Set.of("/api/relatorios/faturamento", "/api/relatorios/inadimplencia");
     private static final Set<String> ASAAS_FINANCEIRO_LIBERADAS = Set.of("GET /api/financeiro/asaas/status",
             "POST /api/financeiro/asaas/desconectar");
 
@@ -92,7 +95,16 @@ public class PlanoLimiteService {
                 && !ASAAS_FINANCEIRO_LIBERADAS.contains(metodo + " " + caminho)) {
             return MSG_ASAAS_FINANCEIRO;
         }
+        if (!plano.relatoriosAvancados() && dentro(caminho, "/api/relatorios") && !RELATORIOS_LIBERADOS.contains(caminho)) {
+            return MSG_RELATORIOS;
+        }
         return null;
+    }
+
+    /** false = relatórios só no modo resumido (Start). Teste grátis e cortesia veem tudo. */
+    public boolean relatoriosAvancados(String clinicaId) {
+        PlanoEnum plano = planoComLimites(clinicaId);
+        return plano == null || plano.relatoriosAvancados();
     }
 
     /** Antes de contratar um plano menor: os cadastros ativos precisam caber nele. */

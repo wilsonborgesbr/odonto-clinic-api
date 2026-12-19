@@ -76,6 +76,8 @@ class AssinaturaStatusTest {
         assertNull(PlanoEnum.MASTER.limiteUsuarios());
         assertFalse(PlanoEnum.START.estoque() || PlanoEnum.START.googleAgenda());
         assertTrue(PlanoEnum.PRO.estoque() && PlanoEnum.PRO.googleAgenda());
+        assertFalse(PlanoEnum.START.relatoriosAvancados());
+        assertTrue(PlanoEnum.PRO.relatoriosAvancados() && PlanoEnum.MASTER.relatoriosAvancados());
     }
 
     @Test

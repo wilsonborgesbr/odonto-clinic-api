@@ -128,6 +128,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/convenios").hasAnyAuthority(CONVENIOS, PACIENTES)
                         .requestMatchers(HttpMethod.GET, "/api/convenios/*").hasAnyAuthority(CONVENIOS, PACIENTES, AGENDAMENTOS)
                         .requestMatchers("/api/convenios/**").hasAuthority(CONVENIOS)
+                        // Relatórios: produtividade é da agenda; os demais são financeiros (rota nova nasce financeira)
+                        .requestMatchers("/api/relatorios/produtividade/**").hasAuthority(AGENDAMENTOS)
+                        .requestMatchers(HttpMethod.GET, "/api/relatorios/procedimentos").hasAuthority(PROCEDIMENTOS)
+                        .requestMatchers(HttpMethod.GET, "/api/relatorios/retencao").hasAllAuthorities(PACIENTES, AGENDAMENTOS)
+                        .requestMatchers(HttpMethod.GET, "/api/relatorios/origem-pacientes").hasAuthority(PACIENTES)
+                        .requestMatchers(HttpMethod.GET, "/api/relatorios/estoque").hasAuthority(ESTOQUE)
+                        .requestMatchers("/api/relatorios/**").hasAuthority(AUDITORIA_FINANCEIRA)
                         .anyRequest().authenticated() // Qualquer outra requisição precisa de um token válido
                 )
                 // Logado sem permissão: 403 no formato padrão da API, com "mensagem" (a sessão continua válida)

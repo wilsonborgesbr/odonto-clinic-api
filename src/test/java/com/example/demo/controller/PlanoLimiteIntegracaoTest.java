@@ -36,6 +36,8 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
     private static final String ESTOQUE = "O controle de estoque faz parte do plano Pro. Mude de plano para usar este recurso.";
     private static final String GOOGLE = "A integração com o Google Agenda faz parte do plano Pro. Mude de plano para usar este recurso.";
 
+    private static final String RELATORIOS = "Os relatórios avançados fazem parte do plano Pro. Mude de plano para usar este recurso.";
+
     @Autowired DentistaRepository dentistaRepository;
 
     private void foraDoPlano(MockHttpServletResponse r, String mensagem) throws Exception {
@@ -168,6 +170,47 @@ class PlanoLimiteIntegracaoTest extends AssinaturaTestBase {
         assertFalse(desconectar.getContentAsString().contains(GOOGLE), "desconectar continua liberado");
         assertEquals(200, get("/api/pacientes", dono).getStatus());
         assertEquals(200, get("/api/agendamentos", dono).getStatus());
+    }
+
+    /**
+     * No Start, /api/relatorios inteiro é do Pro, menos faturamento e inadimplência (modo resumido): rota nova nasce
+     * travada. O gráfico e as contas que alimentam o fluxo de 6 meses seguem em todos.
+     */
+    @Test
+    void relatoriosAvancados_SoNoProENoMaster() throws Exception {
+        List<String> avancados = List.of("/api/relatorios/dre", "/api/relatorios/fluxo-caixa", "/api/relatorios/produtividade/dentistas",
+                "/api/relatorios/produtividade", "/api/relatorios", "/api/relatorios/rota-que-ainda-nao-existe",
+                "/api/relatorios/faturamento/detalhe", "/api/relatorios/inadimplencia/titulos");
+        List<String> deTodos = List.of("/api/contas-receber", "/api/contas-pagar",
+                "/api/dashboard/produtividade?metrica=FATURAMENTO&periodo=MES");
+        Clinica start = clinica();
+        ativa(start, PlanoEnum.START, CicloAssinaturaEnum.MENSAL, "sub_" + start.getId(), HOJE.plusDays(10));
+        User donoStart = usuario(start, RoleEnum.PROPRIETARIO);
+        for (String rota : avancados) {
+            foraDoPlano(get(rota, donoStart), RELATORIOS);
+            foraDoPlano(get(rota + "?de=2026-11-01&ate=2026-11-30", donoStart), RELATORIOS);
+        }
+        for (String rota : List.of("/api/relatorios/faturamento", "/api/relatorios/inadimplencia")) {
+            assertEquals(200, get(rota, donoStart).getStatus(), rota + " abre no Start");
+        }
+        for (String rota : deTodos) {
+            assertEquals(200, get(rota, donoStart).getStatus(), rota);
+        }
+
+        Clinica pro = clinica();
+        ativa(pro, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + pro.getId(), HOJE.plusDays(10));
+        Clinica master = clinica();
+        ativa(master, PlanoEnum.MASTER, CicloAssinaturaEnum.MENSAL, "sub_" + master.getId(), HOJE.plusDays(10));
+        Clinica trial = clinica();
+        assinatura(trial, b -> b.status(StatusAssinaturaEnum.TRIAL).trialInicio(HOJE).trialFim(HOJE.plusDays(7)));
+        Clinica cortesia = clinica();
+        assinatura(cortesia, b -> b.status(StatusAssinaturaEnum.CORTESIA).plano(PlanoEnum.START));
+        for (Clinica c : List.of(pro, master, trial, cortesia)) {
+            User dono = usuario(c, RoleEnum.PROPRIETARIO);
+            for (String rota : avancados) {
+                assertFalse(get(rota, dono).getContentAsString().contains("FORA_DO_PLANO"), rota);
+            }
+        }
     }
 
     @Test
