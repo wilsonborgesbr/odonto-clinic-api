@@ -48,6 +48,13 @@ public class Clinica {
     @NotBlank(message = "Nome da clínica é obrigatório")
     private String nome;
 
+    /** Tabela de preços particular da clínica (mesma estrutura da do convênio); muda só por /api/clinica/tabela-valores-particular. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.util.List<ItemTabelaConvenio> tabelaValoresParticular;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.time.LocalDate tabelaParticularVigenteDesde;
+
     private String razaoSocial;
 
     private String cnpj;

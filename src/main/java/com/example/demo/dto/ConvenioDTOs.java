@@ -33,6 +33,9 @@ public final class ConvenioDTOs {
     public record LoteBaixado(String loteId, String convenioId, LocalDate data, com.example.demo.enums.FormaPagamentoEnum formaPagamento,
                               BigDecimal valorTotal, BigDecimal valorGlosado, List<com.example.demo.model.ContaReceber> contas) {}
 
+    /** {@code origem}: CONVENIO (tabela do convênio) ou PARTICULAR (tabela da clínica); nula sem valor sugerido. */
     public record ValorSugerido(String convenioId, String convenioNome, NomeProcedimentoEnum nomeProcedimento, Long valorCentavos,
-                                String codigoTuss, LocalDate tabelaVigenteDesde) {}
+                                String codigoTuss, LocalDate tabelaVigenteDesde, String origem) {}
+
+    public record TabelaParticular(LocalDate tabelaVigenteDesde, List<com.example.demo.model.ItemTabelaConvenio> itens) {}
 }

@@ -190,6 +190,8 @@ class PermissaoPorModuloIntegracaoTest {
             rota("POST", "/api/convenios/" + ID + "/tabela-valores/copiar", CONVENIOS),
             rota("GET", "/api/procedimentos/valor-sugerido", PROCEDIMENTOS, ODONTOGRAMA),
             rota("GET", "/api/contas-receber/convenios/resumo", AUDITORIA_FINANCEIRA),
+            rota("GET", "/api/clinica/tabela-valores-particular", PROCEDIMENTOS, ODONTOGRAMA),
+            rotaSoDono("PUT", "/api/clinica/tabela-valores-particular", PROCEDIMENTOS),
             rota("POST", "/api/contas-receber/convenios/" + ID + "/baixa-lote", AUDITORIA_FINANCEIRA));
 
     static boolean mongoLocalDisponivel() {

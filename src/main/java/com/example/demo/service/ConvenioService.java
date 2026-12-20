@@ -140,7 +140,20 @@ public class ConvenioService {
     /** Substitui a tabela inteira; lista vazia apaga. */
     public Convenio alterarTabela(String id, AlterarTabela pedido) {
         Convenio c = ativo(id, AuthContextHelper.currentClinicaId(), MSG_NAO_ENCONTRADO);
-        LocalDate vigente = data(pedido == null ? null : pedido.tabelaVigenteDesde());
+        LocalDate vigente = vigencia(pedido);
+        c.setTabelaValores(itensValidados(pedido));
+        c.setTabelaVigenteDesde(vigente);
+        c.setUpdatedAt(LocalDateTime.now());
+        return convenioRepository.save(c);
+    }
+
+    /** Vigência da tabela do pedido (nula remove); formato inválido é erro em {@code tabelaVigenteDesde}. */
+    public static LocalDate vigencia(AlterarTabela pedido) {
+        return data(pedido == null ? null : pedido.tabelaVigenteDesde());
+    }
+
+    /** Valida e normaliza os itens de uma tabela de preços (convênio ou particular), na ordem do catálogo. */
+    public static List<ItemTabelaConvenio> itensValidados(AlterarTabela pedido) {
         List<ItemTabela> pedidos = pedido == null || pedido.itens() == null ? List.of() : pedido.itens();
         Map<NomeProcedimentoEnum, ItemTabelaConvenio> itens = new EnumMap<>(NomeProcedimentoEnum.class);
         for (int i = 0; i < pedidos.size(); i++) {
@@ -164,10 +177,7 @@ public class ConvenioService {
             }
             itens.put(nome, ItemTabelaConvenio.builder().nomeProcedimento(nome).valorCentavos(valor.longValueExact()).codigoTuss(tuss).build());
         }
-        c.setTabelaValores(new ArrayList<>(itens.values()));
-        c.setTabelaVigenteDesde(vigente);
-        c.setUpdatedAt(LocalDateTime.now());
-        return convenioRepository.save(c);
+        return new ArrayList<>(itens.values());
     }
 
     /** Copia valor e código TUSS de outro convênio da clínica: só os vazios ou sobrescrevendo os iguais. */

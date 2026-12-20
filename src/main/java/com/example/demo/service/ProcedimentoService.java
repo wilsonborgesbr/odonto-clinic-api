@@ -60,6 +60,8 @@ public class ProcedimentoService {
     public static final String MSG_PROCEDIMENTO_CANCELADO = "Procedimento cancelado não gera conta a receber.";
     public static final String MSG_PACIENTE_CONVENIO = "Paciente de convênio: o pagamento é pelo convênio, sem conta a receber.";
     static final String MSG_SELECIONE_PROCEDIMENTO = "Selecione o procedimento.";
+    static final String ORIGEM_CONVENIO = "CONVENIO";
+    static final String ORIGEM_PARTICULAR = "PARTICULAR";
 
     @Autowired
     private ConvenioRepository convenioRepository;
@@ -103,9 +105,12 @@ public class ProcedimentoService {
         procedimento.setId(null);
         procedimento.setClinicaId(clinicaId);
         definirConvenio(procedimento, procedimento.getConvenioId(), paciente, clinicaId, null);
-        if (procedimento.getValor() == null && procedimento.getConvenioId() != null) {
-            // Sem valor informado, vale o da tabela do convênio (retrato: a tabela mudar depois não altera o procedimento)
-            Long daTabela = itemDaTabela(procedimento.getConvenioId(), procedimento.getNomeProcedimento(), clinicaId)
+        if (procedimento.getValor() == null) {
+            // Sem valor informado, vale o da tabela do convênio ou, sem convênio, o da tabela particular da clínica
+            // (retrato: a tabela mudar depois não altera o procedimento)
+            Long daTabela = (procedimento.getConvenioId() != null
+                    ? itemDaTabela(procedimento.getConvenioId(), procedimento.getNomeProcedimento(), clinicaId)
+                    : itemParticular(clinicaId, procedimento.getNomeProcedimento()))
                     .map(ItemTabelaConvenio::getValorCentavos).orElse(null);
             procedimento.setValor(daTabela == null ? null : daTabela / 100.0);
         }
@@ -437,8 +442,26 @@ public class ProcedimentoService {
                 .flatMap(c -> c.getTabelaValores().stream()).filter(i -> i.getNomeProcedimento() == nome).findFirst();
     }
 
-    /** Valor da tabela do convênio para a ficha preencher; sem convênio ou fora da tabela, os campos de valor vêm nulos. */
+    private java.util.Optional<ItemTabelaConvenio> itemParticular(String clinicaId, NomeProcedimentoEnum nome) {
+        if (nome == null) {
+            return java.util.Optional.empty();
+        }
+        Query q = Query.query(Criteria.where("id").is(clinicaId));
+        q.fields().include("tabelaValoresParticular");
+        com.example.demo.model.Clinica c = mongoTemplate.findOne(q, com.example.demo.model.Clinica.class);
+        return c == null || c.getTabelaValoresParticular() == null ? java.util.Optional.empty()
+                : c.getTabelaValoresParticular().stream().filter(i -> i.getNomeProcedimento() == nome).findFirst();
+    }
+
+    /**
+     * Valor para a ficha preencher: com convênio, o da tabela dele; sem convênio (ou {@code particular}), o da tabela
+     * particular da clínica. Fora da tabela, os campos de valor vêm nulos.
+     */
     public ValorSugerido valorSugerido(String pacienteId, String nomeProcedimento, String convenioId) {
+        return valorSugerido(pacienteId, nomeProcedimento, convenioId, false);
+    }
+
+    public ValorSugerido valorSugerido(String pacienteId, String nomeProcedimento, String convenioId, boolean particular) {
         String clinicaId = AuthContextHelper.currentClinicaId();
         Paciente paciente = (pacienteId == null || pacienteId.isBlank() ? java.util.Optional.<Paciente>empty()
                 : pacienteRepository.findByIdAndClinicaId(pacienteId, clinicaId))
@@ -454,7 +477,9 @@ public class ProcedimentoService {
             throw new CampoInvalidoException("nomeProcedimento", MSG_SELECIONE_PROCEDIMENTO);
         }
         Convenio c;
-        if (convenioId != null && !convenioId.isBlank()) {
+        if (particular) {
+            c = null;
+        } else if (convenioId != null && !convenioId.isBlank()) {
             c = convenioRepository.findByIdAndClinicaId(convenioId.trim(), clinicaId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Convênio não encontrado."));
         } else {
@@ -464,14 +489,22 @@ public class ProcedimentoService {
             c = usaDoPaciente ? ativo(paciente.getConvenioId(), clinicaId).orElse(null) : null;
         }
         if (c == null) {
-            return new ValorSugerido(null, null, nome, null, null, null);
+            Query q = Query.query(Criteria.where("id").is(clinicaId));
+            q.fields().include("tabelaValoresParticular", "tabelaParticularVigenteDesde");
+            com.example.demo.model.Clinica clinica = mongoTemplate.findOne(q, com.example.demo.model.Clinica.class);
+            NomeProcedimentoEnum procurado = nome;
+            ItemTabelaConvenio item = clinica == null || clinica.getTabelaValoresParticular() == null ? null
+                    : clinica.getTabelaValoresParticular().stream().filter(i -> i.getNomeProcedimento() == procurado).findFirst().orElse(null);
+            return item == null ? new ValorSugerido(null, null, nome, null, null, null, null)
+                    : new ValorSugerido(null, null, nome, item.getValorCentavos(), item.getCodigoTuss(), clinica.getTabelaParticularVigenteDesde(),
+                            ORIGEM_PARTICULAR);
         }
         NomeProcedimentoEnum procurado = nome;
         // Convênio inativo não sugere valor (não aceita lançamento novo)
         ItemTabelaConvenio item = !Boolean.TRUE.equals(c.getAtivo()) ? null
                 : c.getTabelaValores().stream().filter(i -> i.getNomeProcedimento() == procurado).findFirst().orElse(null);
         return new ValorSugerido(c.getId(), c.getNome(), nome, item == null ? null : item.getValorCentavos(),
-                item == null ? null : item.getCodigoTuss(), item == null ? null : c.getTabelaVigenteDesde());
+                item == null ? null : item.getCodigoTuss(), item == null ? null : c.getTabelaVigenteDesde(), item == null ? null : ORIGEM_CONVENIO);
     }
 
     /** Vazio desvincula; um dentista da clínica é vinculado com o retrato do percentual que as regras dele dão. */

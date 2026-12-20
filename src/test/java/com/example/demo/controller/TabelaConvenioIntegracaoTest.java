@@ -326,6 +326,63 @@ class TabelaConvenioIntegracaoTest extends AssinaturaTestBase {
         assertNull(mongoTemplate.findById(particular, Procedimento.class).getConvenioId());
     }
 
+    // ───────────── tabela particular (seção 8) ─────────────
+
+    private static final String PARTICULAR = "/api/clinica/tabela-valores-particular";
+
+    @Test
+    void particular_TabelaDaClinica_SugestaoComOrigemECriacao() throws Exception {
+        JsonNode vazia = ok(chamar(HttpMethod.GET, PARTICULAR, recepcao, null));
+        assertEquals(0, vazia.get("itens").size());
+        assertTrue(vazia.get("tabelaVigenteDesde").isNull());
+        String corpo = "{\"tabelaVigenteDesde\":\"2027-01-01\",\"itens\":[" + item("SELANTE", "4000", null) + "," + item("PROFILAXIA", "15000", "81000065") + "]}";
+        MockHttpServletResponse negado = chamar(HttpMethod.PUT, PARTICULAR, recepcao, corpo);
+        assertEquals(403, negado.getStatus());
+        assertEquals("Somente o proprietário ou sócio pode alterar a tabela de preços particular.", json(negado).get("mensagem").asString());
+        campo(chamar(HttpMethod.PUT, PARTICULAR, dono, "{\"itens\":[" + item("PROFILAXIA", "0", null) + "]}"), "itens[0].valorCentavos", MSG_VALOR);
+        JsonNode t = ok(chamar(HttpMethod.PUT, PARTICULAR, dono, corpo));
+        assertEquals("2027-01-01", t.get("tabelaVigenteDesde").asString());
+        assertEquals("PROFILAXIA", t.get("itens").get(0).get("nomeProcedimento").asString(), "na ordem do catálogo");
+        assertEquals(2, ok(chamar(HttpMethod.GET, PARTICULAR, recepcao, null)).get("itens").size());
+
+        // Outra clínica não vê nem altera esta tabela
+        Clinica outra = clinica();
+        ativa(outra, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + outra.getId(), HOJE.plusDays(10));
+        User donoOutra = usuario(outra, RoleEnum.PROPRIETARIO);
+        assertEquals(0, ok(chamar(HttpMethod.GET, PARTICULAR, donoOutra, null)).get("itens").size());
+        ok(chamar(HttpMethod.PUT, PARTICULAR, donoOutra, "{\"itens\":[" + item("PROFILAXIA", "1", null) + "]}"));
+        assertEquals(15000, ok(chamar(HttpMethod.GET, PARTICULAR, dono, null)).get("itens").get(0).get("valorCentavos").asLong());
+
+        // Sugestão: particular usa a tabela da clínica; misto usa o convênio, ou a particular com particular=true
+        ok(tabela(sul, dono, "{\"itens\":[" + item("PROFILAXIA", "8000", null) + "]}"));
+        Paciente particular = paciente(Paciente.TipoPaciente.PARTICULAR, null);
+        Paciente misto = paciente(Paciente.TipoPaciente.MISTO, sul);
+        String url = "/api/procedimentos/valor-sugerido?nomeProcedimento=PROFILAXIA&pacienteId=";
+        JsonNode p = ok(chamar(HttpMethod.GET, url + particular.getId(), recepcao, null));
+        assertEquals(15000, p.get("valorCentavos").asLong());
+        assertEquals("PARTICULAR", p.get("origem").asString());
+        assertEquals("2027-01-01", p.get("tabelaVigenteDesde").asString());
+        assertTrue(p.get("convenioId").isNull());
+        JsonNode m = ok(chamar(HttpMethod.GET, url + misto.getId(), recepcao, null));
+        assertEquals(8000, m.get("valorCentavos").asLong());
+        assertEquals("CONVENIO", m.get("origem").asString());
+        JsonNode mp = ok(chamar(HttpMethod.GET, url + misto.getId() + "&particular=true", recepcao, null));
+        assertEquals(15000, mp.get("valorCentavos").asLong());
+        assertEquals("PARTICULAR", mp.get("origem").asString());
+        JsonNode foraDoConvenio = ok(chamar(HttpMethod.GET, url.replace("PROFILAXIA", "SELANTE") + misto.getId(), recepcao, null));
+        assertTrue(foraDoConvenio.get("valorCentavos").isNull() && foraDoConvenio.get("origem").isNull(), "com convênio não cai na particular");
+
+        // Criação: sem valor usa a particular; zero informado vale; retrato congelado; com convênio vale a do convênio
+        JsonNode criado = criarProcedimento(particular, "");
+        assertEquals(150.0, criado.get("valor").asDouble());
+        assertEquals(0.0, criarProcedimento(particular, ",\"valor\":0").get("valor").asDouble());
+        assertEquals(150.0, criarProcedimento(misto, "").get("valor").asDouble(), "misto sem convênio no procedimento é particular");
+        assertEquals(80.0, criarProcedimento(misto, ",\"convenioId\":\"" + sul + "\"").get("valor").asDouble());
+        ok(chamar(HttpMethod.PUT, PARTICULAR, dono, "{\"itens\":[]}"));
+        assertEquals(150.0, mongoTemplate.findById(criado.get("id").asString(), Procedimento.class).getValor());
+        assertTrue(criarProcedimento(particular, "").get("valor").isNull(), "sem tabela, sem valor");
+    }
+
     // ───────────── comissão ─────────────
 
     @Test

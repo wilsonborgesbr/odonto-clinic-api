@@ -166,6 +166,15 @@ Registra o pagamento da operadora para várias contas do convênio de uma vez (c
 
 Caixa, DRE, fluxo de caixa, faturamento por dentista e comissões nas bases de recebido usam os recebimentos gravados pela baixa, como qualquer baixa manual: a regra do caixa não muda. A glosa não é recebimento: não entra no caixa nem na comissão. Na base `PRODUZIDO`, a comissão continua sobre o valor do procedimento. O saldo em aberto das contas de convênio continua na previsão do fluxo de caixa.
 
+## 8. Tabela de preços particular da clínica (fatia 3)
+
+Mesma estrutura e mesmas validações da tabela do convênio (seção 2), guardada na clínica.
+
+- `GET /api/clinica/tabela-valores-particular` (permissão `PROCEDIMENTOS` ou `ODONTOGRAMA`): `{ "tabelaVigenteDesde": "2027-01-01", "itens": [{ "nomeProcedimento", "valorCentavos", "codigoTuss" }] }`; sem tabela, `itens: []` e vigência nula.
+- `PUT /api/clinica/tabela-valores-particular` (permissão `PROCEDIMENTOS` e perfil proprietário ou sócio): corpo e erros iguais aos do `PUT /api/convenios/{id}/tabela-valores` (`itens[i].campo`, `tabelaVigenteDesde`); substitui a tabela inteira (lista vazia apaga). Outro perfil: 403 "Somente o proprietário ou sócio pode alterar a tabela de preços particular.". Resposta 200: a tabela, no formato do `GET`.
+- `GET /api/procedimentos/valor-sugerido` ganha `origem`: `CONVENIO` (valor da tabela do convênio), `PARTICULAR` (valor da tabela particular) ou nulo (sem valor sugerido). Sem convênio (paciente particular, convênio do paciente inexistente ou inativo) usa a tabela particular. Novo parâmetro opcional `particular=true`: ignora o convênio (paciente `MISTO` lançando como particular). Com convênio, procedimento fora da tabela dele não cai na particular (valor nulo).
+- Criação do procedimento sem convênio e sem `valor` (ausente ou nulo): o servidor usa o valor da tabela particular. `valor` informado sempre vale, inclusive `0`; retrato congelado, como no convênio.
+
 ## 6. Compatibilidade
 
 Nada é migrado. Convênio sem tabela responde `tabelaValores: []`; procedimento antigo tem `convenioId` nulo.

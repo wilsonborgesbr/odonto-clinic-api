@@ -66,8 +66,9 @@ public class ProcedimentoController {
     @GetMapping("/valor-sugerido")
     public ResponseEntity<ConvenioDTOs.ValorSugerido> valorSugerido(@RequestParam(required = false) String pacienteId,
                                                                     @RequestParam(required = false) String nomeProcedimento,
-                                                                    @RequestParam(required = false) String convenioId) {
-        return ResponseEntity.ok(procedimentoService.valorSugerido(pacienteId, nomeProcedimento, convenioId));
+                                                                    @RequestParam(required = false) String convenioId,
+                                                                    @RequestParam(required = false) Boolean particular) {
+        return ResponseEntity.ok(procedimentoService.valorSugerido(pacienteId, nomeProcedimento, convenioId, Boolean.TRUE.equals(particular)));
     }
 
     @GetMapping("/{id}")
