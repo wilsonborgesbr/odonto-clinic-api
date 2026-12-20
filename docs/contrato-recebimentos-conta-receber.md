@@ -90,7 +90,7 @@ Erros:
 | 400 | `Esta conta a receber já está paga.` / `Esta conta a receber está cancelada.` | ex.: tela desatualizada depois de um Pix |
 | 400 | `Valor recebido deve ser maior que zero.` | contrato antigo sem `?valor=` ou com valor ≤ 0 |
 | 404 | `Conta a receber não encontrada.` | inclui conta de outra clínica |
-| 409 | `A conta foi alterada ao mesmo tempo por outra operação. Confira e tente de novo.` | raríssimo: concorrência que não resolveu em 5 tentativas |
+| 409 | `Esta conta foi alterada por outra operação. Atualize os dados e tente novamente.` | raríssimo: concorrência que não resolveu em 5 tentativas |
 
 Permissão: `AUDITORIA_FINANCEIRA` (sem mudança).
 

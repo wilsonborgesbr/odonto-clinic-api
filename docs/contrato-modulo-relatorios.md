@@ -557,9 +557,9 @@ Entra no fechamento: todo item do dentista com data no período, com comissão e
 |---|---|---|
 | 400 | nada a fechar | "Não há comissão a fechar para este dentista no período." |
 | 400 | total negativo (ajustes maiores que as comissões) | "O total do fechamento ficaria negativo. Os ajustes continuam pendentes para um próximo fechamento." |
-| 400 | datas | as da seção 2, em `de` e `ate`; `ate` no futuro: "A data final não pode ser depois de hoje." |
+| 400 | datas | as da seção 2, em `de` e `ate`; `ate` no futuro: "A data final não pode ser posterior à data atual." |
 | 404 | dentista de outra clínica | "Dentista não encontrado." |
-| 409 | outro fechamento do mesmo item gravado ao mesmo tempo | "Outro fechamento foi gravado ao mesmo tempo. Atualize a tela e confira antes de fechar de novo." |
+| 409 | outro fechamento do mesmo item gravado ao mesmo tempo | "Outro fechamento foi registrado simultaneamente. Atualize a página e confira os valores antes de fechar novamente." |
 
 Trava de idempotência: um item (um recebimento, um resíduo de conta antiga ou um procedimento) só pode estar em **um** fechamento ativo, garantido por índice único no banco. Dois pedidos iguais ao mesmo tempo (duplo clique) geram um fechamento e um 409 (ou um 400 de nada a fechar).
 
@@ -594,13 +594,13 @@ Parâmetros: `dentistaId` (opcional), `status` (`FECHADO`, `PAGO` ou `CANCELADO`
 Corpo opcional: `{ "dataPagamento": "2026-12-31", "gerarContaPagar": true }`. `dataPagamento` padrão hoje, não pode ser futura; `gerarContaPagar` padrão `true`.
 
 - Status vai a `PAGO`. Com `gerarContaPagar` e `valorFinal` maior que zero, lança uma conta a pagar **já paga**: categoria `COMISSAO`, fornecedor = nome do dentista, descrição "Comissões de Dra. Ana Lima: 01/12/2026 a 31/12/2026" (antes da etapa 1 da remuneração, "Comissão de ..."), valor = `valorFinal`, vencimento e pagamento = `dataPagamento`. O id vai em `contaPagarId`. Com `valorFinal` zero, nenhuma conta é lançada.
-- 409 "Este fechamento já foi pago." ou "Este fechamento foi cancelado."; 409 "O fechamento foi alterado ao mesmo tempo. Atualize a tela." quando dois pedidos chegam juntos (controle de versão). Só um deles lança a conta a pagar.
+- 409 "Este fechamento já foi pago." ou "Este fechamento foi cancelado."; 409 "O fechamento foi alterado simultaneamente. Atualize a página." quando dois pedidos chegam juntos (controle de versão). Só um deles lança a conta a pagar.
 
 ### `POST /api/relatorios/comissoes/fechamentos/{id}/cancelar`
 
 Só para `FECHADO` (pago não se cancela: o repasse já saiu). Só o fechamento ativo mais recente do dentista pode ser cancelado, e só se nenhum ajuste posterior se refere aos itens dele. Os itens voltam a ficar a fechar e os ajustes que ele tinha voltam a ficar pendentes. O registro fica, com status `CANCELADO`.
 
-409: "Este fechamento já foi pago.", "Este fechamento já foi cancelado.", "Só o fechamento mais recente do dentista pode ser cancelado.", "Há ajustes ligados aos itens deste fechamento. Ele não pode ser cancelado.".
+409: "Este fechamento já foi pago.", "Este fechamento já foi cancelado.", "Apenas o fechamento mais recente do dentista pode ser cancelado.", "Fechamento com ajustes vinculados aos seus itens. Cancelamento não permitido.".
 
 ## 20. Item e ajuste
 
@@ -699,7 +699,7 @@ Todos criados na subida, sem apagar nem alterar índice existente.
 
 ## 24. Decisões da implementação (Fase 3)
 
-- **Erros de campo** seguem a seção 2: `{"mensagem": {"campo": "texto"}}`. Período acima de 731 dias, em `ate`: "O período vai até 731 dias. Escolha um período menor." (vale para `/comissoes`, `/comissoes/fechamentos` e `/dentistas/faturamento`). Fechamento sem `dentistaId`: "Informe o dentista." em `dentistaId`. `dataPagamento` futura: "A data do pagamento não pode ser depois de hoje." em `dataPagamento`; formato errado: "Data inválida. Use o formato AAAA-MM-DD.". `PUT /comissoes/configuracao` sem `baseComissao`: a mesma mensagem de valor inválido.
+- **Erros de campo** seguem a seção 2: `{"mensagem": {"campo": "texto"}}`. Período acima de 731 dias, em `ate`: "O período máximo é de 731 dias. Selecione um período menor." (vale para `/comissoes`, `/comissoes/fechamentos` e `/dentistas/faturamento`). Fechamento sem `dentistaId`: "Informe o dentista." em `dentistaId`. `dataPagamento` futura: "A data do pagamento não pode ser depois de hoje." em `dataPagamento`; formato errado: "Data inválida. Use o formato AAAA-MM-DD.". `PUT /comissoes/configuracao` sem `baseComissao`: a mesma mensagem de valor inválido.
 - **Valores fechados são congelados também na apuração.** Em `GET /comissoes`, o item que já está num fechamento ativo conta pelo valor do fechamento e para o dentista do fechamento (não para o dentista atual da conta), na data em que foi fechado. Por isso `comissaoGerada` = `jaFechada` + `aFechar` sempre; o que mudou depois aparece em `ajustesPendentes`.
 - Item com percentual, mas cuja comissão arredonda para zero (ex.: R$ 0,01 a 40%), soma na base e não entra em fechamento. `semPercentual` conta só os sem percentual (nulo ou zero).
 - Os itens que a trava entre bases tira (seção 16) ficam fora da apuração inteira, inclusive de `valorBase`.
@@ -729,12 +729,12 @@ Tudo é compatível com o que existe: fechamentos antigos continuam iguais (os c
 | `PERCENTUAL` | Percentual | gera (retrato ou padrão, como na Fase 3) | não |
 | `DIARIA` | Diária | não gera | sim |
 | `MISTO` | Diária + percentual | gera, se houver percentual (o padrão pode ficar vazio) | sim |
-| `VALOR_FIXO` | reservado para a etapa 3 | | |
+| `VALOR_FIXO` | Valor fixo (etapa 3, seção 34) | | |
 
 - **Dentista sem modelo gravado** (todos os de hoje): vale `PERCENTUAL` se tiver percentual padrão, senão `NENHUM`, e o cálculo é exatamente o da Fase 3. A resposta sempre traz o modelo efetivo.
 - O modelo vale para o que ainda não foi fechado. O que já está em fechamento não muda.
 - `semPercentual` (seção 15) só conta itens de dentista sem modelo gravado ou em `PERCENTUAL`; em `DIARIA`, `NENHUM` e `MISTO` não é aviso, é escolha.
-- `VALOR_FIXO` ainda é recusado na API: 400 na mensagem de valor inválido.
+- `VALOR_FIXO`: liberado na etapa 3 (seção 34).
 
 ### `GET /api/relatorios/comissoes/configuracao` (campos novos em cada dentista)
 
@@ -751,7 +751,7 @@ Tudo é compatível com o que existe: fechamentos antigos continuam iguais (os c
 { "modeloRemuneracao": "MISTO", "percentualComissaoPadrao": 30, "valorDiaria": 250.00 }
 ```
 
-- `modeloRemuneracao`: obrigatório, um de `NENHUM`, `PERCENTUAL`, `DIARIA`, `MISTO`. Erro em `modeloRemuneracao`: "Valor inválido. Use um de: NENHUM, PERCENTUAL, DIARIA, MISTO.".
+- `modeloRemuneracao`: obrigatório, um de `NENHUM`, `PERCENTUAL`, `DIARIA`, `MISTO` e, desde a etapa 3, `VALOR_FIXO`. Erro em `modeloRemuneracao`: "Modelo de comissão inválido. Informe Sem comissão, Percentual, Diária, Diária mais percentual ou Valor fixo.".
 - `PERCENTUAL`: `percentualComissaoPadrao` obrigatório (0 a 100, até 2 casas): "Informe um percentual de 0 a 100, com até 2 casas decimais.".
 - `MISTO`: percentual opcional (vazio = a diária cobre os procedimentos).
 - `DIARIA` e `MISTO`: `valorDiaria` obrigatório, maior que zero, até R$ 100.000,00 e até 2 casas. Erro em `valorDiaria`: "Informe o valor da diária, maior que zero e com até 2 casas decimais.".
@@ -794,8 +794,8 @@ Dias com ao menos um agendamento `REALIZADO` do dentista (pelo dia de início, n
 
 - `tipo`: `INTEIRA` (padrão quando ausente) ou `MEIA`. `observacao`: até 200 caracteres.
 - `valor` ausente: o padrão. Informado e diferente do padrão do tipo: só proprietário ou sócio (403 "Somente o proprietário ou um sócio pode lançar diária com valor diferente do padrão."). Validação em `valor`: "Informe o valor da diária, maior que zero e com até 2 casas decimais.".
-- Erros 400 por campo: `dentistaId` "Informe o dentista." / "Este dentista não recebe por diária. Mude o modelo de repasse para Diária ou Diária + percentual."; `data` "Informe a data." / "A data da diária não pode ser depois de hoje." / formato inválido (seção 1); `observacao` "A observação deve ter no máximo 200 caracteres.". Dentista de outra clínica: 404.
-- Já existe diária do dentista no dia: 409 "Já existe diária deste dentista nesta data.".
+- Erros 400 por campo: `dentistaId` "Informe o dentista." / "Dentista sem modelo de diária. Altere o modelo de comissão para Diária ou Diária mais percentual."; `data` "Informe a data." / "A data da diária não pode ser posterior à data atual." / formato inválido (seção 1); `observacao` "A observação deve ter no máximo 200 caracteres.". Dentista de outra clínica: 404.
+- Já existe diária do dentista no dia: 409 "Data já possui diária lançada para este dentista.".
 
 ### `POST /api/relatorios/comissoes/diarias/lote` (sugestões em 1 clique, 201)
 
@@ -803,13 +803,13 @@ Dias com ao menos um agendamento `REALIZADO` do dentista (pelo dia de início, n
 { "dentistaId": "...", "datas": ["2026-12-10", "2026-12-11"], "tipo": "INTEIRA", "origem": "AGENDA", "observacao": null }
 ```
 
-Lança cada data no valor padrão. `origem` é opcional: `AGENDA` (padrão quando ausente, para as sugestões confirmadas) ou `MANUAL` (vários dias lançados à mão); outro valor dá 400 em `origem`: "Valor inválido. Use um de: AGENDA, MANUAL.". `observacao` é opcional, até 200 caracteres, com a mesma validação e mensagem do lançamento individual, e vai para todas as diárias do lote. Até 62 datas por pedido ("Escolha até 62 dias por vez." em `datas`; vazio: "Escolha ao menos um dia."). Mesmas regras de dentista e data. Dias que já têm diária são pulados. Resposta: `{ "criadas": [Diária...], "ignoradas": ["2026-12-11"] }`.
+Lança cada data no valor padrão. `origem` é opcional: `AGENDA` (padrão quando ausente, para as sugestões confirmadas) ou `MANUAL` (vários dias lançados à mão); outro valor dá 400 em `origem`: "Origem inválida. Informe Sugestão da agenda ou Lançamento manual.". `observacao` é opcional, até 200 caracteres, com a mesma validação e mensagem do lançamento individual, e vai para todas as diárias do lote. Até 62 datas por pedido ("Selecione no máximo 62 datas por lançamento." em `datas`; vazio: "Selecione ao menos uma data."). Mesmas regras de dentista e data. Dias que já têm diária são pulados. Resposta: `{ "criadas": [Diária...], "ignoradas": ["2026-12-11"] }`.
 
 ### `PUT /api/relatorios/comissoes/diarias/{id}` e `DELETE /api/relatorios/comissoes/diarias/{id}`
 
 - PUT: `{ "tipo": "INTEIRA", "valor": null, "observacao": "..." }`. Muda tipo, valor e observação (a data e o dentista não mudam; para isso, exclua e lance de novo). Mesmas regras de valor e permissão do POST. Resposta 200: a diária.
 - DELETE: 204.
-- Diária em fechamento ativo (`FECHADA` ou `PAGA`): 409 "Esta diária já está em um fechamento. Cancele o fechamento para alterar.". De outra clínica ou inexistente: 404 "Diária não encontrada.".
+- Diária em fechamento ativo (`FECHADA` ou `PAGA`): 409 "Diária incluída em fechamento. Para alterá-la, cancele o fechamento.". De outra clínica ou inexistente: 404 "Diária não encontrada.".
 - Quem lança, edita no padrão e exclui: quem tem `AUDITORIA_FINANCEIRA` (plano Pro ou Master, como o resto da seção 14).
 
 ## 27. Diárias na apuração, no fechamento e no pagamento
@@ -861,7 +861,7 @@ Onde aparece:
 Regra: `{ "escopo": "ESPECIALIDADE", "especialidade": "ENDODONTIA", "nomeProcedimento": null, "tipoCalculo": "PERCENTUAL", "percentual": 30.00 }` ou `{ "escopo": "PROCEDIMENTO", "especialidade": null, "nomeProcedimento": "EXTRACAO_DENTE_SISO", "tipoCalculo": "PERCENTUAL", "percentual": 0 }`.
 
 - `percentual` de 0 a 100, até 2 casas; **0 é válido** (procedimento coberto pela diária, sem comissão).
-- `tipoCalculo` opcional; só `PERCENTUAL` por ora (padrão quando ausente). `VALOR_FIXO` fica para a etapa 3 e hoje dá 400.
+- `tipoCalculo` opcional; `PERCENTUAL` quando ausente. `VALOR_FIXO` a partir da etapa 3 (seção 35).
 - As regras ficam no dentista, fora de `/api/dentistas` (não aparecem nem são gravadas pelo cadastro).
 - Valem nos modelos `PERCENTUAL` e `MISTO` (e no dentista antigo sem modelo). Em `DIARIA` e `NENHUM` ficam guardadas, mas não geram comissão (a regra da seção 25 continua).
 
@@ -872,10 +872,10 @@ Regra: `{ "escopo": "ESPECIALIDADE", "especialidade": "ENDODONTIA", "nomeProcedi
 ### `PUT /api/relatorios/comissoes/dentistas/{dentistaId}/regras` (só proprietário ou sócio)
 
 Corpo `{ "regras": [Regra...] }`: **substitui** a lista inteira (lista vazia apaga todas). Resposta 200 no formato do GET. Erros 400, com o campo indicando a posição (`regras[2].percentual`):
-- `regras[i].escopo`: "Valor inválido. Use um de: ESPECIALIDADE, PROCEDIMENTO."
-- `regras[i].especialidade`: "Escolha a especialidade da regra." (ausente ou inválida, no escopo `ESPECIALIDADE`)
-- `regras[i].nomeProcedimento`: "Escolha o procedimento da regra." (ausente ou inválido, no escopo `PROCEDIMENTO`)
-- `regras[i].tipoCalculo`: "Por enquanto as regras aceitam só percentual."
+- `regras[i].escopo`: "Tipo de regra inválido. Informe Especialidade ou Procedimento."
+- `regras[i].especialidade`: "Selecione a especialidade da regra." (ausente ou inválida, no escopo `ESPECIALIDADE`)
+- `regras[i].nomeProcedimento`: "Selecione o procedimento da regra." (ausente ou inválido, no escopo `PROCEDIMENTO`)
+- `regras[i].tipoCalculo`: "Tipo de cálculo inválido. Informe Percentual ou Valor fixo." (etapa 3)
 - `regras[i].percentual`: "Informe um percentual de 0 a 100, com até 2 casas decimais."
 - duplicada: `regras[i].especialidade` "Já existe uma regra para esta especialidade." ou `regras[i].nomeProcedimento` "Já existe uma regra para este procedimento."
 
@@ -904,3 +904,59 @@ O percentual de um procedimento é resolvido nesta ordem:
 - Fechamento: cada item traz `origemPercentual`, congelado no momento do fechamento (nulo nos fechamentos anteriores a esta etapa e nas diárias).
 - `GET` e `PUT /comissoes/procedimentos/{id}`: campos novos `especialidade`, `origemPercentual` e `percentualPelaRegra` (o que as regras e o padrão dariam hoje, sem o ajuste manual; para a tela mostrar "a regra daria 30%").
 - O cálculo (`base × percentual ÷ 100`, item a item, meio para cima) não muda.
+
+---
+
+# Remuneração de dentistas, etapa 3: valor fixo em reais por procedimento
+
+Valor fixo em reais por procedimento, como modelo pronto do dentista, em regras por especialidade e por procedimento e no ajuste manual do procedimento. Usa a mesma prioridade, o mesmo retrato e a mesma origem da etapa 2. Tudo retrocompatível: fechamentos antigos não mudam, e dentista sem valor fixo calcula exatamente como hoje. **Valores fixos de configuração trafegam em centavos inteiros** (campos com o sufixo `Centavos`); os valores dos relatórios continuam em reais.
+
+## 34. Modelo `VALOR_FIXO` e valor fixo padrão
+
+| Valor | Na tela | Comissão nos procedimentos | Diária |
+|---|---|---|---|
+| `VALOR_FIXO` | Valor fixo | valor fixo por procedimento (retrato, regra ou padrão) | não |
+| `MISTO` | Diária mais percentual ou Diária mais valor fixo | percentual **ou** valor fixo padrão (os dois podem ficar vazios) | sim |
+
+`PUT /comissoes/dentistas/{dentistaId}/remuneracao` ganha `valorFixoPadraoCentavos` (inteiro):
+- `VALOR_FIXO`: obrigatório, de 1 a 10000000 (R$ 100.000,00). Percentual e diária são removidos.
+- `MISTO`: opcional; informado junto com `percentualComissaoPadrao`, 400 em `valorFixoPadraoCentavos`: "Informe apenas o percentual ou o valor fixo.".
+- `NENHUM`, `PERCENTUAL` e `DIARIA`: o valor fixo padrão é removido.
+- Erro em `valorFixoPadraoCentavos`: "Informe um valor fixo maior que zero e de até R$ 100.000,00.".
+- `modeloRemuneracao` inválido: "Modelo de comissão inválido. Informe Sem comissão, Percentual, Diária, Diária mais percentual ou Valor fixo.".
+- `valorFixoPadraoCentavos` aparece em cada dentista de `GET /comissoes/configuracao`, da resposta deste PUT, de `GET/PUT .../regras` e de `GET /comissoes` (nulo quando não há).
+- Valor fixo zero não existe: "Coberto pela diária" continua sendo percentual 0.
+- `semPercentual` passa a contar também os itens sem comissão definida de dentista em `VALOR_FIXO`.
+
+## 35. Regras e ajuste manual com valor fixo
+
+Regra: `{ "escopo": "PROCEDIMENTO", "nomeProcedimento": "TRATAMENTO_CANAL_UNIRRADICULAR", "tipoCalculo": "VALOR_FIXO", "valorFixoCentavos": 15000, "percentual": null }`.
+- `tipoCalculo`: `PERCENTUAL` (padrão quando ausente) ou `VALOR_FIXO`. Inválido: 400 em `regras[i].tipoCalculo`: "Tipo de cálculo inválido. Informe Percentual ou Valor fixo.".
+- `VALOR_FIXO`: `valorFixoCentavos` obrigatório (1 a 10000000), erro em `regras[i].valorFixoCentavos` com a mensagem do valor fixo; `percentual` é ignorado e volta nulo. `PERCENTUAL`: como na etapa 2; `valorFixoCentavos` é ignorado e volta nulo.
+- Regras de valor fixo valem nos modelos `PERCENTUAL`, `MISTO` e `VALOR_FIXO` (e no dentista sem modelo). Em `DIARIA` e `NENHUM` ficam guardadas, sem gerar comissão.
+- A prioridade da seção 32 não muda: manual, regra do procedimento, regra da especialidade, padrão (valor fixo padrão quando existir, senão percentual padrão). Uma regra de percentual pode vencer um padrão de valor fixo e vice-versa.
+
+`PUT /comissoes/procedimentos/{id}`: corpo `{ "percentualComissaoAplicado": null, "valorFixoComissaoCentavos": 15000 }`.
+- Só um dos dois (os dois: 400 em `valorFixoComissaoCentavos`, "Informe apenas o percentual ou o valor fixo."). Valor fixo inválido: mensagem do valor fixo, em `valorFixoComissaoCentavos`.
+- Qualquer um grava origem `MANUAL`. Os dois nulos removem o ajuste, como na etapa 2 (retrata a regra que se aplica, de qualquer tipo).
+- `GET` e `PUT` trazem os campos novos: `tipoCalculo` (`PERCENTUAL`, `VALOR_FIXO` ou nulo sem comissão), `valorFixoComissaoCentavos` (retrato), `valorFixoPadraoDoDentistaCentavos`, `valorFixoPelaRegraCentavos` (ao lado de `percentualPelaRegra`; só um dos dois vem preenchido) e `valorFixoAcimaDoValor`.
+
+## 36. Retrato, parcelas e cálculo
+
+- **Retrato:** `valorFixoComissaoCentavos` fica no procedimento e nas contas a receber, ao lado de `percentualComissaoAplicado`, nos mesmos momentos da seção 32 e com a mesma `origemPercentualComissao`. Só um dos dois fica preenchido. Em `/api/contas-receber` aparece só de leitura, com `valorFixoDaParcelaCentavos` (a parte desta parcela).
+- **Rateio nas parcelas:** a conta guarda o valor fixo do atendimento inteiro, e cada parcela recebe a sua parte por `Parcelamento.dividir(valorFixo, numeroParcelas)`. As primeiras partes são iguais e a última absorve os centavos. Conta à vista ou avulsa: o valor inteiro. Cada conta conta como um atendimento: duas contas avulsas ligadas ao mesmo procedimento pagam o valor fixo duas vezes.
+- **Base `PRODUZIDO`:** procedimento `CONCLUIDO` rende o valor fixo inteiro, qualquer que seja o valor do procedimento. **Convênio com valor 0 funciona:** procedimento de valor 0 com dentista entra como item (`valorBase` 0) quando há valor fixo. Mudar o valor do procedimento não muda a comissão.
+- **Bases de recebido:** cada recebimento rende a parte da parcela proporcional ao que o paciente efetivamente pagou: `parte × min(valor bruto recebido, valor da parcela) ÷ valor da parcela`, meio para cima. A taxa do Asaas não reduz o valor fixo, porque o cálculo usa o bruto também na base `RECEBIDO_LIQUIDO`. `valorBase` do item continua sendo a base da clínica. Pagamentos parciais somam a parte inteira quando a parcela é quitada (pode haver diferença de 1 centavo pelo arredondamento de cada recebimento). Nas bases de recebido, conta de valor 0 não tem recebimento e não gera comissão: convênio sem cobrança precisa da base `PRODUZIDO`.
+- **Valor fixo maior que o valor do procedimento:** permitido (convênio, procedimento cortesia), sem 400. Sinalizado em `valorFixoAcimaDoValor: true` no `GET` e no `PUT` de `/comissoes/procedimentos/{id}`, para a tela avisar.
+
+## 37. Ajustes, fechamento e relatórios
+
+- **Item** (`GET /comissoes` com `dentistaId` e fechamento), campos novos: `tipoCalculo` (nulo nas diárias e em itens sem comissão) e `valorFixoCentavos` (a parte da parcela, ou o valor do procedimento na base `PRODUZIDO`; nulo no percentual). No item de valor fixo, `percentual` vem nulo.
+- **Fechamento:** o item congela `tipoCalculo`, `valorFixoCentavos` e o valor da parcela. `valorComissaoBruta` soma percentual e valor fixo; fechamentos antigos não mudam.
+- **Ajustes:** a conciliação da seção 18 recalcula o item de valor fixo pelos valores congelados. Estorno, chargeback, devolução parcial e exclusão geram ajuste proporcional ao bruto que deixou de ser recebido. Taxa do Asaas que chega depois não gera ajuste. Na base `PRODUZIDO`, procedimento que deixa de estar `CONCLUIDO` ou é excluído gera ajuste do valor fixo inteiro; mudança de valor não gera ajuste. O ajuste traz o campo novo `valorFixoCentavos`.
+- **Totais:** `comissaoGerada`, `jaFechada`, `aFechar` (`GET /comissoes`) e `comissao`, `remuneracaoTotal` (faturamento por dentista) já somam o valor fixo, sem campo novo.
+- **Exportações:** são geradas na tela a partir destes mesmos campos; o backend não tem exportação própria.
+
+## 38. Compatibilidade
+
+Nada é migrado. Dentista, regra, procedimento e conta sem valor fixo calculam como na etapa 2. Fechamentos e ajustes antigos não trazem os campos novos (nulos).

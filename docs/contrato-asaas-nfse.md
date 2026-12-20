@@ -247,7 +247,7 @@ O `status` da nota no Asaas lista só `SCHEDULED`, `AUTHORIZED`, `PROCESSING_CAN
 - 4xx do Asaas viram 400 com as descrições do Asaas sem documentos.
 - Rede, 429 e 5xx viram 503.
 - 401 marca a conexão como `ERRO_AUTH` e responde 409.
-- 403 responde 409 "A chave de API conectada não tem permissão para emitir notas fiscais. Crie no Asaas uma chave com acesso às notas fiscais e conecte de novo." e não derruba a conexão.
+- 403 responde 409 "A chave de API conectada não tem permissão para emitir notas fiscais. Crie no Asaas uma chave com permissão para notas fiscais e reconecte a conta." e não derruba a conexão.
 
 ### API do Bokka (`AsaasNotaFiscalController`)
 Todas as rotas exigem `EMITIR_NOTA_FISCAL` (proprietário, sócio, administrador e financeiro por padrão) e plano Pro ou Master (no Start, 403 com `codigo: "FORA_DO_PLANO"`). Nota ou conta de outra clínica responde 404.

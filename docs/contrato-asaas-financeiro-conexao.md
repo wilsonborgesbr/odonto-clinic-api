@@ -69,8 +69,8 @@ webhook "Bokka" no painel do Asaas.
 |---|---|---|
 | 400 | `{"apiKey": "Cole a chave de API do Asaas."}` ou tamanho inválido | validação do corpo |
 | 400 | `{"apiKey": "Chave de API recusada pelo Asaas. Confira se copiou a chave inteira e se ela é da conta de produção."}` | chave inválida ou de outro ambiente |
-| 400 | `A conta Asaas não tem e-mail cadastrado. Complete os dados comerciais no Asaas e tente de novo.` | conta sem e-mail (o webhook exige) |
-| 400 | `O Asaas recusou o cadastro do webhook do Bokka. Confira no Asaas, em Integrações > Webhooks, se a conta já tem 10 webhooks e tente de novo.` | |
+| 400 | `A conta Asaas não tem e-mail cadastrado. Complete os dados comerciais no Asaas e tente novamente.` | conta sem e-mail (o webhook exige) |
+| 400 | `O Asaas recusou o cadastro do webhook do Bokka. Confira no Asaas, em Integrações > Webhooks, se a conta já tem 10 webhooks e tente novamente.` | |
 | 402 | (mensagens de sempre) | clínica bloqueada por falta de pagamento |
 | 403 | `Somente o proprietário ou sócio pode gerenciar a conta Asaas da clínica.` | outro cargo |
 | 403 + `codigo: "FORA_DO_PLANO"` | `A cobrança de pacientes pelo Asaas faz parte do plano Pro. Mude de plano para usar este recurso.` | conectar no Start |

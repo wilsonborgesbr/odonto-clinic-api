@@ -92,9 +92,9 @@ Erros (formato padrão `ErroPadrao`):
 | 400 | `O Asaas recusou a cobrança.` + o motivo do Asaas (ex.: valor mínimo) | números de 11 dígitos ou mais (CPF, CNPJ, telefone) chegam como `***` |
 | 404 | `Conta a receber não encontrada.` | inclui conta de outra clínica |
 | 409 | `Conecte a conta Asaas da clínica antes de gerar cobranças pelo Asaas.` | |
-| 409 | `O Asaas recusou a chave salva (revogada ou expirada). Desconecte e conecte de novo com uma chave nova.` | a conexão passa a `ERRO_AUTH` |
+| 409 | `O Asaas recusou a chave salva (revogada ou expirada). Desconecte e reconecte utilizando uma nova chave de API.` | a conexão passa a `ERRO_AUTH` |
 | 409 | `Esta conta já tem uma cobrança Pix em aberto no Asaas. ...` (ou "por boleto", ou "no cartão de crédito") | pediu outro tipo |
-| 409 | `Já existe uma cobrança sendo gerada para esta conta. Aguarde alguns segundos e confira de novo.` | dois cliques simultâneos |
+| 409 | `Já existe uma cobrança em processamento para esta conta. Aguarde alguns segundos e verifique novamente.` | dois cliques simultâneos |
 | 503 | `O Asaas não respondeu. Tente novamente em alguns minutos.` | tentar de novo é seguro (não duplica). Se a cobrança chegou a ser criada e o paciente já pagou, a nova tentativa devolve a cobrança `RECEBIDA` e a baixa já é dada |
 
 ## `GET /api/financeiro/asaas/cobrancas/conta/{contaReceberId}`
