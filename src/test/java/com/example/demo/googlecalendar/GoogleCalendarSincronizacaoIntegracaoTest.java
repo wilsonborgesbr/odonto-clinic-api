@@ -182,6 +182,9 @@ class GoogleCalendarSincronizacaoIntegracaoTest {
     private FakeGoogleCalendarApi.Armazenado esperarEvento(String conexaoId, String agendamentoId) throws Exception {
         String eid = eventoId(conexaoId, agendamentoId);
         aguardar("evento " + eid, () -> fake.evento(eid) != null && !fake.evento(eid).cancelado);
+        // O vínculo é gravado logo depois da chamada ao Google: sem esperar por ele, quem o lê em seguida pega a janela
+        aguardar("vínculo " + eid, () -> mongo.exists(new Query(Criteria.where("conexaoId").is(conexaoId)
+                .and("agendamentoId").is(agendamentoId).and("googleEventId").is(eid)), GoogleCalendarEvento.class));
         return fake.evento(eid);
     }
 

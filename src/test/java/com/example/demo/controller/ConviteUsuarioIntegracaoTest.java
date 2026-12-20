@@ -141,6 +141,11 @@ class ConviteUsuarioIntegracaoTest {
         if (ator != null) {
             req.header("Authorization", "Bearer " + tokenService.generateToken(ator, codigo, "Clínica Sorriso"));
         }
+        if (url.startsWith("/auth/")) {
+            // IP próprio por chamada: as rotas públicas de token têm limite por IP, e aqui o assunto é o convite
+            String ip = "10.88." + java.util.UUID.randomUUID();
+            req.with(r -> { r.setRemoteAddr(ip); return r; });
+        }
         MockHttpServletResponse r = mvc.perform(req).andReturn().getResponse();
         r.setCharacterEncoding("UTF-8");
         return r;

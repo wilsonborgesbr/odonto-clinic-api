@@ -11,6 +11,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -34,11 +36,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Ignorado quando não há Mongo em localhost:27017.
  */
 @EnabledIf("mongoLocalDisponivel")
-@SpringBootTest(properties = {
-        "spring.mongodb.uri=mongodb://localhost:27017/tmp_teste_auth_fluxos",
-        "app.frontend-url=https://bokka.com.br"})
+@SpringBootTest(properties = "app.frontend-url=https://bokka.com.br")
 @AutoConfigureMockMvc
 class AuthFluxosIntegracaoTest {
+
+    // Banco com sufixo por execução: outra suíte rodando ao mesmo tempo no mesmo Mongo derrubava o banco de nome fixo
+    // no meio dos testes (a clínica recém-cadastrada sumia)
+    private static final String BANCO = "tmp_teste_auth_fluxos_" + UUID.randomUUID().toString().substring(0, 8);
+
+    @DynamicPropertySource
+    static void banco(DynamicPropertyRegistry registro) {
+        registro.add("spring.mongodb.uri", () -> "mongodb://localhost:27017/" + BANCO);
+    }
 
     static boolean mongoLocalDisponivel() {
         try (java.net.Socket socket = new java.net.Socket()) {
@@ -525,9 +534,13 @@ class AuthFluxosIntegracaoTest {
     }
 
     @Test
-    void swaggerDesligadoForaDoPerfilLocal() throws Exception {
+    void swaggerDesligadoForaDoPerfilLocal_SemLoginNemChegaAoSwagger() throws Exception {
+        String token = registrar("sw-" + unico(), "sw-" + unico() + "@teste.com", ipAleatorio()).token();
         for (String caminho : List.of("/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui/index.html")) {
-            assertEquals(404, mvc.perform(get(caminho)).andReturn().getResponse().getStatus(), caminho);
+            int semLogin = mvc.perform(get(caminho)).andReturn().getResponse().getStatus();
+            assertTrue(semLogin == 401 || semLogin == 403, caminho + " sem login veio " + semLogin);
+            assertEquals(404, mvc.perform(get(caminho).header("Authorization", "Bearer " + token))
+                    .andReturn().getResponse().getStatus(), caminho + " com login: desligado");
         }
     }
 

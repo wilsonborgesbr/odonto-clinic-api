@@ -1,5 +1,6 @@
 package com.example.demo.config;
 
+import com.example.demo.controller.SaudeController;
 import com.example.demo.enums.PermissaoEnum;
 import com.example.demo.service.AssinaturaService;
 import com.example.demo.service.PlanoLimiteService;
@@ -9,8 +10,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -19,6 +24,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -57,8 +63,19 @@ public class SecurityConfig {
     @Autowired
     private RelogioAssinatura relogioAssinatura;
 
+    private static final String PERFIL_LOCAL = "local";
+
+    @Autowired
+    private Environment ambiente;
+
     @Value("${app.cors.allowed-origins}")
     private List<String> origensPermitidas;
+
+    /** Swagger aberto só no perfil local; fora dele, mesmo ligado por engano, exige login. */
+    private AuthorizationManager<RequestAuthorizationContext> acessoAoSwagger() {
+        return ambiente.matchesProfiles(PERFIL_LOCAL) ? (autenticacao, contexto) -> new AuthorizationDecision(true)
+                : AuthenticatedAuthorizationManager.authenticated();
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
@@ -91,7 +108,9 @@ public class SecurityConfig {
                         // Eventos da conta Asaas de cada clínica (autenticados pelo token próprio da clínica)
                         .requestMatchers(HttpMethod.POST, "/api/public/webhooks/asaas-financeiro/*").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // Saúde para o monitoramento: só UP ou DOWN, sem detalhe interno
+                        .requestMatchers(HttpMethod.GET, SaudeController.CAMINHO).permitAll()
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").access(acessoAoSwagger())
                         .requestMatchers("/api/agendamentos/**").hasAuthority(AGENDAMENTOS)
                         // Nome e ficha do paciente também são lidos pela agenda, pelo odontograma e pelo financeiro
                         .requestMatchers(HttpMethod.GET, "/api/pacientes", "/api/pacientes/resumo")

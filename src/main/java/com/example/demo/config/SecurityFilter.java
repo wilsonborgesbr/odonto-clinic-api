@@ -33,6 +33,15 @@ public class SecurityFilter extends OncePerRequestFilter {
     @Autowired
     private AcessoUsuarioService acessoUsuarioService;
 
+    /**
+     * A saúde do monitoramento ignora o token: sem isso, um JWT válido faria o filtro consultar o banco a cada chamada,
+     * fora do cache e do tempo máximo da saúde, e daria 500 com o Mongo fora em vez de DOWN.
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return AssinaturaFilter.ehSaude(request);
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,

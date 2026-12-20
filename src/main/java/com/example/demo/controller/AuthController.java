@@ -100,6 +100,11 @@ public class AuthController {
     static final int MAX_CADASTROS_POR_EMAIL = 3;
     static final String MSG_LIMITE_CADASTRO = "Muitas tentativas de cadastro em pouco tempo. Tente novamente mais tarde.";
     private static final Duration JANELA_CADASTRO = Duration.ofHours(1);
+    // Rotas que recebem um token de e-mail (link de senha, convite, confirmação): o token é longo e aleatório, e o limite
+    // por IP barra quem tenta adivinhar. Cada rota conta à parte; o fluxo normal usa duas ou três chamadas.
+    static final int MAX_USOS_DE_TOKEN_POR_IP = 20;
+    static final String MSG_LIMITE_TOKEN = "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
+    private static final Duration JANELA_TOKEN = Duration.ofMinutes(15);
     private static final Pattern CODIGO_CLINICA = Pattern.compile(RegisterClinicaRequestDTO.REGEX_CODIGO);
 
     /**
@@ -126,7 +131,9 @@ public class AuthController {
     }
 
     @PostMapping("/validar-token")
-    public ResponseEntity<ValidarTokenResponseDTO> validarToken(@RequestBody @Valid ValidarTokenRequestDTO data) {
+    public ResponseEntity<ValidarTokenResponseDTO> validarToken(@RequestBody @Valid ValidarTokenRequestDTO data,
+                                                                HttpServletRequest request) {
+        limitarToken("validar-token", request);
         return ResponseEntity.ok(recuperacaoSenhaService.validarToken(data));
     }
 
@@ -138,24 +145,35 @@ public class AuthController {
     }
 
     @PostMapping("/redefinir-senha")
-    public ResponseEntity<MensagemDTO> redefinirSenha(@RequestBody @Valid RedefinirSenhaDTO data) {
+    public ResponseEntity<MensagemDTO> redefinirSenha(@RequestBody @Valid RedefinirSenhaDTO data, HttpServletRequest request) {
+        limitarToken("redefinir-senha", request);
         return ResponseEntity.ok(recuperacaoSenhaService.redefinir(data));
     }
 
     /** Convidado define a senha, a conta passa a ATIVO e já entra. */
     @PostMapping("/ativar-conta")
-    public ResponseEntity<AuthResponseDTO> ativarConta(@RequestBody @Valid AtivarContaDTO data) {
+    public ResponseEntity<AuthResponseDTO> ativarConta(@RequestBody @Valid AtivarContaDTO data, HttpServletRequest request) {
+        limitarToken("ativar-conta", request);
         return ResponseEntity.ok(conviteUsuarioService.ativar(data));
     }
 
     @PostMapping("/confirmar-email")
-    public ResponseEntity<ConfirmarEmailResponseDTO> confirmarEmail(@RequestBody @Valid ConfirmarEmailDTO data) {
+    public ResponseEntity<ConfirmarEmailResponseDTO> confirmarEmail(@RequestBody @Valid ConfirmarEmailDTO data,
+                                                                    HttpServletRequest request) {
+        limitarToken("confirmar-email", request);
         return ResponseEntity.ok(new ConfirmarEmailResponseDTO(confirmacaoEmailService.confirmar(data.getToken())));
     }
 
     @PostMapping("/reenviar-confirmacao")
     public ResponseEntity<MensagemDTO> reenviarConfirmacao(HttpServletRequest request) {
         return ResponseEntity.ok(confirmacaoEmailService.reenviar(request.getRemoteAddr()));
+    }
+
+    private void limitarToken(String rota, HttpServletRequest request) {
+        if (!rateLimitService.registrarSePermitido("token:" + rota + ":ip:" + request.getRemoteAddr(),
+                MAX_USOS_DE_TOKEN_POR_IP, JANELA_TOKEN)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_TOKEN);
+        }
     }
 
     /** Checagem ao vivo do formulário de cadastro: diz só se o código está livre, nada sobre a clínica que o usa. */

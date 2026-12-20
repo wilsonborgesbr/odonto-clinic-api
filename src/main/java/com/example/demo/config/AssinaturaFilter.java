@@ -1,5 +1,6 @@
 package com.example.demo.config;
 
+import com.example.demo.controller.SaudeController;
 import com.example.demo.enums.StatusAssinaturaEnum;
 import com.example.demo.exception.ForaDoPlanoException;
 import com.example.demo.model.Assinatura;
@@ -12,11 +13,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.PathContainer;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 import java.io.IOException;
 import java.util.Set;
@@ -48,11 +51,21 @@ public class AssinaturaFilter extends OncePerRequestFilter {
         this.resolvedorDeErros = resolvedorDeErros;
     }
 
+    /** A saúde do monitoramento não depende de assinatura nem de login: nem passa por aqui. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return ehSaude(request);
+    }
+
+    static boolean ehSaude(HttpServletRequest request) {
+        return SaudeController.CAMINHO.equals(caminhoRoteado(request));
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        String caminho = caminhoRoteado(request);
         if (auth == null || !(auth.getPrincipal() instanceof User user) || !caminho.startsWith("/api/") || liberada(caminho)) {
             chain.doFilter(request, response);
             return;
@@ -70,6 +83,18 @@ public class AssinaturaFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * O caminho como o Spring o compara com as rotas: cada trecho já decodificado e sem parâmetros de ponto e vírgula. A URL
+     * crua não serve: {@code /api/%65stoque} chega ao controller de estoque, mas não se parece com a rota barrada.
+     */
+    static String caminhoRoteado(HttpServletRequest request) {
+        StringBuilder caminho = new StringBuilder();
+        for (PathContainer.Element parte : ServletRequestPathUtils.parse(request).pathWithinApplication().elements()) {
+            caminho.append(parte instanceof PathContainer.PathSegment trecho ? trecho.valueToMatch() : parte.value());
+        }
+        return caminho.toString();
     }
 
     private void recusar(HttpServletRequest request, HttpServletResponse response, ResponseStatusException erro) {

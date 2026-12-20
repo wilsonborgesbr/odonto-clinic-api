@@ -7,8 +7,11 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 
+/** Descrição da API para o Swagger, que só existe no perfil local. */
 @Configuration
+@Profile("local")
 public class OpenApiConfig {
 
     @Bean
