@@ -1,6 +1,7 @@
 package com.example.demo.model;
 
 import com.example.demo.enums.OrigemPercentualEnum;
+import com.example.demo.util.Parcelamento;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.example.demo.enums.FormaPagamentoEnum;
@@ -77,6 +78,16 @@ public class ContaReceber {
     /** De onde veio o retrato do percentual; nulo nos retratos anteriores às regras. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private OrigemPercentualEnum origemPercentualComissao;
+    /** Retrato do valor fixo de comissão do atendimento inteiro, em centavos; cada parcela rende a sua parte. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long valorFixoComissaoCentavos;
+
+    /** A parte do valor fixo que cabe a esta parcela (Parcelamento.dividir), em centavos. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public Long getValorFixoDaParcelaCentavos() {
+        return valorFixoComissaoCentavos == null ? null
+                : Parcelamento.parteEmCentavos(valorFixoComissaoCentavos, numeroParcelas, parcelaAtual);
+    }
 
     /**
      * Procedimento que gerou esta parcela pela geração automática; a edição manual não muda. É a chave do índice único

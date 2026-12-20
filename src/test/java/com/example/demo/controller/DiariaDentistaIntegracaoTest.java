@@ -201,8 +201,9 @@ class DiariaDentistaIntegracaoTest extends AssinaturaTestBase {
         assertEquals(json(remuneracao(bruno, dono, "{\"modeloRemuneracao\":\"MISTO\",\"valorDiaria\":200}")).get("percentualComissaoPadrao").isNull(),
                 true, "no misto o percentual é opcional");
 
-        String modelo = "Valor inválido. Use um de: NENHUM, PERCENTUAL, DIARIA, MISTO.";
-        campo(remuneracao(ana, dono, "{\"modeloRemuneracao\":\"VALOR_FIXO\"}"), "modeloRemuneracao", modelo);
+        String modelo = "Modelo de comissão inválido. Informe Sem comissão, Percentual, Diária, Diária mais percentual ou Valor fixo.";
+        campo(remuneracao(ana, dono, "{\"modeloRemuneracao\":\"VALOR_FIXO\"}"), "valorFixoPadraoCentavos",
+                "Informe um valor fixo maior que zero e de até R$ 100.000,00.");
         campo(remuneracao(ana, dono, "{\"modeloRemuneracao\":\"OUTRO\"}"), "modeloRemuneracao", modelo);
         campo(remuneracao(ana, dono, "{}"), "modeloRemuneracao", modelo);
         campo(remuneracao(ana, dono, "{\"modeloRemuneracao\":\"PERCENTUAL\"}"), "percentualComissaoPadrao",
@@ -248,13 +249,13 @@ class DiariaDentistaIntegracaoTest extends AssinaturaTestBase {
         JsonNode avulsa = criada(lancar(dono, ana, "2026-11-13", "\"valor\":400"));
         assertFalse(avulsa.get("valorPadrao").asBoolean());
 
-        erro(lancar(dono, ana, "2026-11-10", null), 409, "Já existe diária deste dentista nesta data.");
-        campo(lancar(dono, ana, "2026-12-03", null), "data", "A data da diária não pode ser depois de hoje.");
+        erro(lancar(dono, ana, "2026-11-10", null), 409, "Data já possui diária lançada para este dentista.");
+        campo(lancar(dono, ana, "2026-12-03", null), "data", "A data da diária não pode ser posterior à data atual.");
         campo(chamar(HttpMethod.POST, DIARIAS, dono, "{\"dentistaId\":\"" + ana.getId() + "\"}"), "data", "Informe a data.");
         campo(chamar(HttpMethod.POST, DIARIAS, dono, "{\"data\":\"2026-11-14\"}"), "dentistaId", "Informe o dentista.");
         campo(lancar(dono, bruno, "2026-11-14", null), "dentistaId",
-                "Este dentista não recebe por diária. Mude o modelo de repasse para Diária ou Diária + percentual.");
-        campo(lancar(dono, ana, "2026-11-14", "\"tipo\":\"DUPLA\""), "tipo", "Valor inválido. Use um de: INTEIRA, MEIA.");
+                "Dentista sem modelo de diária. Altere o modelo de comissão para Diária ou Diária mais percentual.");
+        campo(lancar(dono, ana, "2026-11-14", "\"tipo\":\"DUPLA\""), "tipo", "Tipo de diária inválido. Informe Diária inteira ou Meia diária.");
         campo(lancar(dono, ana, "2026-11-14", "\"observacao\":\"" + "x".repeat(201) + "\""), "observacao",
                 "A observação deve ter no máximo 200 caracteres.");
         campo(lancar(dono, ana, "2026-11-14", "\"valor\":0"), "valor", "Informe o valor da diária, maior que zero e com até 2 casas decimais.");
@@ -336,15 +337,15 @@ class DiariaDentistaIntegracaoTest extends AssinaturaTestBase {
         assertEquals(0, json(get(DIARIAS + "/sugestoes?de=2026-12-03&ate=2026-12-31", financeiro)).get("sugestoes").size());
 
         campo(chamar(HttpMethod.POST, DIARIAS + "/lote", dono, "{\"dentistaId\":\"" + ana.getId() + "\",\"datas\":[]}"), "datas",
-                "Escolha ao menos um dia.");
+                "Selecione ao menos uma data.");
         List<String> muitas = new ArrayList<>();
         for (int i = 0; i < 63; i++) {
             muitas.add("\"" + LocalDate.of(2026, 9, 1).plusDays(i) + "\"");
         }
         campo(chamar(HttpMethod.POST, DIARIAS + "/lote", dono, "{\"dentistaId\":\"" + ana.getId() + "\",\"datas\":" + muitas + "}"), "datas",
-                "Escolha até 62 dias por vez.");
+                "Selecione no máximo 62 datas por lançamento.");
         campo(chamar(HttpMethod.POST, DIARIAS + "/lote", dono, "{\"dentistaId\":\"" + ana.getId() + "\",\"datas\":[\"2026-12-05\"]}"), "datas",
-                "A data da diária não pode ser depois de hoje.");
+                "A data da diária não pode ser posterior à data atual.");
     }
 
     @Test
@@ -365,7 +366,7 @@ class DiariaDentistaIntegracaoTest extends AssinaturaTestBase {
         assertEquals(3, mongoTemplate.count(Query.query(Criteria.where("clinicaId").is(pro.getId())), DiariaDentista.class));
 
         campo(chamar(HttpMethod.POST, lote, financeiro, "{\"dentistaId\":\"" + ana.getId() + "\",\"datas\":[\"2026-11-13\"],\"origem\":\"OUTRA\"}"),
-                "origem", "Valor inválido. Use um de: AGENDA, MANUAL.");
+                "origem", "Origem inválida. Informe Sugestão da agenda ou Lançamento manual.");
         campo(chamar(HttpMethod.POST, lote, financeiro, "{\"dentistaId\":\"" + ana.getId() + "\",\"datas\":[\"2026-11-13\"],\"observacao\":\""
                 + "x".repeat(201) + "\"}"), "observacao", "A observação deve ter no máximo 200 caracteres.");
         assertEquals(3, mongoTemplate.count(Query.query(Criteria.where("clinicaId").is(pro.getId())), DiariaDentista.class), "nada gravado");
@@ -412,7 +413,7 @@ class DiariaDentistaIntegracaoTest extends AssinaturaTestBase {
         reais("0", depois.get("diariasAFechar"));
         reais("0", depois.get("totalAFechar"));
         assertEquals("FECHADA", json(get(DIARIAS + "?" + NOV, dono)).get("diarias").get(0).get("situacao").asString());
-        String fechada = "Esta diária já está em um fechamento. Cancele o fechamento para alterar.";
+        String fechada = "Diária incluída em fechamento. Para alterá-la, cancele o fechamento.";
         erro(chamar(HttpMethod.PUT, DIARIAS + "/" + diariaId, dono, "{\"tipo\":\"MEIA\"}"), 409, fechada);
         erro(chamar(HttpMethod.DELETE, DIARIAS + "/" + diariaId, dono, null), 409, fechada);
 

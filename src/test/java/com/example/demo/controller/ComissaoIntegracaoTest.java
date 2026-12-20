@@ -277,8 +277,8 @@ class ComissaoIntegracaoTest extends AssinaturaTestBase {
     @Test
     void fechamento_Validacoes() throws Exception {
         conta(pro, ana, 40.0, null, rec("100", "100", DIA, null));
-        campo(fechar(ana, "2026-11-01", "2026-12-03"), "ate", "A data final não pode ser depois de hoje.");
-        campo(fechar(ana, "2024-11-01", "2026-11-30"), "ate", "O período vai até 731 dias. Escolha um período menor.");
+        campo(fechar(ana, "2026-11-01", "2026-12-03"), "ate", "A data final não pode ser posterior à data atual.");
+        campo(fechar(ana, "2024-11-01", "2026-11-30"), "ate", "O período máximo é de 731 dias. Selecione um período menor.");
         campo(chamar(HttpMethod.POST, "/api/relatorios/comissoes/fechamentos", dono, "{\"dentistaId\":\"" + ana.getId() + "\"}"),
                 "de", "Informe a data inicial e a data final.");
         campo(chamar(HttpMethod.POST, "/api/relatorios/comissoes/fechamentos", dono, "{\"de\":\"2026-11-01\",\"ate\":\"2026-11-30\"}"),
@@ -336,7 +336,7 @@ class ComissaoIntegracaoTest extends AssinaturaTestBase {
             if (r.getStatus() != 200) {
                 assertEquals(409, r.getStatus());
                 String m = json(r).get("mensagem").asString();
-                assertTrue(m.equals("O fechamento foi alterado ao mesmo tempo. Atualize a tela.") || m.equals("Este fechamento já foi pago."), m);
+                assertTrue(m.equals("O fechamento foi alterado simultaneamente. Atualize a página.") || m.equals("Este fechamento já foi pago."), m);
             }
         }
         List<ContaPagar> pagas = mongoTemplate.find(Query.query(Criteria.where("clinicaId").is(pro.getId())), ContaPagar.class);
@@ -455,7 +455,7 @@ class ComissaoIntegracaoTest extends AssinaturaTestBase {
                 .fechadosPorChave(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
         try {
             erro(fechar(ana, "2026-11-01", "2026-11-30"), 409,
-                    "Outro fechamento foi gravado ao mesmo tempo. Atualize a tela e confira antes de fechar de novo.");
+                    "Outro fechamento foi registrado simultaneamente. Atualize a página e confira os valores antes de fechar novamente.");
         } finally {
             org.mockito.Mockito.reset(apuracao);
         }
@@ -592,7 +592,7 @@ class ComissaoIntegracaoTest extends AssinaturaTestBase {
         String segundo = json(r).get("id").asString();
 
         erro(chamar(HttpMethod.POST, "/api/relatorios/comissoes/fechamentos/" + primeiro + "/cancelar", dono, null), 409,
-                "Só o fechamento mais recente do dentista pode ser cancelado.");
+                "Apenas o fechamento mais recente do dentista pode ser cancelado.");
         JsonNode cancelado = ok(chamar(HttpMethod.POST, "/api/relatorios/comissoes/fechamentos/" + segundo + "/cancelar", dono, null));
         assertEquals("CANCELADO", cancelado.get("status").asString());
         erro(chamar(HttpMethod.POST, "/api/relatorios/comissoes/fechamentos/" + segundo + "/cancelar", dono, null), 409,
@@ -615,7 +615,7 @@ class ComissaoIntegracaoTest extends AssinaturaTestBase {
         String primeiro = fecharNovembro(ana).get("id").asString();
         baixa.estornar(pro.getId(), c.getId(), "pay_x", new BigDecimal("100"));
         erro(chamar(HttpMethod.POST, "/api/relatorios/comissoes/fechamentos/" + primeiro + "/cancelar", dono, null), 409,
-                "Há ajustes ligados aos itens deste fechamento. Ele não pode ser cancelado.");
+                "Fechamento com ajustes vinculados aos seus itens. Cancelamento não permitido.");
 
         conta(pro, ana, 40.0, null, rec("500", "500", LocalDate.of(2026, 12, 1), null));
         String segundo = json(fechar(ana, "2026-12-01", "2026-12-02")).get("id").asString();
@@ -938,9 +938,9 @@ class ComissaoIntegracaoTest extends AssinaturaTestBase {
 
     @Test
     void periodo_Teto731Dias_EPadraoMesAtual() throws Exception {
-        campo(get("/api/relatorios/comissoes?de=2024-01-01&ate=2026-01-02", dono), "ate", "O período vai até 731 dias. Escolha um período menor.");
+        campo(get("/api/relatorios/comissoes?de=2024-01-01&ate=2026-01-02", dono), "ate", "O período máximo é de 731 dias. Selecione um período menor.");
         campo(get("/api/relatorios/dentistas/faturamento?de=2024-01-01&ate=2026-01-02", dono), "ate",
-                "O período vai até 731 dias. Escolha um período menor.");
+                "O período máximo é de 731 dias. Selecione um período menor.");
         JsonNode r = ok(get("/api/relatorios/comissoes", dono));
         assertEquals("2026-12-01", r.get("periodo").get("de").asString());
         assertEquals("2026-12-31", r.get("periodo").get("ate").asString());

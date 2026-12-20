@@ -82,6 +82,10 @@ public class Dentista {
     @JsonIgnore
     private Long valorDiaria;
 
+    /** Valor fixo padrão por procedimento, em centavos (modelos VALOR_FIXO e MISTO). */
+    @JsonIgnore
+    private Long valorFixoPadraoCentavos;
+
     /** Regras de comissão por especialidade ou procedimento; fora do cadastro, mudam só pela rota de comissões. */
     @JsonIgnore
     private List<RegraComissao> regrasComissao;

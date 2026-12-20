@@ -1,6 +1,7 @@
 package com.example.demo.model;
 
 import com.example.demo.enums.OrigemPercentualEnum;
+import com.example.demo.enums.TipoCalculoRegraEnum;
 import com.example.demo.enums.TipoDiariaEnum;
 import com.example.demo.enums.BaseComissaoEnum;
 import com.example.demo.enums.StatusFechamentoComissaoEnum;
@@ -85,5 +86,10 @@ public class FechamentoComissao {
         private String diariaId;
         private TipoDiariaEnum tipoDiaria;
         private OrigemPercentualEnum origemPercentual;
+        private TipoCalculoRegraEnum tipoCalculo;
+        /** A parte do valor fixo da parcela (ou o valor do procedimento), em centavos. */
+        private Long valorFixoCentavos;
+        /** O valor da parcela quando o item foi fechado, em centavos: o divisor do valor fixo proporcional. */
+        private Long valorParcelaCentavos;
     }
 }

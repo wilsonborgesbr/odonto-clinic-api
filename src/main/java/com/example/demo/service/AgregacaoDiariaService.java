@@ -360,6 +360,8 @@ public class AgregacaoDiariaService {
                     .append("as", "r").append("in", "$$r.asaasPaymentId")))));
             projecao.append("recebimentoId", "$recebimentos._id").append("dentistaId", 1).append("procedimentoId", 1)
                     .append("percentual", "$percentualComissaoAplicado").append("origemPercentual", "$origemPercentualComissao")
+                    .append("valorFixo", "$valorFixoComissaoCentavos").append("valorConta", centavos("$valorTotal"))
+                    .append("parcelas", "$numeroParcelas").append("parcela", "$parcelaAtual")
                     .append("disputaGanha", new Document("$and", List.of(
                             new Document("$ne", Arrays.asList(seNulo("$recebimentos.asaasPaymentId", null), null)),
                             new Document("$in", List.of("$recebimentos.asaasPaymentId", "$_estornados")))));
@@ -392,7 +394,9 @@ public class AgregacaoDiariaService {
                 .append("centavos", new Document("$subtract", List.of(centavos(seNulo("$valorPago", "$valorTotal")), comHistorico)));
         if (detalhe) {
             projecao.append("dentistaId", 1).append("procedimentoId", 1).append("percentual", "$percentualComissaoAplicado")
-                    .append("origemPercentual", "$origemPercentualComissao");
+                    .append("origemPercentual", "$origemPercentualComissao")
+                    .append("valorFixo", "$valorFixoComissaoCentavos").append("valorConta", centavos("$valorTotal"))
+                    .append("parcelas", "$numeroParcelas").append("parcela", "$parcelaAtual");
         }
         return List.of(
                 new Document("$match", filtro.append("status", StatusFinanceiroEnum.PAGO.name()).append("dataPagamento", condicaoData)),
@@ -407,7 +411,8 @@ public class AgregacaoDiariaService {
      */
     public record LinhaCaixa(String contaId, String recebimentoId, String pacienteId, String dentistaId, String procedimentoId,
                              Double percentual, LocalDate data, long bruto, long liquido, boolean disputaGanha,
-                             OrigemPercentualEnum origemPercentual) {}
+                             OrigemPercentualEnum origemPercentual, Long valorFixo, long valorConta, Integer parcelas,
+                             Integer parcela) {}
 
     private static OrigemPercentualEnum origem(Object valor) {
         try {
@@ -434,10 +439,18 @@ public class AgregacaoDiariaService {
                         percentual == null ? null : percentual.doubleValue(),
                         d.getDate("data").toInstant().atZone(FusoGravacao.zona()).toLocalDate(),
                         Math.max(valor == null ? liquido : valor.longValue(), liquido), liquido,
-                        Boolean.TRUE.equals(d.getBoolean("disputaGanha")), origem(d.get("origemPercentual"))));
+                        Boolean.TRUE.equals(d.getBoolean("disputaGanha")), origem(d.get("origemPercentual")),
+                        numero(d.get("valorFixo")) == null ? null : numero(d.get("valorFixo")).longValue(),
+                        numero(d.get("valorConta")) == null ? 0 : numero(d.get("valorConta")).longValue(),
+                        numero(d.get("parcelas")) == null ? null : numero(d.get("parcelas")).intValue(),
+                        numero(d.get("parcela")) == null ? null : numero(d.get("parcela")).intValue()));
             }
         }
         return linhas;
+    }
+
+    private static Number numero(Object valor) {
+        return valor instanceof Number n ? n : null;
     }
 
     private static String texto(Object valor) {

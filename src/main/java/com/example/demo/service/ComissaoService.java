@@ -51,6 +51,7 @@ import com.example.demo.model.Paciente;
 import com.example.demo.model.Procedimento;
 import com.example.demo.model.User;
 import com.example.demo.security.AuthContextHelper;
+import com.example.demo.service.ComissaoApuracao.Calculo;
 import com.example.demo.service.ComissaoApuracao.Congelado;
 import com.example.demo.service.ComissaoApuracao.ItemAtual;
 import com.example.demo.util.FusoBrasil;
@@ -99,28 +100,31 @@ public class ComissaoService {
     static final String MSG_FECHAMENTO = "Fechamento não encontrado.";
     static final String MSG_NADA_A_FECHAR = "Não há comissão a fechar para este dentista no período.";
     static final String MSG_NEGATIVO = "O total do fechamento ficaria negativo. Os ajustes continuam pendentes para um próximo fechamento.";
-    static final String MSG_FUTURO = "A data final não pode ser depois de hoje.";
+    static final String MSG_FUTURO = "A data final não pode ser posterior à data atual.";
     static final String MSG_PAGAMENTO_FUTURO = "A data do pagamento não pode ser depois de hoje.";
-    static final String MSG_731 = "O período vai até 731 dias. Escolha um período menor.";
-    static final String MSG_CONCORRENTE = "Outro fechamento foi gravado ao mesmo tempo. Atualize a tela e confira antes de fechar de novo.";
+    static final String MSG_731 = "O período máximo é de 731 dias. Selecione um período menor.";
+    static final String MSG_CONCORRENTE = "Outro fechamento foi registrado simultaneamente. Atualize a página e confira os valores antes de fechar novamente.";
     static final String MSG_JA_PAGO = "Este fechamento já foi pago.";
     static final String MSG_FOI_CANCELADO = "Este fechamento foi cancelado.";
     static final String MSG_JA_CANCELADO = "Este fechamento já foi cancelado.";
-    static final String MSG_ALTERADO = "O fechamento foi alterado ao mesmo tempo. Atualize a tela.";
-    static final String MSG_SO_O_ULTIMO = "Só o fechamento mais recente do dentista pode ser cancelado.";
-    static final String MSG_COM_AJUSTES = "Há ajustes ligados aos itens deste fechamento. Ele não pode ser cancelado.";
+    static final String MSG_ALTERADO = "O fechamento foi alterado simultaneamente. Atualize a página.";
+    static final String MSG_SO_O_ULTIMO = "Apenas o fechamento mais recente do dentista pode ser cancelado.";
+    static final String MSG_COM_AJUSTES = "Fechamento com ajustes vinculados aos seus itens. Cancelamento não permitido.";
     static final String MSG_PERCENTUAL = "Informe um percentual de 0 a 100, com até 2 casas decimais.";
     static final String MSG_SEM_DENTISTA = "Vincule um dentista ao procedimento antes de definir a comissão.";
     static final String MSG_INFORME_DENTISTA = "Informe o dentista.";
     static final String MSG_VALOR_DIARIA = "Informe o valor da diária, maior que zero e com até 2 casas decimais.";
-    static final String MSG_ESCOPO = "Valor inválido. Use um de: ESPECIALIDADE, PROCEDIMENTO.";
-    static final String MSG_ESPECIALIDADE = "Escolha a especialidade da regra.";
-    static final String MSG_PROCEDIMENTO_REGRA = "Escolha o procedimento da regra.";
-    static final String MSG_TIPO_CALCULO = "Por enquanto as regras aceitam só percentual.";
+    static final String MSG_ESCOPO = "Tipo de regra inválido. Informe Especialidade ou Procedimento.";
+    static final String MSG_ESPECIALIDADE = "Selecione a especialidade da regra.";
+    static final String MSG_PROCEDIMENTO_REGRA = "Selecione o procedimento da regra.";
+    static final String MSG_TIPO_CALCULO = "Tipo de cálculo inválido. Informe Percentual ou Valor fixo.";
     static final String MSG_ESPECIALIDADE_DUPLICADA = "Já existe uma regra para esta especialidade.";
     static final String MSG_PROCEDIMENTO_DUPLICADO = "Já existe uma regra para este procedimento.";
-    static final String MSG_MODELO = "Valor inválido. Use um de: NENHUM, PERCENTUAL, DIARIA, MISTO.";
+    static final String MSG_MODELO = "Modelo de comissão inválido. Informe Sem comissão, Percentual, Diária, Diária mais percentual ou Valor fixo.";
+    static final String MSG_VALOR_FIXO = "Informe um valor fixo maior que zero e de até R$ 100.000,00.";
+    static final String MSG_SO_UM = "Informe apenas o percentual ou o valor fixo.";
     static final long MAX_DIARIA = 10_000_000L;
+    static final long MAX_VALOR_FIXO = 10_000_000L;
     static final int MAX_ITENS = 1000;
     private static final BigDecimal CEM = BigDecimal.valueOf(100);
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -179,7 +183,8 @@ public class ComissaoService {
                     reais(s.aFechar), s.itensAFechar, s.semPercentual, reais(s.ajustes),
                     reais(s.aFechar + s.diariasAFechar + s.ajustes), d == null ? null : modeloEfetivo(d),
                     d == null || d.getValorDiaria() == null ? null : reais(d.getValorDiaria()), reais(s.diarias),
-                    reais(s.diariasFechadas), reais(s.diariasAFechar), s.quantidadeDiariasAFechar));
+                    reais(s.diariasFechadas), reais(s.diariasAFechar), s.quantidadeDiariasAFechar,
+                    d == null ? null : d.getValorFixoPadraoCentavos()));
             total.base += s.base;
             total.gerada += s.gerada;
             total.fechada += s.fechada;
@@ -204,11 +209,11 @@ public class ComissaoService {
                     a.pendentes().stream().map(com.example.demo.model.AjusteComissao::getPacienteId).toList());
             itens = ordenados.stream().map(i -> {
                 boolean diaria = i.tipo() == TipoItemComissaoEnum.DIARIA;
-                Double p = diaria ? null : efetivo(i, d);
+                Calculo c = diaria ? Calculo.NENHUM : efetivo(i, d);
                 return new ItemComissao(i.chave(), i.tipo(), i.contaReceberId(), i.recebimentoId(), i.procedimentoId(), i.pacienteId(),
-                        nomes.get(i.pacienteId()), i.data(), diaria ? null : reais(i.valorBase()), percentual(p),
-                        reais(ComissaoApuracao.valorDoItem(i.tipo(), i.valorBase(), p)), diaria ? null : base, i.disputaGanha(),
-                        i.diariaId(), i.tipoDiaria(), origem(i));
+                        nomes.get(i.pacienteId()), i.data(), diaria ? null : reais(i.valorBase()), percentual(c.percentual()),
+                        reais(ComissaoApuracao.comissaoDoItem(i, c)), diaria ? null : base, i.disputaGanha(),
+                        i.diariaId(), i.tipoDiaria(), origem(i), tipoCalculo(c), c.fixo() ? ComissaoApuracao.parteFixa(i, c.valorFixo()) : null);
             }).toList();
             ajustes = a.pendentes().stream().map(x -> ajuste(x, nomes)).toList();
         }
@@ -247,11 +252,16 @@ public class ComissaoService {
             }
             Dentista d = i.dentistaId() == null ? null : dentistas.get(i.dentistaId());
             if (d == null) {
-                if (i.tipo() == TipoItemComissaoEnum.DIARIA) {
+                if (i.tipo() == TipoItemComissaoEnum.DIARIA || i.valorBase() <= 0) {
                     continue;
                 }
                 semBase += i.valorBase();
                 semItens++;
+                continue;
+            }
+            Calculo c = i.tipo() == TipoItemComissaoEnum.DIARIA ? Calculo.NENHUM : efetivo(i, d);
+            if (i.tipo() != TipoItemComissaoEnum.DIARIA && i.valorBase() <= 0 && !c.fixo()) {
+                // Procedimento de valor zero (convênio) só conta quando rende valor fixo
                 continue;
             }
             Soma s = porDentista.computeIfAbsent(d.getId(), k -> new Soma());
@@ -264,11 +274,10 @@ public class ComissaoService {
                 }
                 continue;
             }
-            Double p = efetivo(i, d);
-            long comissao = ComissaoApuracao.comissao(i.valorBase(), p);
+            long comissao = ComissaoApuracao.comissaoDoItem(i, c);
             s.base += i.valorBase();
             s.gerada += comissao;
-            if (p == null || p <= 0) {
+            if (!c.temComissao()) {
                 if (avisaSemPercentual(d) && !deRegra(i)) {
                     s.semPercentual++;
                 }
@@ -289,11 +298,30 @@ public class ComissaoService {
      * O retrato da conta (ou do procedimento); sem ele, o padrão atual do dentista. Em DIARIA e NENHUM gravados, o percentual
      * não gera repasse; sem modelo gravado, vale a regra da Fase 3.
      */
-    private static Double efetivo(ItemAtual i, Dentista d) {
+    static Calculo efetivo(ItemAtual i, Dentista d) {
         if (d != null && (d.getModeloRemuneracao() == ModeloRemuneracaoEnum.DIARIA || d.getModeloRemuneracao() == ModeloRemuneracaoEnum.NENHUM)) {
-            return null;
+            return Calculo.NENHUM;
         }
-        return i.percentualRetratado() != null ? i.percentualRetratado() : d == null ? null : d.getPercentualComissaoPadrao();
+        if (i.valorFixoRetratado() != null) {
+            return new Calculo(null, i.valorFixoRetratado());
+        }
+        if (i.percentualRetratado() != null) {
+            return new Calculo(i.percentualRetratado(), null);
+        }
+        return padrao(d);
+    }
+
+    /** O padrão atual do dentista: o valor fixo, quando há; senão o percentual. */
+    private static Calculo padrao(Dentista d) {
+        if (d == null) {
+            return Calculo.NENHUM;
+        }
+        return d.getValorFixoPadraoCentavos() != null ? new Calculo(null, d.getValorFixoPadraoCentavos())
+                : new Calculo(d.getPercentualComissaoPadrao(), null);
+    }
+
+    private static TipoCalculoRegraEnum tipoCalculo(Calculo c) {
+        return !c.temComissao() ? null : c.fixo() ? TipoCalculoRegraEnum.VALOR_FIXO : TipoCalculoRegraEnum.PERCENTUAL;
     }
 
     /** De onde veio o percentual do item: o do retrato (nulo se anterior às regras); sem retrato, o padrão do dentista. */
@@ -301,18 +329,23 @@ public class ComissaoService {
         if (i.tipo() == TipoItemComissaoEnum.DIARIA) {
             return null;
         }
-        return i.percentualRetratado() != null ? i.origemRetrato() : OrigemPercentualEnum.PADRAO;
+        return retratado(i) ? i.origemRetrato() : OrigemPercentualEnum.PADRAO;
     }
 
     /** Percentual zero dado por uma regra é escolha do dono (coberto pela diária), não falta de percentual. */
     private static boolean deRegra(ItemAtual i) {
-        return i.percentualRetratado() != null
+        return retratado(i)
                 && (i.origemRetrato() == OrigemPercentualEnum.PROCEDIMENTO || i.origemRetrato() == OrigemPercentualEnum.ESPECIALIDADE);
     }
 
-    /** Item sem percentual só é aviso para quem recebe por percentual (ou não escolheu modelo). */
+    private static boolean retratado(ItemAtual i) {
+        return i.percentualRetratado() != null || i.valorFixoRetratado() != null;
+    }
+
+    /** Item sem comissão só é aviso para quem recebe por percentual ou valor fixo (ou não escolheu modelo). */
     private static boolean avisaSemPercentual(Dentista d) {
-        return d.getModeloRemuneracao() == null || d.getModeloRemuneracao() == ModeloRemuneracaoEnum.PERCENTUAL;
+        return d.getModeloRemuneracao() == null || d.getModeloRemuneracao() == ModeloRemuneracaoEnum.PERCENTUAL
+                || d.getModeloRemuneracao() == ModeloRemuneracaoEnum.VALOR_FIXO;
     }
 
     /** O modelo gravado; sem ele, PERCENTUAL com percentual padrão, senão NENHUM. */
@@ -362,14 +395,17 @@ public class ComissaoService {
                         .tipoDiaria(i.tipoDiaria()).data(i.data()).valorBase(i.valorBase()).valorComissao(i.valorBase()).build());
                 continue;
             }
-            Double p = efetivo(i, dentista);
-            long comissao = ComissaoApuracao.comissao(i.valorBase(), p);
+            Calculo c = efetivo(i, dentista);
+            long comissao = ComissaoApuracao.comissaoDoItem(i, c);
+            boolean fixo = c.fixo();
             valorBase += i.valorBase();
             bruta += comissao;
             itens.add(FechamentoComissao.Item.builder().chave(i.chave()).tipo(i.tipo()).contaReceberId(i.contaReceberId())
                     .recebimentoId(i.recebimentoId()).procedimentoId(i.procedimentoId()).pacienteId(i.pacienteId()).data(i.data())
-                    .valorBase(i.valorBase()).percentual(p).valorComissao(comissao).baseCalculo(base).disputaGanha(i.disputaGanha())
-                    .origemPercentual(origem(i)).build());
+                    .valorBase(i.valorBase()).percentual(c.percentual()).valorComissao(comissao).baseCalculo(base)
+                    .disputaGanha(i.disputaGanha()).origemPercentual(origem(i)).tipoCalculo(tipoCalculo(c))
+                    .valorFixoCentavos(fixo ? ComissaoApuracao.parteFixa(i, c.valorFixo()) : null)
+                    .valorParcelaCentavos(fixo && i.tipo() != TipoItemComissaoEnum.PROCEDIMENTO ? i.valorParcela() : null).build());
         }
         long valorAjustes = a.pendentes().stream().mapToLong(x -> nulo(x.getValor())).sum();
         if (bruta + diarias + valorAjustes < 0) {
@@ -529,7 +565,7 @@ public class ComissaoService {
                         i.getProcedimentoId(), i.getPacienteId(), nomes.get(i.getPacienteId()), i.getData(),
                         diaria ? null : reais(nulo(i.getValorBase())), percentual(i.getPercentual()), reais(nulo(i.getValorComissao())),
                         i.getBaseCalculo(), Boolean.TRUE.equals(i.getDisputaGanha()), i.getDiariaId(), i.getTipoDiaria(),
-                        i.getOrigemPercentual());
+                        i.getOrigemPercentual(), i.getTipoCalculo(), i.getValorFixoCentavos());
             }).toList();
             ajustes = incluidos.stream().map(x -> ajuste(x, nomes)).toList();
         }
@@ -547,7 +583,7 @@ public class ComissaoService {
         return new AjusteComissao(x.getChave(), x.getItemChave(), x.getFechamentoOrigemId(), x.getMotivo(), x.getContaReceberId(),
                 x.getRecebimentoId(), x.getProcedimentoId(), x.getPacienteId(), nomes.get(x.getPacienteId()),
                 reais(nulo(x.getValorBaseAnterior())), reais(nulo(x.getValorBaseAtual())), percentual(x.getPercentual()),
-                reais(nulo(x.getValor())), FusoGravacao.noBrasil(x.getCriadoEm()), x.getDiariaId());
+                reais(nulo(x.getValor())), FusoGravacao.noBrasil(x.getCriadoEm()), x.getDiariaId(), x.getValorFixoCentavos());
     }
 
     // ───────────── configuração ─────────────
@@ -581,8 +617,13 @@ public class ComissaoService {
         }
         Double percentual = validar(pedido == null ? null : pedido.percentualComissaoPadrao(), "percentualComissaoPadrao");
         mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(d.getId()).and("clinicaId").is(clinicaId)),
-                definir(new Update(), "percentualComissaoPadrao", percentual).set("updatedAt", FusoGravacao.agora(relogio)), Dentista.class);
+                definir(definir(new Update(), "percentualComissaoPadrao", percentual), "valorFixoPadraoCentavos",
+                        percentual != null ? null : d.getValorFixoPadraoCentavos()).set("updatedAt", FusoGravacao.agora(relogio)), Dentista.class);
         d.setPercentualComissaoPadrao(percentual);
+        if (percentual != null) {
+            // Percentual e valor fixo padrão não convivem: gravar o percentual remove o fixo
+            d.setValorFixoPadraoCentavos(null);
+        }
         return percentualDentista(d);
     }
 
@@ -601,22 +642,32 @@ public class ComissaoService {
         } catch (IllegalArgumentException e) {
             modelo = null;
         }
-        if (modelo == null || modelo == ModeloRemuneracaoEnum.VALOR_FIXO) {
+        if (modelo == null) {
             throw new CampoInvalidoException("modeloRemuneracao", MSG_MODELO);
         }
         boolean comPercentual = modelo == ModeloRemuneracaoEnum.PERCENTUAL || modelo == ModeloRemuneracaoEnum.MISTO;
+        boolean comFixo = modelo == ModeloRemuneracaoEnum.VALOR_FIXO || modelo == ModeloRemuneracaoEnum.MISTO;
         boolean comDiaria = modelo == ModeloRemuneracaoEnum.DIARIA || modelo == ModeloRemuneracaoEnum.MISTO;
         Double percentual = comPercentual ? validar(pedido.percentualComissaoPadrao(), "percentualComissaoPadrao") : null;
         if (modelo == ModeloRemuneracaoEnum.PERCENTUAL && percentual == null) {
             throw new CampoInvalidoException("percentualComissaoPadrao", MSG_PERCENTUAL);
         }
+        Long fixo = comFixo ? validarValorFixo(pedido.valorFixoPadraoCentavos(), "valorFixoPadraoCentavos") : null;
+        if (modelo == ModeloRemuneracaoEnum.VALOR_FIXO && fixo == null) {
+            throw new CampoInvalidoException("valorFixoPadraoCentavos", MSG_VALOR_FIXO);
+        }
+        if (percentual != null && fixo != null) {
+            throw new CampoInvalidoException("valorFixoPadraoCentavos", MSG_SO_UM);
+        }
         Long diaria = comDiaria ? valorDaDiaria(pedido.valorDiaria(), "valorDiaria") : null;
         mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(d.getId()).and("clinicaId").is(clinicaId)),
-                definir(definir(new Update().set("modeloRemuneracao", modelo), "percentualComissaoPadrao", percentual), "valorDiaria", diaria)
+                definir(definir(definir(new Update().set("modeloRemuneracao", modelo), "percentualComissaoPadrao", percentual),
+                        "valorDiaria", diaria), "valorFixoPadraoCentavos", fixo)
                         .set("updatedAt", FusoGravacao.agora(relogio)), Dentista.class);
         d.setModeloRemuneracao(modelo);
         d.setPercentualComissaoPadrao(percentual);
         d.setValorDiaria(diaria);
+        d.setValorFixoPadraoCentavos(fixo);
         return percentualDentista(d);
     }
 
@@ -627,6 +678,17 @@ public class ComissaoService {
             throw new CampoInvalidoException(campo, MSG_VALOR_DIARIA);
         }
         return valor.movePointRight(2).longValueExact();
+    }
+
+    /** Valor fixo em centavos inteiros: de 1 a R$ 100.000,00; nulo continua nulo. */
+    static Long validarValorFixo(BigDecimal valor, String campo) {
+        if (valor == null) {
+            return null;
+        }
+        if (valor.signum() <= 0 || valor.stripTrailingZeros().scale() > 0 || valor.compareTo(BigDecimal.valueOf(MAX_VALOR_FIXO)) > 0) {
+            throw new CampoInvalidoException(campo, MSG_VALOR_FIXO);
+        }
+        return valor.longValueExact();
     }
 
     public ComissaoProcedimento procedimento(String id) {
@@ -643,22 +705,27 @@ public class ComissaoService {
             throw new CampoInvalidoException("percentualComissaoAplicado", MSG_SEM_DENTISTA);
         }
         Double percentual = validar(pedido == null ? null : pedido.percentualComissaoAplicado(), "percentualComissaoAplicado");
+        Long fixo = validarValorFixo(pedido == null ? null : pedido.valorFixoComissaoCentavos(), "valorFixoComissaoCentavos");
+        if (percentual != null && fixo != null) {
+            throw new CampoInvalidoException("valorFixoComissaoCentavos", MSG_SO_UM);
+        }
         Map<String, Dentista> dentistas = dentistas(clinicaId);
         OrigemPercentualEnum origem = OrigemPercentualEnum.MANUAL;
-        if (percentual == null) {
+        if (percentual == null && fixo == null) {
             // Sem ajuste manual vale a regra; sem regra, o padrão atual do dentista (sem retrato), como antes das regras
             Dentista d = dentistas.get(p.getDentistaId());
             RegraComissaoResolver.Resolvido r = d == null ? null : RegraComissaoResolver.resolver(d, p.getNomeProcedimento());
             boolean daRegra = r != null && r.origem() != OrigemPercentualEnum.PADRAO;
             percentual = daRegra ? r.percentual() : null;
+            fixo = daRegra ? r.valorFixo() : null;
             origem = daRegra ? r.origem() : null;
         }
         mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(p.getId()).and("clinicaId").is(clinicaId)),
-                definir(definir(new Update(), "percentualComissaoAplicado", percentual), "origemPercentualComissao", origem)
-                        .set("updatedAt", FusoGravacao.agora(relogio)), Procedimento.class);
+                retrato(new Update(), percentual, fixo, origem).set("updatedAt", FusoGravacao.agora(relogio)), Procedimento.class);
         mongoTemplate.updateMulti(Query.query(Criteria.where("clinicaId").is(clinicaId).and("procedimentoId").is(p.getId())),
-                definir(definir(new Update(), "percentualComissaoAplicado", percentual), "origemPercentualComissao", origem), ContaReceber.class);
+                retrato(new Update(), percentual, fixo, origem), ContaReceber.class);
         p.setPercentualComissaoAplicado(percentual);
+        p.setValorFixoComissaoCentavos(fixo);
         p.setOrigemPercentualComissao(origem);
         return comissaoProcedimento(p, dentistas);
     }
@@ -672,19 +739,33 @@ public class ComissaoService {
         return p;
     }
 
+    /** O retrato (percentual ou valor fixo) e a origem; nulo remove o campo. */
+    static Update retrato(Update u, Double percentual, Long fixo, OrigemPercentualEnum origem) {
+        return definir(definir(definir(u, "percentualComissaoAplicado", percentual), "valorFixoComissaoCentavos", fixo),
+                "origemPercentualComissao", origem);
+    }
+
     private static ComissaoProcedimento comissaoProcedimento(Procedimento p, Map<String, Dentista> dentistas) {
         Dentista d = p.getDentistaId() == null ? null : dentistas.get(p.getDentistaId());
+        boolean retratado = p.getPercentualComissaoAplicado() != null || p.getValorFixoComissaoCentavos() != null;
+        RegraComissaoResolver.Resolvido pelaRegra = d == null ? null : RegraComissaoResolver.resolver(d, p.getNomeProcedimento());
+        boolean naoGera = d == null || d.getModeloRemuneracao() == ModeloRemuneracaoEnum.DIARIA
+                || d.getModeloRemuneracao() == ModeloRemuneracaoEnum.NENHUM;
+        Calculo c = naoGera ? Calculo.NENHUM : p.getValorFixoComissaoCentavos() != null ? new Calculo(null, p.getValorFixoComissaoCentavos())
+                : p.getPercentualComissaoAplicado() != null ? new Calculo(p.getPercentualComissaoAplicado(), null) : padrao(d);
         return new ComissaoProcedimento(p.getId(), ComissaoApuracao.vazioComoNulo(p.getDentistaId()),
                 d == null ? null : d.getNomeCompleto(), percentual(p.getPercentualComissaoAplicado()),
                 percentual(d == null ? null : d.getPercentualComissaoPadrao()), d == null ? null : modeloEfetivo(d),
-                p.getEspecialidade(), d == null ? null : p.getPercentualComissaoAplicado() != null ? p.getOrigemPercentualComissao()
-                        : OrigemPercentualEnum.PADRAO,
-                d == null ? null : percentual(RegraComissaoResolver.resolver(d, p.getNomeProcedimento()).percentual()));
+                p.getEspecialidade(), d == null ? null : retratado ? p.getOrigemPercentualComissao() : OrigemPercentualEnum.PADRAO,
+                pelaRegra == null ? null : percentual(pelaRegra.percentual()), tipoCalculo(c), p.getValorFixoComissaoCentavos(),
+                d == null ? null : d.getValorFixoPadraoCentavos(), pelaRegra == null ? null : pelaRegra.valorFixo(),
+                c.fixo() && c.valorFixo() > Math.max(0, ComissaoApuracao.centavos(p.getValor())));
     }
 
     private static PercentualDentista percentualDentista(Dentista d) {
         return new PercentualDentista(d.getId(), d.getNomeCompleto(), ativo(d), percentual(d.getPercentualComissaoPadrao()),
-                modeloEfetivo(d), d.getValorDiaria() == null ? null : reais(d.getValorDiaria()), regras(d));
+                modeloEfetivo(d), d.getValorDiaria() == null ? null : reais(d.getValorDiaria()), regras(d),
+                d.getValorFixoPadraoCentavos());
     }
 
     // ───────────── regras por especialidade e procedimento ─────────────
@@ -741,15 +822,24 @@ public class ComissaoService {
                 nova.setNomeProcedimento(n);
             }
             boolean semTipo = r.tipoCalculo() == null || r.tipoCalculo().isBlank();
-            if (!semTipo && valor(TipoCalculoRegraEnum.class, r.tipoCalculo()) != TipoCalculoRegraEnum.PERCENTUAL) {
+            TipoCalculoRegraEnum tipo = semTipo ? TipoCalculoRegraEnum.PERCENTUAL : valor(TipoCalculoRegraEnum.class, r.tipoCalculo());
+            if (tipo == null) {
                 throw new CampoInvalidoException(campo + "tipoCalculo", MSG_TIPO_CALCULO);
             }
-            nova.setTipoCalculo(TipoCalculoRegraEnum.PERCENTUAL);
-            Double percentual = validar(r.percentual(), campo + "percentual");
-            if (percentual == null) {
-                throw new CampoInvalidoException(campo + "percentual", MSG_PERCENTUAL);
+            nova.setTipoCalculo(tipo);
+            if (tipo == TipoCalculoRegraEnum.VALOR_FIXO) {
+                Long fixo = validarValorFixo(r.valorFixoCentavos(), campo + "valorFixoCentavos");
+                if (fixo == null) {
+                    throw new CampoInvalidoException(campo + "valorFixoCentavos", MSG_VALOR_FIXO);
+                }
+                nova.setValorFixoCentavos(fixo);
+            } else {
+                Double percentual = validar(r.percentual(), campo + "percentual");
+                if (percentual == null) {
+                    throw new CampoInvalidoException(campo + "percentual", MSG_PERCENTUAL);
+                }
+                nova.setPercentual(percentual);
             }
-            nova.setPercentual(percentual);
             regras.add(nova);
         }
         mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(d.getId()).and("clinicaId").is(clinicaId)),
@@ -767,7 +857,8 @@ public class ComissaoService {
     }
 
     private static RegrasDentista regrasDentista(Dentista d) {
-        return new RegrasDentista(d.getId(), d.getNomeCompleto(), modeloEfetivo(d), percentual(d.getPercentualComissaoPadrao()), regras(d));
+        return new RegrasDentista(d.getId(), d.getNomeCompleto(), modeloEfetivo(d), percentual(d.getPercentualComissaoPadrao()), regras(d),
+                d.getValorFixoPadraoCentavos());
     }
 
     /** As de especialidade primeiro, depois as de procedimento, cada grupo na ordem do enum. */
@@ -781,7 +872,8 @@ public class ComissaoService {
                         .thenComparing(r -> r.getNomeProcedimento() == null ? -1 : r.getNomeProcedimento().ordinal()))
                 .map(r -> new Regra(r.getEscopo().name(), r.getEspecialidade() == null ? null : r.getEspecialidade().name(),
                         r.getNomeProcedimento() == null ? null : r.getNomeProcedimento().name(),
-                        (r.getTipoCalculo() == null ? TipoCalculoRegraEnum.PERCENTUAL : r.getTipoCalculo()).name(), percentual(r.getPercentual())))
+                        (r.getTipoCalculo() == null ? TipoCalculoRegraEnum.PERCENTUAL : r.getTipoCalculo()).name(), percentual(r.getPercentual()),
+                        r.getValorFixoCentavos() == null ? null : BigDecimal.valueOf(r.getValorFixoCentavos())))
                 .toList();
     }
 
@@ -917,7 +1009,7 @@ public class ComissaoService {
         }
         PeriodoRelatorio periodo = new PeriodoRelatorio(RelatorioService.data(de, "de"), RelatorioService.data(ate, "ate"));
         if (periodo.ate().isBefore(periodo.de())) {
-            throw new CampoInvalidoException("ate", "A data final não pode ser antes da inicial.");
+            throw new CampoInvalidoException("ate", "A data final não pode ser anterior à inicial.");
         }
         if (periodo.dias() > PeriodoRelatorio.MAX_DIAS) {
             throw new CampoInvalidoException("ate", MSG_731);
@@ -936,7 +1028,7 @@ public class ComissaoService {
     Map<String, Dentista> dentistas(String clinicaId) {
         Query q = Query.query(Criteria.where("clinicaId").is(clinicaId));
         q.fields().include("nomeCompleto", "ativo", "percentualComissaoPadrao", "clinicaId", "modeloRemuneracao", "valorDiaria",
-                "regrasComissao");
+                "regrasComissao", "valorFixoPadraoCentavos");
         return mongoTemplate.find(q, Dentista.class).stream().collect(Collectors.toMap(Dentista::getId, Function.identity()));
     }
 

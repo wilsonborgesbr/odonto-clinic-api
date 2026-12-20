@@ -43,6 +43,7 @@ public class AjusteComissao {
     private Long valorBaseAnterior;
     private Long valorBaseAtual;
     private Double percentual;
+    private Long valorFixoCentavos;
     private Long valor;
     private LocalDateTime criadoEm;
 }

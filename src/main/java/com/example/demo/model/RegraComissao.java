@@ -20,4 +20,6 @@ public class RegraComissao {
     private NomeProcedimentoEnum nomeProcedimento;
     private TipoCalculoRegraEnum tipoCalculo;
     private Double percentual;
+    /** Em centavos, só no tipo VALOR_FIXO. */
+    private Long valorFixoCentavos;
 }

@@ -223,13 +223,13 @@ class RegraComissaoIntegracaoTest extends AssinaturaTestBase {
 
         String esp = "{\"escopo\":\"ESPECIALIDADE\",\"especialidade\":\"ENDODONTIA\",\"percentual\":30}";
         campo(regras(ana, dono, esp + ",{\"escopo\":\"OUTRO\",\"percentual\":1}"), "regras[1].escopo",
-                "Valor inválido. Use um de: ESPECIALIDADE, PROCEDIMENTO.");
+                "Tipo de regra inválido. Informe Especialidade ou Procedimento.");
         campo(regras(ana, dono, "{\"escopo\":\"ESPECIALIDADE\",\"especialidade\":\"NADA\",\"percentual\":1}"), "regras[0].especialidade",
-                "Escolha a especialidade da regra.");
+                "Selecione a especialidade da regra.");
         campo(regras(ana, dono, "{\"escopo\":\"PROCEDIMENTO\",\"especialidade\":\"ENDODONTIA\",\"percentual\":1}"), "regras[0].nomeProcedimento",
-                "Escolha o procedimento da regra.");
-        campo(regras(ana, dono, "{\"escopo\":\"PROCEDIMENTO\",\"nomeProcedimento\":\"PROFILAXIA\",\"tipoCalculo\":\"VALOR_FIXO\",\"percentual\":1}"),
-                "regras[0].tipoCalculo", "Por enquanto as regras aceitam só percentual.");
+                "Selecione o procedimento da regra.");
+        campo(regras(ana, dono, "{\"escopo\":\"PROCEDIMENTO\",\"nomeProcedimento\":\"PROFILAXIA\",\"tipoCalculo\":\"OUTRO\",\"percentual\":1}"),
+                "regras[0].tipoCalculo", "Tipo de cálculo inválido. Informe Percentual ou Valor fixo.");
         String msgPct = "Informe um percentual de 0 a 100, com até 2 casas decimais.";
         campo(regras(ana, dono, "{\"escopo\":\"ESPECIALIDADE\",\"especialidade\":\"ESTETICA\",\"percentual\":100.01}"), "regras[0].percentual", msgPct);
         campo(regras(ana, dono, "{\"escopo\":\"ESPECIALIDADE\",\"especialidade\":\"ESTETICA\",\"percentual\":-1}"), "regras[0].percentual", msgPct);

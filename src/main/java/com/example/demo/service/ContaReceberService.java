@@ -66,7 +66,7 @@ public class ContaReceberService {
     static final String MSG_JA_PAGA = "Esta conta a receber já está paga.";
     static final String MSG_CANCELADA = "Esta conta a receber está cancelada.";
     static final String MSG_ACIMA_DO_SALDO = "O valor recebido não pode passar o saldo em aberto (%s).";
-    static final String MSG_ALTERADA_AO_MESMO_TEMPO = "A conta foi alterada ao mesmo tempo por outra operação. Confira e tente de novo.";
+    static final String MSG_ALTERADA_AO_MESMO_TEMPO = "Esta conta foi alterada por outra operação. Atualize os dados e tente novamente.";
     private static final int TENTATIVAS = 5;
 
     private Clock relogio = Clock.systemUTC();
@@ -129,6 +129,7 @@ public class ContaReceberService {
                 cr.setDentistaId(conta.getDentistaId());
                 cr.setPercentualComissaoAplicado(conta.getPercentualComissaoAplicado());
                 cr.setOrigemPercentualComissao(conta.getOrigemPercentualComissao());
+                cr.setValorFixoComissaoCentavos(conta.getValorFixoComissaoCentavos());
                 cr.setCreatedAt(LocalDateTime.now());
                 cr.setUpdatedAt(LocalDateTime.now());
                 ContaReceber saved = contaReceberRepository.save(cr);
@@ -295,18 +296,20 @@ public class ContaReceberService {
             RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(dentistaId, clinicaId),
                     nomeDoProcedimento(conta.getProcedimentoId(), clinicaId));
             conta.setPercentualComissaoAplicado(r.percentual());
+            conta.setValorFixoComissaoCentavos(r.valorFixo());
             conta.setOrigemPercentualComissao(r.origem());
             return;
         }
         conta.setDentistaId(null);
         if (conta.getProcedimentoId() != null && !conta.getProcedimentoId().isBlank()) {
             Query q = Query.query(Criteria.where("id").is(conta.getProcedimentoId()).and("clinicaId").is(clinicaId));
-            q.fields().include("dentistaId", "percentualComissaoAplicado", "origemPercentualComissao");
+            q.fields().include("dentistaId", "percentualComissaoAplicado", "origemPercentualComissao", "valorFixoComissaoCentavos");
             Procedimento p = mongoTemplate.findOne(q, Procedimento.class);
             if (p != null && p.getDentistaId() != null && !p.getDentistaId().isBlank()) {
                 conta.setDentistaId(p.getDentistaId());
                 conta.setPercentualComissaoAplicado(p.getPercentualComissaoAplicado());
                 conta.setOrigemPercentualComissao(p.getOrigemPercentualComissao());
+                conta.setValorFixoComissaoCentavos(p.getValorFixoComissaoCentavos());
             }
         }
     }
@@ -331,13 +334,14 @@ public class ContaReceberService {
             return;
         }
         if (novo.isBlank()) {
-            u.unset("dentistaId").unset("percentualComissaoAplicado").unset("origemPercentualComissao");
+            u.unset("dentistaId").unset("percentualComissaoAplicado").unset("origemPercentualComissao").unset("valorFixoComissaoCentavos");
             return;
         }
         RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(novo, clinicaId),
                 nomeDoProcedimento(procedimentoId, clinicaId));
         u.set("dentistaId", novo).set("origemPercentualComissao", r.origem());
         definir(u, "percentualComissaoAplicado", r.percentual());
+        definir(u, "valorFixoComissaoCentavos", r.valorFixo());
     }
 
     private static Recebimento recebimento(BigDecimal valor, FormaPagamentoEnum forma, FormaPagamentoEnum prevista, LocalDate dia,

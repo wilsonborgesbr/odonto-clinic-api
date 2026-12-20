@@ -33,4 +33,12 @@ public final class Parcelamento {
         valores[parcelas - 1] = ultima.doubleValue();
         return valores;
     }
+
+    /** A parte da parcela {@code parcela} de {@code parcelas} num total em centavos; fora do intervalo, o total inteiro. */
+    public static long parteEmCentavos(long totalCentavos, Integer parcelas, Integer parcela) {
+        if (parcelas == null || parcela == null || parcelas < 2 || parcela < 1 || parcela > parcelas) {
+            return totalCentavos;
+        }
+        return Math.round(dividir(totalCentavos / 100.0, parcelas)[parcela - 1] * 100);
+    }
 }

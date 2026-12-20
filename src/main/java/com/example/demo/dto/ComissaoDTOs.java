@@ -5,6 +5,7 @@ import com.example.demo.enums.BaseComissaoEnum;
 import com.example.demo.enums.EspecialidadeEnum;
 import com.example.demo.enums.NomeProcedimentoEnum;
 import com.example.demo.enums.OrigemPercentualEnum;
+import com.example.demo.enums.TipoCalculoRegraEnum;
 import com.example.demo.enums.ModeloRemuneracaoEnum;
 import com.example.demo.enums.MotivoAjusteComissaoEnum;
 import com.example.demo.enums.OrigemDiariaEnum;
@@ -32,7 +33,8 @@ public final class ComissaoDTOs {
                                    BigDecimal comissaoGerada, BigDecimal jaFechada, BigDecimal aFechar, long itensAFechar,
                                    long semPercentual, BigDecimal ajustesPendentes, BigDecimal totalAFechar,
                                    ModeloRemuneracaoEnum modeloRemuneracao, BigDecimal valorDiaria, BigDecimal diarias,
-                                   BigDecimal diariasJaFechadas, BigDecimal diariasAFechar, long quantidadeDiariasAFechar) {}
+                                   BigDecimal diariasJaFechadas, BigDecimal diariasAFechar, long quantidadeDiariasAFechar,
+                                   Long valorFixoPadraoCentavos) {}
 
     public record SemDentista(BigDecimal valorBase, long itens) {}
 
@@ -43,12 +45,13 @@ public final class ComissaoDTOs {
     public record ItemComissao(String chave, TipoItemComissaoEnum tipo, String contaReceberId, String recebimentoId,
                                String procedimentoId, String pacienteId, String pacienteNome, LocalDate data, BigDecimal valorBase,
                                BigDecimal percentual, BigDecimal valorComissao, BaseComissaoEnum baseCalculo, boolean disputaGanha,
-                               String diariaId, TipoDiariaEnum tipoDiaria, OrigemPercentualEnum origemPercentual) {}
+                               String diariaId, TipoDiariaEnum tipoDiaria, OrigemPercentualEnum origemPercentual,
+                               TipoCalculoRegraEnum tipoCalculo, Long valorFixoCentavos) {}
 
     public record AjusteComissao(String chave, String itemChave, String fechamentoOrigemId, MotivoAjusteComissaoEnum motivo,
                                  String contaReceberId, String recebimentoId, String procedimentoId, String pacienteId,
                                  String pacienteNome, BigDecimal valorBaseAnterior, BigDecimal valorBaseAtual, BigDecimal percentual,
-                                 BigDecimal valor, LocalDateTime criadoEm, String diariaId) {}
+                                 BigDecimal valor, LocalDateTime criadoEm, String diariaId, Long valorFixoCentavos) {}
 
     public record Comissoes(Periodo periodo, BaseComissaoEnum base, List<ComissaoDentista> dentistas, SemDentista semDentista,
                             TotaisComissao totais, List<ItemComissao> itens, List<AjusteComissao> ajustes) {}
@@ -72,13 +75,15 @@ public final class ComissaoDTOs {
     // ───────────── configuração ─────────────
 
     public record PercentualDentista(String dentistaId, String nome, Boolean ativo, BigDecimal percentualComissaoPadrao,
-                                     ModeloRemuneracaoEnum modeloRemuneracao, BigDecimal valorDiaria, List<Regra> regras) {}
+                                     ModeloRemuneracaoEnum modeloRemuneracao, BigDecimal valorDiaria, List<Regra> regras,
+                                     Long valorFixoPadraoCentavos) {}
 
     /** Regra de comissão: no pedido os enums chegam como texto, para o erro dizer o campo. */
-    public record Regra(String escopo, String especialidade, String nomeProcedimento, String tipoCalculo, BigDecimal percentual) {}
+    public record Regra(String escopo, String especialidade, String nomeProcedimento, String tipoCalculo, BigDecimal percentual,
+                        BigDecimal valorFixoCentavos) {}
 
     public record RegrasDentista(String dentistaId, String nome, ModeloRemuneracaoEnum modeloRemuneracao,
-                                 BigDecimal percentualComissaoPadrao, List<Regra> regras) {}
+                                 BigDecimal percentualComissaoPadrao, List<Regra> regras, Long valorFixoPadraoCentavos) {}
 
     public record AlterarRegras(List<Regra> regras) {}
 
@@ -86,7 +91,8 @@ public final class ComissaoDTOs {
 
     public record CatalogoProcedimentos(List<ProcedimentoDoCatalogo> procedimentos, List<EspecialidadeEnum> especialidades) {}
 
-    public record AlterarRemuneracao(String modeloRemuneracao, BigDecimal percentualComissaoPadrao, BigDecimal valorDiaria) {}
+    public record AlterarRemuneracao(String modeloRemuneracao, BigDecimal percentualComissaoPadrao, BigDecimal valorDiaria,
+                                     BigDecimal valorFixoPadraoCentavos) {}
 
     public record ConfiguracaoComissao(BaseComissaoEnum baseComissao, boolean podeEditar, List<PercentualDentista> dentistas) {}
 
@@ -97,9 +103,12 @@ public final class ComissaoDTOs {
     public record ComissaoProcedimento(String procedimentoId, String dentistaId, String dentistaNome,
                                        BigDecimal percentualComissaoAplicado, BigDecimal percentualPadraoDoDentista,
                                        ModeloRemuneracaoEnum modeloRemuneracao, EspecialidadeEnum especialidade,
-                                       OrigemPercentualEnum origemPercentual, BigDecimal percentualPelaRegra) {}
+                                       OrigemPercentualEnum origemPercentual, BigDecimal percentualPelaRegra,
+                                       TipoCalculoRegraEnum tipoCalculo, Long valorFixoComissaoCentavos,
+                                       Long valorFixoPadraoDoDentistaCentavos, Long valorFixoPelaRegraCentavos,
+                                       boolean valorFixoAcimaDoValor) {}
 
-    public record AlterarPercentualProcedimento(BigDecimal percentualComissaoAplicado) {}
+    public record AlterarPercentualProcedimento(BigDecimal percentualComissaoAplicado, BigDecimal valorFixoComissaoCentavos) {}
 
     // ───────────── faturamento por dentista ─────────────
 

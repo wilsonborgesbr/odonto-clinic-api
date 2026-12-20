@@ -240,6 +240,7 @@ public class ProcedimentoService {
         cr.setDentistaId(p.getDentistaId());
         cr.setPercentualComissaoAplicado(p.getPercentualComissaoAplicado());
         cr.setOrigemPercentualComissao(p.getOrigemPercentualComissao());
+        cr.setValorFixoComissaoCentavos(p.getValorFixoComissaoCentavos());
         return cr;
     }
 
@@ -319,6 +320,7 @@ public class ProcedimentoService {
         // Dentista: ausente (null) mantém; texto vazio desvincula; outro dentista refaz o retrato do percentual
         String dentistaAntes = procedimentoExistente.getDentistaId();
         Double percentualAntes = procedimentoExistente.getPercentualComissaoAplicado();
+        Long fixoAntes = procedimentoExistente.getValorFixoComissaoCentavos();
         OrigemPercentualEnum origemAntes = procedimentoExistente.getOrigemPercentualComissao();
         if (dadosAtualizados.getDentistaId() != null && !dadosAtualizados.getDentistaId().equals(dentistaAntes)) {
             vincularDentista(procedimentoExistente, dadosAtualizados.getDentistaId(), clinicaId);
@@ -332,6 +334,7 @@ public class ProcedimentoService {
         Procedimento salvo = procedimentoRepository.save(procedimentoExistente);
         if (!java.util.Objects.equals(dentistaAntes, salvo.getDentistaId())
                 || !java.util.Objects.equals(percentualAntes, salvo.getPercentualComissaoAplicado())
+                || !java.util.Objects.equals(fixoAntes, salvo.getValorFixoComissaoCentavos())
                 || origemAntes != salvo.getOrigemPercentualComissao()) {
             levarDentistaParaAsContas(salvo);
         }
@@ -344,14 +347,12 @@ public class ProcedimentoService {
         if (dentistaId == null || dentistaId.isBlank()) {
             p.setDentistaId(null);
             p.setPercentualComissaoAplicado(null);
+            p.setValorFixoComissaoCentavos(null);
             p.setOrigemPercentualComissao(null);
             return;
         }
         p.setDentistaId(dentistaId);
-        RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(dentistaId, clinicaId),
-                p.getNomeProcedimento());
-        p.setPercentualComissaoAplicado(r.percentual());
-        p.setOrigemPercentualComissao(r.origem());
+        retratar(p, RegraComissaoResolver.resolver(vinculos.dentistaDaClinica(dentistaId, clinicaId), p.getNomeProcedimento()));
     }
 
     /**
@@ -361,7 +362,7 @@ public class ProcedimentoService {
     private void refazerPelaRegra(Procedimento p, String clinicaId) {
         OrigemPercentualEnum origem = p.getOrigemPercentualComissao();
         if (p.getDentistaId() == null || p.getDentistaId().isBlank() || origem == OrigemPercentualEnum.MANUAL
-                || (origem == null && p.getPercentualComissaoAplicado() != null)) {
+                || (origem == null && (p.getPercentualComissaoAplicado() != null || p.getValorFixoComissaoCentavos() != null))) {
             return;
         }
         Dentista d = mongoTemplate.findOne(
@@ -369,8 +370,12 @@ public class ProcedimentoService {
         if (d == null || !RegraComissaoResolver.temRegras(d)) {
             return;
         }
-        RegraComissaoResolver.Resolvido r = RegraComissaoResolver.resolver(d, p.getNomeProcedimento());
+        retratar(p, RegraComissaoResolver.resolver(d, p.getNomeProcedimento()));
+    }
+
+    private static void retratar(Procedimento p, RegraComissaoResolver.Resolvido r) {
         p.setPercentualComissaoAplicado(r.percentual());
+        p.setValorFixoComissaoCentavos(r.valorFixo());
         p.setOrigemPercentualComissao(r.origem());
     }
 
@@ -382,16 +387,7 @@ public class ProcedimentoService {
         } else {
             u.set("dentistaId", p.getDentistaId());
         }
-        if (p.getPercentualComissaoAplicado() == null) {
-            u.unset("percentualComissaoAplicado");
-        } else {
-            u.set("percentualComissaoAplicado", p.getPercentualComissaoAplicado());
-        }
-        if (p.getOrigemPercentualComissao() == null) {
-            u.unset("origemPercentualComissao");
-        } else {
-            u.set("origemPercentualComissao", p.getOrigemPercentualComissao());
-        }
+        ComissaoService.retrato(u, p.getPercentualComissaoAplicado(), p.getValorFixoComissaoCentavos(), p.getOrigemPercentualComissao());
         mongoTemplate.updateMulti(Query.query(Criteria.where("clinicaId").is(p.getClinicaId()).and("procedimentoId").is(p.getId())),
                 u, ContaReceber.class);
     }

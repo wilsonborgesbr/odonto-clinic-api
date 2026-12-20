@@ -1,6 +1,8 @@
 package com.example.demo.service;
 
 import com.example.demo.enums.OrigemPercentualEnum;
+import com.example.demo.enums.TipoCalculoRegraEnum;
+import com.example.demo.util.Parcelamento;
 import com.example.demo.enums.BaseComissaoEnum;
 import com.example.demo.enums.MotivoAjusteComissaoEnum;
 import com.example.demo.enums.StatusFinanceiroEnum;
@@ -60,11 +62,29 @@ public class ComissaoApuracao {
         this.caixa = caixa;
     }
 
-    /** Um item pelo estado de hoje. {@code percentualRetratado} é o da conta (ou do procedimento); nulo usa o padrão do dentista. */
+    /**
+     * Um item pelo estado de hoje. {@code percentualRetratado} e {@code valorFixoRetratado} são os da conta (ou do
+     * procedimento); os dois nulos usam o padrão do dentista. {@code recebido} (bruto), {@code valorParcela},
+     * {@code parcelas} e {@code parcela} servem ao valor fixo proporcional dos recebimentos.
+     */
     public record ItemAtual(String chave, TipoItemComissaoEnum tipo, String contaReceberId, String recebimentoId,
                             String procedimentoId, String pacienteId, String dentistaId, LocalDate data, long valorBase,
                             Double percentualRetratado, boolean disputaGanha, String diariaId, TipoDiariaEnum tipoDiaria,
-                            OrigemPercentualEnum origemRetrato) {}
+                            OrigemPercentualEnum origemRetrato, Long valorFixoRetratado, long recebido, long valorParcela,
+                            Integer parcelas, Integer parcela) {}
+
+    /** Como o item rende: percentual ou valor fixo em centavos (só um dos dois); os dois nulos, sem comissão. */
+    public record Calculo(Double percentual, Long valorFixo) {
+        public static final Calculo NENHUM = new Calculo(null, null);
+
+        public boolean fixo() {
+            return valorFixo != null && valorFixo > 0;
+        }
+
+        public boolean temComissao() {
+            return fixo() || (percentual != null && percentual > 0);
+        }
+    }
 
     /** Um item num fechamento ativo (FECHADO ou PAGO). */
     public record Fechado(String fechamentoId, String dentistaId, FechamentoComissao.Item item) {}
@@ -93,6 +113,33 @@ public class ComissaoApuracao {
         return tipo == TipoItemComissaoEnum.DIARIA ? Math.max(0, base) : comissao(base, percentual);
     }
 
+    /** Comissão de um item de hoje: a diária vale ela mesma; o valor fixo, a parte dele; o percentual, base × percentual. */
+    public static long comissaoDoItem(ItemAtual i, Calculo c) {
+        if (i.tipo() == TipoItemComissaoEnum.DIARIA) {
+            return Math.max(0, i.valorBase());
+        }
+        if (c.fixo()) {
+            long parte = parteFixa(i, c.valorFixo());
+            return i.tipo() == TipoItemComissaoEnum.PROCEDIMENTO ? parte : proporcional(parte, i.recebido(), i.valorParcela());
+        }
+        return comissao(i.valorBase(), c.percentual());
+    }
+
+    /** O valor fixo que cabe ao item: inteiro no procedimento; nos recebimentos, a parte da parcela (Parcelamento.dividir). */
+    public static long parteFixa(ItemAtual i, long valorFixo) {
+        return i.tipo() == TipoItemComissaoEnum.PROCEDIMENTO ? valorFixo
+                : Parcelamento.parteEmCentavos(valorFixo, i.parcelas(), i.parcela());
+    }
+
+    /** A parte proporcional ao que o paciente pagou: parte × min(recebido, parcela) ÷ parcela, meio para cima. */
+    public static long proporcional(long parte, long recebido, long valorParcela) {
+        if (parte <= 0 || recebido <= 0 || valorParcela <= 0) {
+            return 0;
+        }
+        return BigDecimal.valueOf(parte).multiply(BigDecimal.valueOf(Math.min(recebido, valorParcela)))
+                .divide(BigDecimal.valueOf(valorParcela), 0, RoundingMode.HALF_UP).longValue();
+    }
+
     /** Comissão de um item: base × percentual ÷ 100, meio para cima, em centavos. Sem percentual (ou zero), zero. */
     public static long comissao(long base, Double percentual) {
         if (percentual == null || percentual <= 0 || base <= 0) {
@@ -118,28 +165,34 @@ public class ComissaoApuracao {
                 c.and("dentistaId").is(dentistaId);
             }
             Query q = Query.query(c);
-            q.fields().include("pacienteId", "dentistaId", "dataRealizacao", "valor", "percentualComissaoAplicado", "origemPercentualComissao");
+            q.fields().include("pacienteId", "dentistaId", "dataRealizacao", "valor", "percentualComissaoAplicado", "origemPercentualComissao",
+                    "valorFixoComissaoCentavos");
             for (Procedimento p : mongoTemplate.find(q, Procedimento.class)) {
                 long valor = centavos(p.getValor());
-                if (valor > 0) {
+                String dentista = vazioComoNulo(p.getDentistaId());
+                // Valor zero com dentista (convênio) entra: pode render valor fixo; a apuração ignora o que não rende
+                if (valor > 0 || dentista != null) {
                     itens.add(new ItemAtual(chaveProcedimento(p.getId()), TipoItemComissaoEnum.PROCEDIMENTO, null, null, p.getId(),
-                            p.getPacienteId(), vazioComoNulo(p.getDentistaId()), p.getDataRealizacao(), valor,
-                            p.getPercentualComissaoAplicado(), false, null, null, p.getOrigemPercentualComissao()));
+                            p.getPacienteId(), dentista, p.getDataRealizacao(), Math.max(0, valor),
+                            p.getPercentualComissaoAplicado(), false, null, null, p.getOrigemPercentualComissao(),
+                            p.getValorFixoComissaoCentavos(), 0, 0, null, null));
                 }
             }
             return itens;
         }
         Document filtro = dentistaId == null ? null : new Document("dentistaId", dentistaId);
         for (AgregacaoDiariaService.LinhaCaixa l : caixa.linhasDoCaixa(clinicaId, de, ate, filtro)) {
-            long valor = base == BaseComissaoEnum.RECEBIDO_BRUTO ? l.bruto() : l.liquido();
-            if (valor <= 0) {
+            long valor = Math.max(0, base == BaseComissaoEnum.RECEBIDO_BRUTO ? l.bruto() : l.liquido());
+            // Líquido zero com bruto pago ainda rende valor fixo (que usa o bruto); a apuração descarta os demais
+            if (valor <= 0 && l.bruto() <= 0) {
                 continue;
             }
             boolean legado = l.recebimentoId() == null;
             itens.add(new ItemAtual(legado ? chaveLegado(l.contaId()) : chaveRecebimento(l.contaId(), l.recebimentoId()),
                     legado ? TipoItemComissaoEnum.RECEBIMENTO_LEGADO : TipoItemComissaoEnum.RECEBIMENTO, l.contaId(),
                     l.recebimentoId(), l.procedimentoId(), l.pacienteId(), l.dentistaId(), l.data(), valor, l.percentual(),
-                    l.disputaGanha(), null, null, l.origemPercentual()));
+                    l.disputaGanha(), null, null, l.origemPercentual(), l.valorFixo(), l.bruto(), l.valorConta(), l.parcelas(),
+                    l.parcela()));
         }
         return itens;
     }
@@ -154,7 +207,7 @@ public class ComissaoApuracao {
         q.fields().include("dentistaId", "data", "tipo", "valor");
         return mongoTemplate.find(q, DiariaDentista.class).stream()
                 .map(d -> new ItemAtual(chaveDiaria(d.getId()), TipoItemComissaoEnum.DIARIA, null, null, null, null, d.getDentistaId(),
-                        d.getData(), Math.max(0, nulo(d.getValor())), null, false, d.getId(), d.getTipo(), null))
+                        d.getData(), Math.max(0, nulo(d.getValor())), null, false, d.getId(), d.getTipo(), null, null, 0, 0, null, null))
                 .toList();
     }
 
@@ -310,8 +363,25 @@ public class ComissaoApuracao {
         return conciliar(clinicaId, fechados(clinicaId, new Document(), dentistaId));
     }
 
-    /** Estado de um item fechado hoje: a base que ele teria e por que mudou. */
-    private record Estado(long base, MotivoAjusteComissaoEnum motivo) {}
+    /** Estado de um item fechado hoje: a base que ele teria, o bruto recebido (valor fixo) e por que mudou. */
+    private record Estado(long base, long recebido, MotivoAjusteComissaoEnum motivo) {
+
+        Estado(long base, MotivoAjusteComissaoEnum motivo) {
+            this(base, base, motivo);
+        }
+    }
+
+    /**
+     * Valor fixo devido hoje, pelos valores congelados: o procedimento rende a parte inteira enquanto existir e estiver
+     * concluído (o valor dele não importa); o recebimento, a parte proporcional ao bruto que continua recebido.
+     */
+    private static long devidaFixa(FechamentoComissao.Item item, Estado estado) {
+        long parte = nulo(item.getValorFixoCentavos());
+        if (item.getTipo() == TipoItemComissaoEnum.PROCEDIMENTO) {
+            return estado.motivo() == MotivoAjusteComissaoEnum.VALOR_ALTERADO ? parte : 0;
+        }
+        return proporcional(parte, estado.recebido(), nulo(item.getValorParcelaCentavos()));
+    }
 
     /**
      * Para cada item fechado, a comissão devida hoje (base atual, percentual e tipo de base congelados) menos o que já foi
@@ -347,7 +417,8 @@ public class ComissaoApuracao {
         for (Fechado f : fechados) {
             FechamentoComissao.Item item = f.item();
             Estado estado = estado(item, contas, procedimentos, diarias);
-            long devida = valorDoItem(item.getTipo(), estado.base(), item.getPercentual());
+            long devida = item.getTipoCalculo() == TipoCalculoRegraEnum.VALOR_FIXO ? devidaFixa(item, estado)
+                    : valorDoItem(item.getTipo(), estado.base(), item.getPercentual());
             for (int tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
                 List<AjusteComissao> doItem = ajustes.getOrDefault(item.getChave(), List.of());
                 List<AjusteComissao> daOrigem = doItem.stream().filter(a -> f.fechamentoId().equals(a.getFechamentoOrigemId())).toList();
@@ -363,6 +434,7 @@ public class ComissaoApuracao {
                         .contaReceberId(item.getContaReceberId()).recebimentoId(item.getRecebimentoId())
                         .procedimentoId(item.getProcedimentoId()).diariaId(item.getDiariaId()).pacienteId(item.getPacienteId())
                         .valorBaseAnterior(baseAnterior).valorBaseAtual(estado.base()).percentual(item.getPercentual())
+                        .valorFixoCentavos(item.getValorFixoCentavos())
                         .valor(diferenca).criadoEm(FusoGravacao.agora(relogio)).build();
                 try {
                     mongoTemplate.insert(novo);
@@ -416,7 +488,8 @@ public class ComissaoApuracao {
         long valor = centavos(r.getValor());
         long liquido = centavos(r.getValorLiquido() != null ? r.getValorLiquido() : r.getValor());
         long base = item.getBaseCalculo() == BaseComissaoEnum.RECEBIDO_BRUTO ? Math.max(valor, liquido) : liquido;
-        return new Estado(valor <= 0 && liquido <= 0 ? 0 : Math.max(0, base), MotivoAjusteComissaoEnum.VALOR_ALTERADO);
+        return new Estado(valor <= 0 && liquido <= 0 ? 0 : Math.max(0, base), Math.max(0, Math.max(valor, liquido)),
+                MotivoAjusteComissaoEnum.VALOR_ALTERADO);
     }
 
     /** Todos os ajustes destes itens, em ordem de criação (a da chave {@code #n}). */

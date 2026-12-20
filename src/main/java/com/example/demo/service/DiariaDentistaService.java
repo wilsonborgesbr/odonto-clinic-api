@@ -52,15 +52,15 @@ import java.util.TreeMap;
 public class DiariaDentistaService {
 
     static final String MSG_NAO_ENCONTRADA = "Diária não encontrada.";
-    static final String MSG_NAO_RECEBE = "Este dentista não recebe por diária. Mude o modelo de repasse para Diária ou Diária + percentual.";
-    static final String MSG_SEM_VALOR = "Defina o valor da diária do dentista na configuração antes de lançar.";
+    static final String MSG_NAO_RECEBE = "Dentista sem modelo de diária. Altere o modelo de comissão para Diária ou Diária mais percentual.";
+    static final String MSG_SEM_VALOR = "Valor da diária não cadastrado. Defina o valor em Configuração antes de lançar.";
     static final String MSG_FORA_DO_PADRAO = "Somente o proprietário ou um sócio pode lançar diária com valor diferente do padrão.";
-    static final String MSG_FUTURA = "A data da diária não pode ser depois de hoje.";
-    static final String MSG_DUPLICADA = "Já existe diária deste dentista nesta data.";
-    static final String MSG_FECHADA = "Esta diária já está em um fechamento. Cancele o fechamento para alterar.";
+    static final String MSG_FUTURA = "A data da diária não pode ser posterior à data atual.";
+    static final String MSG_DUPLICADA = "Data já possui diária lançada para este dentista.";
+    static final String MSG_FECHADA = "Diária incluída em fechamento. Para alterá-la, cancele o fechamento.";
     static final String MSG_OBSERVACAO = "A observação deve ter no máximo 200 caracteres.";
-    static final String MSG_TIPO = "Valor inválido. Use um de: INTEIRA, MEIA.";
-    static final String MSG_ORIGEM = "Valor inválido. Use um de: AGENDA, MANUAL.";
+    static final String MSG_TIPO = "Tipo de diária inválido. Informe Diária inteira ou Meia diária.";
+    static final String MSG_ORIGEM = "Origem inválida. Informe Sugestão da agenda ou Lançamento manual.";
     static final int MAX_LOTE = 62;
 
     private final MongoTemplate mongoTemplate;
@@ -165,10 +165,10 @@ public class DiariaDentistaService {
         Dentista d = dentistaQueRecebe(pedido == null ? null : pedido.dentistaId(), dentistas);
         List<String> textos = pedido.datas() == null ? List.of() : pedido.datas();
         if (textos.isEmpty()) {
-            throw new CampoInvalidoException("datas", "Escolha ao menos um dia.");
+            throw new CampoInvalidoException("datas", "Selecione ao menos uma data.");
         }
         if (textos.size() > MAX_LOTE) {
-            throw new CampoInvalidoException("datas", "Escolha até 62 dias por vez.");
+            throw new CampoInvalidoException("datas", "Selecione no máximo 62 datas por lançamento.");
         }
         Set<LocalDate> dias = new LinkedHashSet<>();
         for (String texto : textos) {

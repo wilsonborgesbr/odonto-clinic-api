@@ -80,6 +80,9 @@ public class Procedimento {
     /** De onde veio o retrato do percentual; nulo nos retratos anteriores às regras. */
     @JsonIgnore
     private OrigemPercentualEnum origemPercentualComissao;
+    /** Retrato do valor fixo de comissão, em centavos; exclui o percentual (só um dos dois fica preenchido). */
+    @JsonIgnore
+    private Long valorFixoComissaoCentavos;
 
     /** A especialidade fixa do procedimento (só leitura; nula sem nome). */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
