@@ -172,7 +172,7 @@ public class AgregacaoRelatorioService {
     public BigDecimal valorVencido(String clinicaId, LocalDate venceAntesDe) {
         List<Document> pipeline = List.of(
                 new Document("$match", new Document("clinicaId", clinicaId).append("status", new Document("$in", NAO_CANCELADAS))
-                        .append("dataVencimento", new Document("$lt", paraData(venceAntesDe)))),
+                        .append("dataVencimento", new Document("$lt", paraData(venceAntesDe))).append("convenioId", null)),
                 new Document("$group", new Document("_id", null).append("centavos", new Document("$sum", centavos("$valorTotal")))));
         for (Document linha : executar(ContaReceber.class, pipeline)) {
             return reais(linha.get("centavos"));
@@ -258,7 +258,9 @@ public class AgregacaoRelatorioService {
         if (venceDe != null) {
             vencimento.append("$gte", paraData(venceDe));
         }
-        return new Document("clinicaId", clinicaId).append("status", new Document("$in", EM_ABERTO)).append("dataVencimento", vencimento);
+        // Conta de convênio é dívida da operadora, não do paciente: fica fora da inadimplência
+        return new Document("clinicaId", clinicaId).append("status", new Document("$in", EM_ABERTO)).append("dataVencimento", vencimento)
+                .append("convenioId", null);
     }
 
     private static Document ramo(LocalDate aPartirDe, String faixa) {

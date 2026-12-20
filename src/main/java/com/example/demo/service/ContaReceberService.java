@@ -67,7 +67,7 @@ public class ContaReceberService {
     static final String MSG_CANCELADA = "Esta conta a receber está cancelada.";
     static final String MSG_ACIMA_DO_SALDO = "O valor recebido não pode passar o saldo em aberto (%s).";
     static final String MSG_ALTERADA_AO_MESMO_TEMPO = "Esta conta foi alterada por outra operação. Atualize os dados e tente novamente.";
-    private static final int TENTATIVAS = 5;
+    static final int TENTATIVAS = 5;
 
     private Clock relogio = Clock.systemUTC();
 
@@ -83,6 +83,9 @@ public class ContaReceberService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
 
         vinculos.procedimento(conta.getProcedimentoId(), null, clinicaId);
+        conta.setConvenioId(conta.getConvenioId() == null || conta.getConvenioId().isBlank() ? null : conta.getConvenioId().trim());
+        vinculos.convenioAtivo(conta.getConvenioId(), null, clinicaId);
+        conta.setValorGlosado(null);
         definirDentista(conta, clinicaId);
 
         conta.setId(null);
@@ -127,6 +130,7 @@ public class ContaReceberService {
                 cr.setStatus(StatusFinanceiroEnum.PENDENTE);
                 cr.setObservacoes(conta.getObservacoes());
                 cr.setDentistaId(conta.getDentistaId());
+                cr.setConvenioId(conta.getConvenioId());
                 cr.setPercentualComissaoAplicado(conta.getPercentualComissaoAplicado());
                 cr.setOrigemPercentualComissao(conta.getOrigemPercentualComissao());
                 cr.setValorFixoComissaoCentavos(conta.getValorFixoComissaoCentavos());
@@ -145,7 +149,14 @@ public class ContaReceberService {
     }
 
     public List<ContaReceber> listarTodas() {
-        return contaReceberRepository.findByClinicaId(AuthContextHelper.currentClinicaId());
+        return listarTodas(null);
+    }
+
+    /** Com {@code convenioId}, só as contas daquele convênio. */
+    public List<ContaReceber> listarTodas(String convenioId) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        return convenioId == null || convenioId.isBlank() ? contaReceberRepository.findByClinicaId(clinicaId)
+                : contaReceberRepository.findByClinicaIdAndConvenioId(clinicaId, convenioId.trim());
     }
 
     public List<ContaReceber> buscarPorPaciente(String pacienteId) {
@@ -226,6 +237,11 @@ public class ContaReceberService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
         }
         vinculos.procedimento(dadosAtualizados.getProcedimentoId(), primeira.getProcedimentoId(), clinicaId);
+        // Convênio: ausente mantém, texto vazio remove, outro é validado (da clínica e ativo)
+        String convenioPedido = dadosAtualizados.getConvenioId() == null ? null : dadosAtualizados.getConvenioId().trim();
+        vinculos.convenioAtivo(convenioPedido, primeira.getConvenioId(), clinicaId);
+        boolean vinculouConvenio = convenioPedido != null && !convenioPedido.isEmpty()
+                && !convenioPedido.equals(primeira.getConvenioId());
 
         StatusFinanceiroEnum novoStatus = dadosAtualizados.getStatus();
         for (int tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
@@ -241,6 +257,9 @@ public class ContaReceberService {
             u.set("numeroParcelas", dadosAtualizados.getNumeroParcelas() != null ? dadosAtualizados.getNumeroParcelas() : 1);
             definir(u, "dataVencimento", dadosAtualizados.getDataVencimento());
             definir(u, "observacoes", dadosAtualizados.getObservacoes());
+            if (convenioPedido != null) {
+                definir(u, "convenioId", convenioPedido.isEmpty() ? null : convenioPedido);
+            }
             trocarDentista(u, dadosAtualizados.getDentistaId(), atual,
                     dadosAtualizados.getProcedimentoId() != null ? dadosAtualizados.getProcedimentoId() : atual.getProcedimentoId(), clinicaId);
             u.set("updatedAt", LocalDateTime.now());
@@ -257,7 +276,7 @@ public class ContaReceberService {
                                 dadosAtualizados.getFormaPagamento(), hoje, OrigemRecebimentoEnum.EDICAO, quem));
                     }
                 } else if (novoStatus != StatusFinanceiroEnum.PAGO) {
-                    u.unset("dataPagamento");
+                    u.unset("dataPagamento").unset("valorGlosado");
                 }
                 u.set("status", novoStatus);
             }
@@ -267,7 +286,7 @@ public class ContaReceberService {
                 boolean mudouOTotal = RecebimentosContaReceber.dinheiro(dadosAtualizados.getValorTotal())
                         .compareTo(RecebimentosContaReceber.dinheiro(atual.getValorTotal())) != 0;
                 versoes.mudou(clinicaId);
-                if (saiuDoAberto || mudouOTotal) {
+                if (saiuDoAberto || mudouOTotal || vinculouConvenio) {
                     cobrancasAsaas.cancelarAbertaDaConta(clinicaId, id);
                 }
                 comissoes.conciliarContaSemFalhar(clinicaId, id);
@@ -344,7 +363,7 @@ public class ContaReceberService {
         definir(u, "valorFixoComissaoCentavos", r.valorFixo());
     }
 
-    private static Recebimento recebimento(BigDecimal valor, FormaPagamentoEnum forma, FormaPagamentoEnum prevista, LocalDate dia,
+    static Recebimento recebimento(BigDecimal valor, FormaPagamentoEnum forma, FormaPagamentoEnum prevista, LocalDate dia,
                                            OrigemRecebimentoEnum origem, User quem) {
         return Recebimento.builder()
                 .id(UUID.randomUUID().toString())
@@ -369,7 +388,7 @@ public class ContaReceberService {
         }
     }
 
-    private static String real(BigDecimal valor) {
+    static String real(BigDecimal valor) {
         return "R$ " + String.format(new Locale("pt", "BR"), "%,.2f", valor);
     }
 }

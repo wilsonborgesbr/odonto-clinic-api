@@ -1,6 +1,8 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.ConvenioDTOs;
 import com.example.demo.dto.RegistrarRecebimentoRequest;
+import com.example.demo.service.ContaReceberConvenioService;
 import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.model.ContaReceber;
 import com.example.demo.service.ContaReceberService;
@@ -21,6 +23,9 @@ public class ContaReceberController {
     @Autowired
     private ContaReceberService contaReceberService;
 
+    @Autowired
+    private ContaReceberConvenioService contasDeConvenio;
+
     @PostMapping
     public ResponseEntity<ContaReceber> criar(@RequestBody @Valid ContaReceber conta) {
         ContaReceber novaConta = contaReceberService.criar(conta);
@@ -28,9 +33,20 @@ public class ContaReceberController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ContaReceber>> listarTodas() {
-        List<ContaReceber> contas = contaReceberService.listarTodas();
-        return ResponseEntity.ok(contas);
+    public ResponseEntity<List<ContaReceber>> listarTodas(@RequestParam(required = false) String convenioId) {
+        return ResponseEntity.ok(contaReceberService.listarTodas(convenioId));
+    }
+
+    @GetMapping("/convenios/resumo")
+    public ResponseEntity<ConvenioDTOs.ResumoAReceber> resumoPorConvenio(@RequestParam(required = false) String de,
+                                                                         @RequestParam(required = false) String ate) {
+        return ResponseEntity.ok(contasDeConvenio.resumo(de, ate));
+    }
+
+    @PostMapping("/convenios/{convenioId}/baixa-lote")
+    public ResponseEntity<ConvenioDTOs.LoteBaixado> baixarLote(@PathVariable String convenioId,
+                                                               @RequestBody(required = false) ConvenioDTOs.BaixaLote pedido) {
+        return ResponseEntity.ok(contasDeConvenio.baixarLote(convenioId, pedido));
     }
 
     @GetMapping("/paciente/{pacienteId}")

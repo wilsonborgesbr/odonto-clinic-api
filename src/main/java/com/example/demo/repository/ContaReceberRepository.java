@@ -11,6 +11,7 @@ public interface ContaReceberRepository extends MongoRepository<ContaReceber, St
 
     List<ContaReceber> findByClinicaId(String clinicaId);
 
+    List<ContaReceber> findByClinicaIdAndConvenioId(String clinicaId, String convenioId);
     List<ContaReceber> findByClinicaIdAndPacienteId(String clinicaId, String pacienteId);
 
     boolean existsByClinicaIdAndProcedimentoId(String clinicaId, String procedimentoId);

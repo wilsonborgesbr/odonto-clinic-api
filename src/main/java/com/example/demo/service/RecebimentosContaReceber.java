@@ -71,6 +71,19 @@ public class RecebimentosContaReceber {
         return somou;
     }
 
+    /** Quita a conta lida sem somar recebimento (glosa total do lote do convênio). False se a conta mudou desde a leitura. */
+    public boolean quitar(ContaReceber lida, Criteria condicao, Update update) {
+        Query query = comoFoiLida(lida);
+        if (condicao != null) {
+            query.addCriteria(condicao);
+        }
+        boolean quitou = mongoTemplate.updateFirst(query, update.set("updatedAt", LocalDateTime.now()), ContaReceber.class).getModifiedCount() > 0;
+        if (quitou) {
+            versoes.mudou(lida.getClinicaId());
+        }
+        return quitou;
+    }
+
     /** A conta exatamente como foi lida nos campos que decidem a soma. */
     public static Query comoFoiLida(ContaReceber lida) {
         return Query.query(Criteria.where("id").is(lida.getId())

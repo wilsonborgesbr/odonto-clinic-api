@@ -43,6 +43,8 @@ public class Recebimento {
     private String registradoPorNome;
     /** Só nos recebimentos do Asaas. */
     private String asaasPaymentId;
+    /** Baixa em lote do convênio que gravou este recebimento; nulo nas baixas comuns. */
+    private String loteId;
     private LocalDateTime registradoEm;
     /**
      * Pagamento do Asaas estornado ou contestado no cartão: o valor saiu do {@code valorPago}, o registro fica no

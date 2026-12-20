@@ -72,6 +72,11 @@ public class ContaReceber {
     private String observacoes;
     /** Dentista a quem a receita é atribuída. Contas antigas podem não ter: ficam em "Sem dentista vinculado". */
     private String dentistaId;
+    /** Conta paga pela operadora do convênio, não pelo paciente: sem cobrança Asaas e fora da inadimplência do paciente. */
+    private String convenioId;
+    /** O que a operadora deixou de pagar e foi baixado como glosa na baixa em lote. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double valorGlosado;
     /** Retrato do percentual de comissão do dentista; muda pelo procedimento ou ao trocar o dentista, nunca pelo corpo. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Double percentualComissaoAplicado;

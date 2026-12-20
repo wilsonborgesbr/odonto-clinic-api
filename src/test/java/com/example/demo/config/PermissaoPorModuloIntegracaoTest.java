@@ -185,7 +185,12 @@ class PermissaoPorModuloIntegracaoTest {
             rota("POST", "/api/convenios", CONVENIOS),
             rota("PUT", "/api/convenios/" + ID, CONVENIOS),
             rota("DELETE", "/api/convenios/" + ID, CONVENIOS),
-            rota("PATCH", "/api/convenios/" + ID + "/reativar", CONVENIOS));
+            rota("PATCH", "/api/convenios/" + ID + "/reativar", CONVENIOS),
+            rota("PUT", "/api/convenios/" + ID + "/tabela-valores", CONVENIOS),
+            rota("POST", "/api/convenios/" + ID + "/tabela-valores/copiar", CONVENIOS),
+            rota("GET", "/api/procedimentos/valor-sugerido", PROCEDIMENTOS, ODONTOGRAMA),
+            rota("GET", "/api/contas-receber/convenios/resumo", AUDITORIA_FINANCEIRA),
+            rota("POST", "/api/contas-receber/convenios/" + ID + "/baixa-lote", AUDITORIA_FINANCEIRA));
 
     static boolean mongoLocalDisponivel() {
         try (java.net.Socket socket = new java.net.Socket()) {

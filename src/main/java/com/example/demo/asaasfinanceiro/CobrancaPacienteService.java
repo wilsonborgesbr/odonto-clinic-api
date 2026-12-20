@@ -81,6 +81,7 @@ public class CobrancaPacienteService {
     static final String MSG_GERANDO = "Já existe uma cobrança em processamento para esta conta. Aguarde alguns segundos e verifique novamente.";
     static final String MSG_ASAAS_FORA = ConexaoAsaasFinanceiroService.MSG_ASAAS_FORA;
     static final String MSG_ASAAS_RECUSOU = "O Asaas recusou a cobrança.";
+    static final String MSG_CONTA_CONVENIO = "Conta a receber de convênio: o pagamento é pelo convênio, sem cobrança ao paciente.";
     static final String MSG_SEM_COBRANCA = "Esta conta a receber ainda não tem cobrança no Asaas.";
 
     /** Reserva CRIANDO mais velha que isso é de uma requisição que caiu no meio: pode ser retomada. */
@@ -126,6 +127,9 @@ public class CobrancaPacienteService {
         String clinicaId = user.getClinicaId();
         ContaReceber conta = contas.findByIdAndClinicaId(req.contaReceberId(), clinicaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_CONTA_NAO_ENCONTRADA));
+        if (conta.getConvenioId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_CONTA_CONVENIO);
+        }
         ConexaoAtiva conexao = conexoes.conexaoAtiva(clinicaId);
 
         if (conta.getStatus() == StatusFinanceiroEnum.PAGO) {
@@ -430,6 +434,7 @@ public class CobrancaPacienteService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_PACIENTE_DA_FICHA));
         String filtro = procedimentoId == null || procedimentoId.isBlank() ? null : procedimentoId;
         List<ContaReceber> doPaciente = contas.findByClinicaIdAndPacienteId(clinicaId, pacienteId).stream()
+                .filter(c -> c.getConvenioId() == null)
                 .filter(c -> filtro == null || filtro.equals(c.getProcedimentoId()))
                 .sorted(Comparator.comparing(ContaReceber::getDataVencimento, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(ContaReceber::getParcelaAtual, Comparator.nullsLast(Comparator.naturalOrder())))
