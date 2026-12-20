@@ -78,7 +78,7 @@ public class CobrancaPacienteService {
     static final String MSG_CPF_RESPONSAVEL = ClienteAsaasPaciente.msgCpfResponsavel(ClienteAsaasPaciente.ACAO_COBRANCA);
     static final String MSG_NOME_PACIENTE = ClienteAsaasPaciente.msgNomePaciente(ClienteAsaasPaciente.ACAO_COBRANCA);
     static final String MSG_VENCIMENTO_PASSADO = "A data de vencimento não pode estar no passado.";
-    static final String MSG_GERANDO = "Já existe uma cobrança sendo gerada para esta conta. Aguarde alguns segundos e confira de novo.";
+    static final String MSG_GERANDO = "Já existe uma cobrança em processamento para esta conta. Aguarde alguns segundos e verifique novamente.";
     static final String MSG_ASAAS_FORA = ConexaoAsaasFinanceiroService.MSG_ASAAS_FORA;
     static final String MSG_ASAAS_RECUSOU = "O Asaas recusou a cobrança.";
     static final String MSG_SEM_COBRANCA = "Esta conta a receber ainda não tem cobrança no Asaas.";

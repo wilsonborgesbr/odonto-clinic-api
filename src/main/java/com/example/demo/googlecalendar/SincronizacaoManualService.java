@@ -50,7 +50,7 @@ public class SincronizacaoManualService {
     /** Inicia a sincronização manual da conexão do próprio usuário. */
     public SincronizarResponse iniciar(User user) {
         GoogleCalendarConexao conexao = conexaoRepository.findByClinicaIdAndUserId(user.getClinicaId(), user.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Você não tem conexão com o Google Calendar."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Não há conexão ativa com o Google Agenda."));
         if (conexao.getSyncStatus() != SyncStatusGoogleEnum.ATIVO) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A conexão não está ativa (" + conexao.getSyncStatus() + "). Reconecte para sincronizar.");

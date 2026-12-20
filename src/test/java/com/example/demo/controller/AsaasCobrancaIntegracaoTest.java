@@ -346,7 +346,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
                 .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build());
 
         erro(gerar(dono, conta.getId(), "PIX"), 409,
-                "Já existe uma cobrança sendo gerada para esta conta. Aguarde alguns segundos e confira de novo.");
+                "Já existe uma cobrança em processamento para esta conta. Aguarde alguns segundos e verifique novamente.");
         verify(asaasClinica, never()).criarCobranca(any(), any());
 
         reserva = cobrancaPacienteRepository.findById(reserva.getId()).orElseThrow();
@@ -457,7 +457,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
         c.setSyncStatus(SyncStatusAsaasEnum.ERRO_AUTH);
         conexaoRepository.save(c);
         erro(gerar(dono, conta(paciente, 50.0, 0.0).getId(), "PIX"), 409,
-                "O Asaas recusou a chave salva (revogada ou expirada). Desconecte e conecte de novo com uma chave nova.");
+                "O Asaas recusou a chave salva (revogada ou expirada). Desconecte e reconecte utilizando uma nova chave de API.");
         verifyNoInteractions(asaasClinica);
     }
 
@@ -662,7 +662,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
         doThrow(new AsaasClinicaApiException(401, "invalid_access_token")).when(asaasClinica).buscarClientePorCpfCnpj(any(), anyString());
 
         erro(gerar(dono, conta(paciente, 100.0, 0.0).getId(), "PIX"), 409,
-                "O Asaas recusou a chave salva (revogada ou expirada). Desconecte e conecte de novo com uma chave nova.");
+                "O Asaas recusou a chave salva (revogada ou expirada). Desconecte e reconecte utilizando uma nova chave de API.");
         assertEquals(SyncStatusAsaasEnum.ERRO_AUTH, conexaoRepository.findByClinicaId(clinica.getId()).orElseThrow().getSyncStatus());
         assertEquals(0, cobrancasDaClinica().size());
     }

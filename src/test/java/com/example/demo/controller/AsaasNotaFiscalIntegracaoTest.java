@@ -544,7 +544,7 @@ class AsaasNotaFiscalIntegracaoTest extends AssinaturaTestBase {
         reserva(conta, StatusNotaFiscalAsaasEnum.CRIANDO, LocalDateTime.now());
 
         erro(emitir(dono, conta.getId(), null), 409,
-                "Já existe uma nota fiscal sendo emitida para esta conta. Aguarde alguns segundos e confira de novo.");
+                "Já existe uma nota fiscal em processamento para esta conta. Aguarde alguns segundos e verifique novamente.");
         verify(asaasClinica, never()).agendarNotaFiscal(any(), any());
     }
 
@@ -629,7 +629,7 @@ class AsaasNotaFiscalIntegracaoTest extends AssinaturaTestBase {
         doThrow(new AsaasClinicaApiException(403, "forbidden")).when(asaasClinica).agendarNotaFiscal(any(), any());
 
         erro(emitir(dono, conta.getId(), null), 409, "A chave de API conectada não tem permissão para emitir notas fiscais. "
-                + "Crie no Asaas uma chave com acesso às notas fiscais e conecte de novo.");
+                + "Crie no Asaas uma chave com permissão para notas fiscais e reconecte a conta.");
 
         assertEquals(SyncStatusAsaasEnum.ATIVO, conexaoRepository.findByClinicaId(clinica.getId()).orElseThrow().getSyncStatus());
         assertTrue(notasDaConta(conta).isEmpty());

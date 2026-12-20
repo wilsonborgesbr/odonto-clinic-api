@@ -80,12 +80,12 @@ public class NotaFiscalAsaasService {
     static final String MSG_VALOR_MAIOR = "O valor da nota não pode ser maior que o valor recebido (R$ %s).";
     static final String MSG_CONFIGURE = "Configure os dados fiscais (serviço municipal, impostos e descrição) antes de "
             + "emitir notas fiscais.";
-    static final String MSG_EMITINDO = "Já existe uma nota fiscal sendo emitida para esta conta. Aguarde alguns segundos e "
-            + "confira de novo.";
+    static final String MSG_EMITINDO = "Já existe uma nota fiscal em processamento para esta conta. Aguarde alguns segundos e "
+            + "verifique novamente.";
     static final String MSG_ASAAS_FORA = ConexaoAsaasFinanceiroService.MSG_ASAAS_FORA;
     static final String MSG_ASAAS_RECUSOU = "O Asaas recusou a nota fiscal.";
     static final String MSG_SEM_PERMISSAO = "A chave de API conectada não tem permissão para emitir notas fiscais. Crie "
-            + "no Asaas uma chave com acesso às notas fiscais e conecte de novo.";
+            + "no Asaas uma chave com permissão para notas fiscais e reconecte a conta.";
     static final String MSG_CLIENTE_DA_CLINICA = "O cliente deste paciente foi cadastrado pela clínica direto no Asaas, e o "
             + "Bokka não altera esse cadastro. Confira o CPF e o endereço completo do cliente no painel do Asaas.";
     static final String MSG_DESCRICAO_CLINICA = "A descrição da nota não pode citar procedimento, dente, face ou "

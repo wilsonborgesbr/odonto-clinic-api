@@ -167,11 +167,11 @@ public class ConexaoGoogleService {
             case SEM_PERMISSAO -> throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Sem permissão para a integração com o Google Calendar.");
             case SEM_DENTISTA_VINCULADO -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Seu usuário não está vinculado a um dentista. Peça ao proprietário para liberar \"todos os agendamentos da clínica\" para você.");
+                    "Seu usuário não está vinculado a um dentista. Solicite ao proprietário a liberação do escopo de todos os agendamentos da clínica.");
             case DENTISTA_INATIVO -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "O dentista vinculado ao seu usuário não está ativo.");
             default -> throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Você já tem uma conexão ativa. Desconecte antes de conectar de novo.");
+                    "Já existe uma conexão ativa. Desconecte a integração atual antes de reconectar.");
         }
     }
 
@@ -296,7 +296,7 @@ public class ConexaoGoogleService {
      */
     public void desconectar(User user) {
         GoogleCalendarConexao conexao = conexaoRepository.findByClinicaIdAndUserId(user.getClinicaId(), user.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Você não tem conexão com o Google Calendar."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Não há conexão ativa com o Google Agenda."));
         desconectar(conexao);
     }
 

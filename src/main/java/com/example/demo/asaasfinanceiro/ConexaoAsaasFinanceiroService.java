@@ -57,11 +57,11 @@ public class ConexaoAsaasFinanceiroService {
     static final String MSG_ASAAS_FORA = "O Asaas não respondeu. Tente novamente em alguns minutos.";
     static final String MSG_JA_CONECTADA = "Já existe uma conta Asaas conectada. Desconecte a conta atual antes de conectar outra.";
     static final String MSG_LIMITE = "Muitas tentativas de conexão. Aguarde alguns minutos e tente novamente.";
-    static final String MSG_CONTA_SEM_EMAIL = "A conta Asaas não tem e-mail cadastrado. Complete os dados comerciais no Asaas e tente de novo.";
+    static final String MSG_CONTA_SEM_EMAIL = "A conta Asaas não tem e-mail cadastrado. Complete os dados comerciais no Asaas e tente novamente.";
     static final String MSG_WEBHOOK_RECUSADO = "O Asaas recusou o cadastro do webhook do Bokka. Confira no Asaas, em Integrações > Webhooks, "
-            + "se a conta já tem 10 webhooks e tente de novo.";
-    static final String AVISO_CHAVE_RECUSADA = "O Asaas recusou a chave salva (revogada ou expirada). Desconecte e conecte de novo com uma chave nova.";
-    static final String AVISO_CHAVE_ILEGIVEL = "Não foi possível ler a chave salva. Desconecte e conecte de novo.";
+            + "se a conta já tem 10 webhooks e tente novamente.";
+    static final String AVISO_CHAVE_RECUSADA = "O Asaas recusou a chave salva (revogada ou expirada). Desconecte e reconecte utilizando uma nova chave de API.";
+    static final String AVISO_CHAVE_ILEGIVEL = "Não foi possível ler a chave salva. Desconecte e reconecte a conta Asaas.";
     static final String AVISO_REMOVER_WEBHOOK = "A chave foi apagada do Bokka, mas o Asaas não deixou remover o webhook. "
             + "Remova o webhook \"Bokka\" no painel do Asaas, em Integrações > Webhooks.";
 

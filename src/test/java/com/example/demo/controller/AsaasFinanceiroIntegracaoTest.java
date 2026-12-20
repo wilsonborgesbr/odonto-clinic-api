@@ -241,7 +241,7 @@ class AsaasFinanceiroIntegracaoTest extends AssinaturaTestBase {
 
         when(asaasClinica.dadosComerciais(any())).thenReturn(new AsaasClinicaClient.DadosComerciais("Ana", null));
         erro(conectar(dono, CHAVE_ASAAS), 400,
-                "A conta Asaas não tem e-mail cadastrado. Complete os dados comerciais no Asaas e tente de novo.");
+                "A conta Asaas não tem e-mail cadastrado. Complete os dados comerciais no Asaas e tente novamente.");
         assertNull(documento(clinica));
     }
 
