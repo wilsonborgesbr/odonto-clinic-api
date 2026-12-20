@@ -1,5 +1,7 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.ConvenioDTOs;
+
 import com.example.demo.model.Convenio;
 import com.example.demo.service.ConvenioService;
 import jakarta.validation.Valid;
@@ -47,6 +49,16 @@ public class ConvenioController {
     public ResponseEntity<Void> deletar(@PathVariable String id) {
         convenioService.deletar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/tabela-valores")
+    public ResponseEntity<Convenio> alterarTabela(@PathVariable String id, @RequestBody(required = false) ConvenioDTOs.AlterarTabela pedido) {
+        return ResponseEntity.ok(convenioService.alterarTabela(id, pedido));
+    }
+
+    @PostMapping("/{id}/tabela-valores/copiar")
+    public ResponseEntity<Convenio> copiarTabela(@PathVariable String id, @RequestBody(required = false) ConvenioDTOs.CopiarTabela pedido) {
+        return ResponseEntity.ok(convenioService.copiarTabela(id, pedido));
     }
 
     @PatchMapping("/{id}/reativar")

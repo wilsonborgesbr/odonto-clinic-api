@@ -71,6 +71,8 @@ public class Procedimento {
     private String observacoesTecnicas;
     /** Dentista que executa o procedimento. Nasce com o dentista do agendamento; antigos podem não ter. */
     private String dentistaId;
+    /** Convênio que paga o procedimento; vazio é particular. Com convênio, não gera conta a receber ao paciente. */
+    private String convenioId;
     /**
      * Retrato do percentual padrão do dentista quando o procedimento ganhou (ou trocou de) dentista. Fora de
      * /api/procedimentos: lê-se e muda-se pelas rotas de comissão do relatório.

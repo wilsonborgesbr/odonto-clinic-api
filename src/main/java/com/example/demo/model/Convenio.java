@@ -1,5 +1,9 @@
 package com.example.demo.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDate;
+import java.util.ArrayList;
+
 import com.example.demo.enums.NomeProcedimentoEnum;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -43,9 +47,31 @@ public class Convenio {
     private String nomeContato;
     private Endereco endereco;
     private String tabelaDePrecos;
+
+    /** Tabela de preços por procedimento; muda só por /tabela-valores (fora do POST e do PUT do convênio). */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<ItemTabelaConvenio> tabelaValores;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDate tabelaVigenteDesde;
+
+    public List<ItemTabelaConvenio> getTabelaValores() {
+        return tabelaValores == null ? new ArrayList<>() : tabelaValores;
+    }
     private List<NomeProcedimentoEnum> coberturas;
     private Double percentualCobertura;
     private Integer carenciaDias;
+
+    /** Dias entre a realização do procedimento e o vencimento da conta do convênio; nulo vale 30. */
+    @jakarta.validation.constraints.Min(value = 0, message = "O prazo de recebimento deve ser de 0 a 365 dias.")
+    @jakarta.validation.constraints.Max(value = 365, message = "O prazo de recebimento deve ser de 0 a 365 dias.")
+    private Integer prazoRecebimentoDias;
+
+    public static final int PRAZO_PADRAO_DIAS = 30;
+
+    public int prazoEmDias() {
+        return prazoRecebimentoDias == null ? PRAZO_PADRAO_DIAS : prazoRecebimentoDias;
+    }
     private String dataInicioContrato;
     private String dataFimContrato;
     private Integer limiteConsultasMes;

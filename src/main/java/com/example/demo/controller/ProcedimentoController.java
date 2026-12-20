@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.ConvenioDTOs;
 import com.example.demo.dto.GerarContasReceberRequest;
 import com.example.demo.dto.VincularOdontogramaDTO;
 import com.example.demo.dto.VinculoOdontogramaResponseDTO;
@@ -60,6 +61,13 @@ public class ProcedimentoController {
             @PathVariable StatusProcedimentoEnum status) {
         List<Procedimento> procedimentos = procedimentoService.listarPorPacienteEStatus(pacienteId, status);
         return ResponseEntity.ok(procedimentos);
+    }
+
+    @GetMapping("/valor-sugerido")
+    public ResponseEntity<ConvenioDTOs.ValorSugerido> valorSugerido(@RequestParam(required = false) String pacienteId,
+                                                                    @RequestParam(required = false) String nomeProcedimento,
+                                                                    @RequestParam(required = false) String convenioId) {
+        return ResponseEntity.ok(procedimentoService.valorSugerido(pacienteId, nomeProcedimento, convenioId));
     }
 
     @GetMapping("/{id}")

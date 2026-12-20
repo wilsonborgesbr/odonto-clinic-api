@@ -8,7 +8,11 @@ import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.enums.StatusFinanceiroEnum;
 import com.example.demo.enums.StatusProcedimentoEnum;
 import com.example.demo.enums.TipoPagamentoProcedimentoEnum;
+import com.example.demo.dto.ConvenioDTOs.ValorSugerido;
 import com.example.demo.model.ContaReceber;
+import com.example.demo.model.Convenio;
+import com.example.demo.model.ItemTabelaConvenio;
+import com.example.demo.repository.ConvenioRepository;
 import com.example.demo.model.Paciente;
 import com.example.demo.model.Procedimento;
 import com.example.demo.repository.ContaReceberRepository;
@@ -16,6 +20,7 @@ import com.example.demo.repository.OdontogramaRepository;
 import com.example.demo.repository.PacienteRepository;
 import com.example.demo.repository.ProcedimentoRepository;
 import com.example.demo.security.AuthContextHelper;
+import com.example.demo.util.FusoBrasil;
 import com.example.demo.util.Parcelamento;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -54,6 +59,10 @@ public class ProcedimentoService {
 
     public static final String MSG_PROCEDIMENTO_CANCELADO = "Procedimento cancelado não gera conta a receber.";
     public static final String MSG_PACIENTE_CONVENIO = "Paciente de convênio: o pagamento é pelo convênio, sem conta a receber.";
+    static final String MSG_SELECIONE_PROCEDIMENTO = "Selecione o procedimento.";
+
+    @Autowired
+    private ConvenioRepository convenioRepository;
     public static final String MSG_SEM_VALOR = "Informe o valor do procedimento antes de gerar a conta a receber.";
     public static final String MSG_SEM_DATA = "Informe a data do primeiro vencimento.";
     public static final String MSG_JA_TEM_CONTA = "Este procedimento já tem conta a receber.";
@@ -93,6 +102,13 @@ public class ProcedimentoService {
 
         procedimento.setId(null);
         procedimento.setClinicaId(clinicaId);
+        definirConvenio(procedimento, procedimento.getConvenioId(), paciente, clinicaId, null);
+        if (procedimento.getValor() == null && procedimento.getConvenioId() != null) {
+            // Sem valor informado, vale o da tabela do convênio (retrato: a tabela mudar depois não altera o procedimento)
+            Long daTabela = itemDaTabela(procedimento.getConvenioId(), procedimento.getNomeProcedimento(), clinicaId)
+                    .map(ItemTabelaConvenio::getValorCentavos).orElse(null);
+            procedimento.setValor(daTabela == null ? null : daTabela / 100.0);
+        }
         vincularDentista(procedimento, procedimento.getDentistaId(), clinicaId);
         // O Jackson preenche o campo direto, sem passar pelo setter: normaliza as faces aqui.
         procedimento.setFaces(procedimento.facesInformadas());
@@ -116,6 +132,7 @@ public class ProcedimentoService {
         if (deveGerarContasReceber(salvo, paciente)) {
             gerarContasReceber(salvo, salvo.getDataPrimeiroPagamento());
         }
+        gerarDoConvenioSeConcluido(salvo);
 
         return salvo;
     }
@@ -123,6 +140,8 @@ public class ProcedimentoService {
     private boolean deveGerarContasReceber(Procedimento p, Paciente paciente) {
         if (p.getValor() == null || p.getValor() <= 0) return false;
         if (p.getDataPrimeiroPagamento() == null) return false;
+        // Procedimento de convênio: quem paga é o convênio (fatia 2), nunca uma conta do paciente
+        if (p.getConvenioId() != null) return false;
         // Conveniado cobra via convênio — não geramos ContaReceber automática
         if (paciente.getTipoPaciente() != null
                 && paciente.getTipoPaciente() == Paciente.TipoPaciente.CONVENIO) {
@@ -167,6 +186,20 @@ public class ProcedimentoService {
         Paciente paciente = pacienteRepository.findByIdAndClinicaId(p.getPacienteId(), clinicaId)
                 .filter(pac -> Boolean.TRUE.equals(pac.getAtivo()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
+        if (p.getConvenioId() != null) {
+            // Procedimento de convênio: a conta é da operadora, com o vencimento pelo prazo do convênio se não vier data
+            if (p.getValor() == null || p.getValor() <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_SEM_VALOR);
+            }
+            if (contaReceberRepository.existsByClinicaIdAndProcedimentoId(clinicaId, p.getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_JA_TEM_CONTA);
+            }
+            try {
+                return List.of(gerarContaDoConvenio(p, primeiroVencimento));
+            } catch (DuplicateKeyException e) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_JA_TEM_CONTA);
+            }
+        }
         if (paciente.getTipoPaciente() == Paciente.TipoPaciente.CONVENIO) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_PACIENTE_CONVENIO);
         }
@@ -191,6 +224,35 @@ public class ProcedimentoService {
                     new Update().set("dataPrimeiroPagamento", data).set("updatedAt", LocalDateTime.now()), Procedimento.class);
         }
         return geradas;
+    }
+
+    /** Procedimento de convênio concluído e com valor: gera a conta da operadora uma vez (o índice único barra a segunda). */
+    private void gerarDoConvenioSeConcluido(Procedimento p) {
+        if (p.getConvenioId() == null || p.getStatus() != StatusProcedimentoEnum.CONCLUIDO || p.getValor() == null || p.getValor() <= 0
+                || contaReceberRepository.existsByClinicaIdAndProcedimentoId(p.getClinicaId(), p.getId())) {
+            return;
+        }
+        try {
+            gerarContaDoConvenio(p, null);
+        } catch (DuplicateKeyException e) {
+            // Outro pedido já gerou a conta deste procedimento
+        }
+    }
+
+    private ContaReceber gerarContaDoConvenio(Procedimento p, LocalDate vencimento) {
+        Convenio c = convenioRepository.findByIdAndClinicaId(p.getConvenioId(), p.getClinicaId()).orElse(null);
+        LocalDate base = p.getDataRealizacao() != null ? p.getDataRealizacao() : FusoBrasil.hoje();
+        LocalDate dia = vencimento != null ? vencimento : base.plusDays(c == null ? Convenio.PRAZO_PADRAO_DIAS : c.prazoEmDias());
+        ContaReceber cr = parcela(p, 0, 1, p.getValor(), dia);
+        cr.setFormaPagamento(FormaPagamentoEnum.CONVENIO);
+        cr.setTipoPagamento(TipoPagamentoProcedimentoEnum.A_VISTA);
+        cr.setConvenioId(p.getConvenioId());
+        if (c != null) {
+            cr.setDescricao(cr.getDescricao() + " · " + c.getNome());
+        }
+        ContaReceber salva = contaReceberRepository.save(cr);
+        versoes.mudou(p.getClinicaId());
+        return salva;
     }
 
     private List<ContaReceber> gerarContasReceber(Procedimento p, LocalDate primeiroVencimento) {
@@ -317,6 +379,12 @@ public class ProcedimentoService {
             }
         }
 
+        // Convênio: ausente (null) mantém; texto vazio remove; paciente de convênio sem convênio recebe o dele
+        if (dadosAtualizados.getConvenioId() != null || procedimentoExistente.getConvenioId() == null) {
+            Paciente dono = pacienteRepository.findByIdAndClinicaId(procedimentoExistente.getPacienteId(), clinicaId).orElse(null);
+            definirConvenio(procedimentoExistente, dadosAtualizados.getConvenioId(), dono, clinicaId, procedimentoExistente.getConvenioId());
+        }
+
         // Dentista: ausente (null) mantém; texto vazio desvincula; outro dentista refaz o retrato do percentual
         String dentistaAntes = procedimentoExistente.getDentistaId();
         Double percentualAntes = procedimentoExistente.getPercentualComissaoAplicado();
@@ -338,8 +406,72 @@ public class ProcedimentoService {
                 || origemAntes != salvo.getOrigemPercentualComissao()) {
             levarDentistaParaAsContas(salvo);
         }
+        gerarDoConvenioSeConcluido(salvo);
         comissoes.conciliarProcedimentoSemFalhar(clinicaId, salvo.getId());
         return salvo;
+    }
+
+    /** Convênio da clínica (validado); sem ele, o paciente de convênio dá o dele. O valor nunca é recalculado aqui. */
+    private void definirConvenio(Procedimento p, String pedido, Paciente paciente, String clinicaId, String atual) {
+        String id = pedido == null || pedido.isBlank() ? null : pedido.trim();
+        if (id == null && paciente != null && paciente.getTipoPaciente() == Paciente.TipoPaciente.CONVENIO
+                && paciente.getConvenioId() != null && !paciente.getConvenioId().isBlank()) {
+            // O do paciente só vale se ainda existe e está ativo: cadastro antigo não trava o lançamento
+            id = ativo(paciente.getConvenioId(), clinicaId).map(Convenio::getId).orElse(null);
+        } else if (id != null && !id.equals(atual)) {
+            // Vínculo novo: da clínica e ativo. O convênio que o procedimento já tinha continua, mesmo inativo
+            vinculos.convenioAtivo(id, atual, clinicaId);
+        }
+        p.setConvenioId(id);
+    }
+
+    private java.util.Optional<Convenio> ativo(String convenioId, String clinicaId) {
+        return convenioRepository.findByIdAndClinicaId(convenioId, clinicaId).filter(c -> Boolean.TRUE.equals(c.getAtivo()));
+    }
+
+    private java.util.Optional<ItemTabelaConvenio> itemDaTabela(String convenioId, NomeProcedimentoEnum nome, String clinicaId) {
+        if (nome == null) {
+            return java.util.Optional.empty();
+        }
+        return convenioRepository.findByIdAndClinicaId(convenioId, clinicaId).stream()
+                .flatMap(c -> c.getTabelaValores().stream()).filter(i -> i.getNomeProcedimento() == nome).findFirst();
+    }
+
+    /** Valor da tabela do convênio para a ficha preencher; sem convênio ou fora da tabela, os campos de valor vêm nulos. */
+    public ValorSugerido valorSugerido(String pacienteId, String nomeProcedimento, String convenioId) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        Paciente paciente = (pacienteId == null || pacienteId.isBlank() ? java.util.Optional.<Paciente>empty()
+                : pacienteRepository.findByIdAndClinicaId(pacienteId, clinicaId))
+                .filter(pac -> Boolean.TRUE.equals(pac.getAtivo()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
+        NomeProcedimentoEnum nome;
+        try {
+            nome = nomeProcedimento == null || nomeProcedimento.isBlank() ? null : NomeProcedimentoEnum.valueOf(nomeProcedimento.trim());
+        } catch (IllegalArgumentException e) {
+            nome = null;
+        }
+        if (nome == null) {
+            throw new CampoInvalidoException("nomeProcedimento", MSG_SELECIONE_PROCEDIMENTO);
+        }
+        Convenio c;
+        if (convenioId != null && !convenioId.isBlank()) {
+            c = convenioRepository.findByIdAndClinicaId(convenioId.trim(), clinicaId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Convênio não encontrado."));
+        } else {
+            // Herdado do paciente: inexistente ou inativo é tratado como sem convênio, sem erro
+            boolean usaDoPaciente = paciente.getConvenioId() != null && !paciente.getConvenioId().isBlank()
+                    && (paciente.getTipoPaciente() == Paciente.TipoPaciente.CONVENIO || paciente.getTipoPaciente() == Paciente.TipoPaciente.MISTO);
+            c = usaDoPaciente ? ativo(paciente.getConvenioId(), clinicaId).orElse(null) : null;
+        }
+        if (c == null) {
+            return new ValorSugerido(null, null, nome, null, null, null);
+        }
+        NomeProcedimentoEnum procurado = nome;
+        // Convênio inativo não sugere valor (não aceita lançamento novo)
+        ItemTabelaConvenio item = !Boolean.TRUE.equals(c.getAtivo()) ? null
+                : c.getTabelaValores().stream().filter(i -> i.getNomeProcedimento() == procurado).findFirst().orElse(null);
+        return new ValorSugerido(c.getId(), c.getNome(), nome, item == null ? null : item.getValorCentavos(),
+                item == null ? null : item.getCodigoTuss(), item == null ? null : c.getTabelaVigenteDesde());
     }
 
     /** Vazio desvincula; um dentista da clínica é vinculado com o retrato do percentual que as regras dele dão. */

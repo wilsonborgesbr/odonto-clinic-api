@@ -68,6 +68,20 @@ class ConvenioServiceTest {
     }
 
     @Test
+    void criar_IgnoraTabelaDeValoresEVigencia() {
+        when(convenioRepository.findByCnpjAndClinicaId(convenio.getCnpj(), TEST_CLINICA_ID)).thenReturn(Optional.empty());
+        when(convenioRepository.save(any(Convenio.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        convenio.setTabelaValores(new java.util.ArrayList<>(java.util.List.of(com.example.demo.model.ItemTabelaConvenio.builder()
+                .nomeProcedimento(com.example.demo.enums.NomeProcedimentoEnum.PROFILAXIA).valorCentavos(1L).build())));
+        convenio.setTabelaVigenteDesde(java.time.LocalDate.of(2020, 1, 1));
+
+        Convenio resultado = convenioService.criar(convenio);
+
+        assertTrue(resultado.getTabelaValores().isEmpty());
+        assertNull(resultado.getTabelaVigenteDesde());
+    }
+
+    @Test
     void criar_ComCnpjDuplicado_DeveLancarExcecao() {
         when(convenioRepository.findByCnpjAndClinicaId(convenio.getCnpj(), TEST_CLINICA_ID))
                 .thenReturn(Optional.of(convenio));

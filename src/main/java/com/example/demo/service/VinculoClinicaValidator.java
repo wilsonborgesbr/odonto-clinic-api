@@ -64,6 +64,19 @@ public class VinculoClinicaValidator {
         }
     }
 
+    public static final String MSG_CONVENIO_INATIVO = "Convênio inativo. Selecione um convênio ativo ou reative o cadastro do convênio.";
+
+    /** Vínculo novo com convênio: da clínica e ativo. O que o registro já tinha continua valendo, mesmo inativo. */
+    public void convenioAtivo(String novo, String atual, String clinicaId) {
+        if (precisaConferir(novo, atual)) {
+            var c = convenioRepository.findByIdAndClinicaId(novo, clinicaId);
+            exigir(c, "Convênio não encontrado.");
+            if (!Boolean.TRUE.equals(c.get().getAtivo())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_CONVENIO_INATIVO);
+            }
+        }
+    }
+
     private static boolean precisaConferir(String novo, String atual) {
         return novo != null && !novo.isBlank() && !novo.equals(atual);
     }
