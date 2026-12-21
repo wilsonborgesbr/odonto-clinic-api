@@ -56,6 +56,8 @@ class RecuperacaoSenhaServiceTest {
     private ClinicaRepository clinicaRepository;
     @Mock
     private UserLookupService userLookupService;
+    @Mock
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
     @Spy
     private EmailTemplateService templateService = new EmailTemplateService("https://bokka.com.br");
     @Spy
@@ -307,6 +309,13 @@ class RecuperacaoSenhaServiceTest {
         assertNotEquals("NovaSenha!9", salvo.getValue().getPassword());
         assertTrue(new BCryptPasswordEncoder().matches("NovaSenha!9", salvo.getValue().getPassword()));
         verify(authTokenService).invalidarPendentes("u1", TipoTokenAuthEnum.RESET_SENHA);
+        // Encerra as sessões abertas com $inc atômico, depois de gravar a senha
+        ArgumentCaptor<org.springframework.data.mongodb.core.query.UpdateDefinition> inc =
+                ArgumentCaptor.forClass(org.springframework.data.mongodb.core.query.UpdateDefinition.class);
+        org.mockito.InOrder ordem = org.mockito.Mockito.inOrder(userRepository, mongoTemplate);
+        ordem.verify(userRepository).save(any());
+        ordem.verify(mongoTemplate).updateFirst(any(), inc.capture(), eq(User.class));
+        assertTrue(inc.getValue().getUpdateObject().toJson().contains("\"$inc\": {\"versaoSessao\": 1}"), inc.getValue().getUpdateObject().toJson());
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);

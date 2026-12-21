@@ -192,10 +192,18 @@ class PromocaoASocioIntegracaoTest {
 
         assertEquals(200, chamar(HttpMethod.PUT, url, ator, comSenha("novo@teste.com", RoleEnum.SOCIO, "senhaNova123")).getStatus());
         assertEquals("novo@teste.com", userRepository.findById(socio.getId()).orElseThrow().getEmail());
+        assertEquals(1, userRepository.findById(socio.getId()).orElseThrow().versaoSessaoEfetiva(), "senha trocada pelo dono encerra as sessões");
         assertEquals(204, chamar(HttpMethod.DELETE, url, ator, "").getStatus());
         assertEquals(200, chamar(HttpMethod.PATCH, url + "/reativar", ator, "").getStatus());
         assertEquals(200, editar(ator, socio, RoleEnum.DENTISTA, null).getStatus());
         assertEquals(RoleEnum.DENTISTA, cargo(socio));
+        assertEquals(1, userRepository.findById(socio.getId()).orElseThrow().versaoSessaoEfetiva(), "edição sem senha não encerra sessões");
+
+        // A própria senha trocada por Usuários e permissões também encerra a sessão de quem trocou
+        assertEquals(200, chamar(HttpMethod.PUT, "/api/usuarios/" + ator.getId(), ator,
+                comSenha(ator.getEmail(), cargoDoAtor, "minhaNova123")).getStatus());
+        assertEquals(1, userRepository.findById(ator.getId()).orElseThrow().versaoSessaoEfetiva());
+        assertEquals(401, chamar(HttpMethod.GET, "/api/usuarios/me", ator, "").getStatus(), "pede novo login");
     }
 
     @Test

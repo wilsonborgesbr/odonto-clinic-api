@@ -202,6 +202,52 @@ class AssinaturaFluxoIntegracaoTest extends AssinaturaTestBase {
     }
 
     @Test
+    void contratacaoCompletaOsDadosDaClinicaSoOndeEstaoVazios() throws Exception {
+        Clinica vazia = clinica();
+        trial(vazia);
+        assertEquals(201, chamar(HttpMethod.POST, "/api/assinatura/assinar", usuario(vazia, RoleEnum.PROPRIETARIO),
+                pedido(PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL)).getStatus());
+        Clinica pf = clinicaRepository.findById(vazia.getId()).orElseThrow();
+        assertEquals("529.982.247-25", pf.getCpf());
+        assertNull(pf.getCnpj());
+        assertEquals(com.example.demo.enums.TipoPessoaEnum.PF, pf.getTipoPessoa());
+        assertEquals("(11) 98765-4321", pf.getTelefone());
+        assertEquals("financeiro@sorriso.com.br", pf.getEmailContato());
+
+        Clinica cnpj = clinica();
+        assertEquals(201, chamar(HttpMethod.POST, "/api/assinatura/assinar", usuario(cnpj, RoleEnum.PROPRIETARIO),
+                pedido(PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL).replace("529.982.247-25", "11222333000181")).getStatus());
+        Clinica pj = clinicaRepository.findById(cnpj.getId()).orElseThrow();
+        assertEquals("11.222.333/0001-81", pj.getCnpj());
+        assertNull(pj.getCpf());
+        assertEquals(com.example.demo.enums.TipoPessoaEnum.PJ, pj.getTipoPessoa());
+
+        // Já preenchida: nada é sobrescrito, nem o tipo
+        Clinica cheia = clinica();
+        cheia.setCnpj("11.444.777/0001-61");
+        cheia.setTipoPessoa(com.example.demo.enums.TipoPessoaEnum.PJ);
+        cheia.setTelefone("(21) 3333-4444");
+        cheia.setEmailContato("contato@cheia.com.br");
+        clinicaRepository.save(cheia);
+        assertEquals(201, chamar(HttpMethod.POST, "/api/assinatura/assinar", usuario(cheia, RoleEnum.PROPRIETARIO),
+                pedido(PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL)).getStatus());
+        Clinica mantida = clinicaRepository.findById(cheia.getId()).orElseThrow();
+        assertEquals("11.444.777/0001-61", mantida.getCnpj());
+        assertNull(mantida.getCpf());
+        assertEquals(com.example.demo.enums.TipoPessoaEnum.PJ, mantida.getTipoPessoa());
+        assertEquals("(21) 3333-4444", mantida.getTelefone());
+        assertEquals("contato@cheia.com.br", mantida.getEmailContato());
+
+        // Com CPF já gravado, o CNPJ do pedido também não entra
+        Clinica comCpf = clinica();
+        comCpf.setCpf("529.982.247-25");
+        clinicaRepository.save(comCpf);
+        assertEquals(201, chamar(HttpMethod.POST, "/api/assinatura/assinar", usuario(comCpf, RoleEnum.PROPRIETARIO),
+                pedido(PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL).replace("529.982.247-25", "11222333000181")).getStatus());
+        assertNull(clinicaRepository.findById(comCpf.getId()).orElseThrow().getCnpj());
+    }
+
+    @Test
     void cpfCnpjOuTelefoneInvalido_400SemChamarOAsaas() throws Exception {
         Clinica c = clinica();
         trial(c);

@@ -91,6 +91,9 @@ public class RecuperacaoSenhaService {
     @Autowired
     private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
 
+    @Autowired
+    private TokenService tokenService;
+
     /** Piso de tempo da validação do código: toda resposta (certa ou errada) leva pelo menos isto. */
     @Value("${recuperacao.codigo.tempo-minimo-ms:250}")
     private long tempoMinimoValidacaoMs = 250;
@@ -183,7 +186,7 @@ public class RecuperacaoSenhaService {
      * O logado troca a própria senha: exige a atual (5 erros em 15 minutos bloqueiam), aplica as regras do cadastro e da
      * redefinição, invalida links de redefinição pendentes e avisa por e-mail. Outras sessões continuam válidas.
      */
-    public MensagemDTO alterarDoLogado(com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
+    public com.example.demo.dto.ClinicaDTOs.SenhaAlterada alterarDoLogado(com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
         User logado = com.example.demo.security.AuthContextHelper.currentUser();
         User user = userRepository.findById(logado.getId()).orElseThrow(this::invalido);
         String chave = "senha-atual:user:" + user.getId();
@@ -217,11 +220,15 @@ public class RecuperacaoSenhaService {
                                 .and("clinicaId").is(logado.getClinicaId())),
                 new org.springframework.data.mongodb.core.query.Update()
                         .set("password", encoder.encode(nova))
-                        .set("updatedAt", LocalDateTime.now()),
+                        .set("updatedAt", LocalDateTime.now())
+                        .inc("versaoSessao", 1),
                 User.class);
         authTokenService.invalidarPendentes(user.getId(), TipoTokenAuthEnum.RESET_SENHA);
-        clinicaRepository.findById(user.getClinicaId()).ifPresent(c -> enviarAlerta(user, c));
-        return new MensagemDTO("Senha alterada com sucesso.");
+        User atualizado = userRepository.findById(user.getId()).orElseThrow(this::invalido);
+        Clinica clinica = clinicaAtiva(atualizado);
+        enviarAlerta(atualizado, clinica);
+        return new com.example.demo.dto.ClinicaDTOs.SenhaAlterada("Senha alterada com sucesso.",
+                tokenService.generateToken(atualizado, clinica.getCodigo(), clinica.getNome()));
     }
 
     public MensagemDTO redefinir(RedefinirSenhaDTO dto) {
@@ -235,6 +242,7 @@ public class RecuperacaoSenhaService {
         user.setPassword(encoder.encode(dto.getNovaSenha()));
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
+        User.incrementarVersaoSessao(mongoTemplate, user.getId());
         authTokenService.invalidarPendentes(user.getId(), TipoTokenAuthEnum.RESET_SENHA);
 
         enviarAlerta(user, clinica);

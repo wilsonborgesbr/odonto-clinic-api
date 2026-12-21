@@ -36,6 +36,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import com.example.demo.enums.TipoPessoaEnum;
+import com.example.demo.model.Clinica;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -274,12 +276,37 @@ public class AssinaturaService {
                     });
                 }
                 String customerId = garantirCliente(atual, dados);
+                preencherClinica(clinicaId, dados);
                 return new Checkout(abrirCheckout(clinicaId, customerId, plano, ciclo, hoje), true);
             } catch (AsaasApiException e) {
                 log.warn("Contratação recusada pelo Asaas (clínica {}): {}", clinicaId, e.getMessage());
                 throw new ResponseStatusException(e.dadosRecusados() ? HttpStatus.BAD_REQUEST : HttpStatus.SERVICE_UNAVAILABLE,
                         e.dadosRecusados() ? MSG_DADOS_RECUSADOS : MSG_INDISPONIVEL);
             }
+        }
+    }
+
+    /**
+     * Completa a clínica com os dados aceitos pelo Asaas, só onde estão vazios: documento (se não houver CPF nem CNPJ),
+     * telefone e e-mail de contato. Nunca sobrescreve; falha aqui não impede a contratação.
+     */
+    private void preencherClinica(String clinicaId, DadosFaturamento dados) {
+        try {
+            String doc = dados.getCpfCnpj();
+            boolean pf = doc.length() == 11;
+            mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(clinicaId)
+                            .and("cpf").in(null, "").and("cnpj").in(null, "")),
+                    new Update().set(pf ? "cpf" : "cnpj", pf ? FormatadorTexto.cpf(doc) : FormatadorTexto.cnpj(doc))
+                            .set("tipoPessoa", pf ? TipoPessoaEnum.PF : TipoPessoaEnum.PJ),
+                    Clinica.class);
+            if (dados.getTelefone() != null) {
+                mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(clinicaId).and("telefone").in(null, "")),
+                        new Update().set("telefone", FormatadorTexto.telefoneCentral(dados.getTelefone(), "Telefone")), Clinica.class);
+            }
+            mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(clinicaId).and("emailContato").in(null, "")),
+                    new Update().set("emailContato", dados.getEmail()), Clinica.class);
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível completar os dados da clínica {} após a contratação: {}", clinicaId, e.getClass().getSimpleName());
         }
     }
 

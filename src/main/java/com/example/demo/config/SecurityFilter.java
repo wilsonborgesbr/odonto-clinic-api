@@ -21,6 +21,10 @@ import java.io.IOException;
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
 
+    /** Marca a requisição cujo token é de uma sessão encerrada pela troca de senha; rota protegida responde 401. */
+    public static final String SESSAO_ENCERRADA = "bokka.sessaoEncerrada";
+    public static final String MSG_SESSAO_ENCERRADA = "Sessão encerrada. Entre novamente.";
+
     @Autowired
     private TokenService tokenService;
 
@@ -53,11 +57,21 @@ public class SecurityFilter extends OncePerRequestFilter {
                 String email = decoded.getSubject();
                 String clinicaId = decoded.getClaim("clinicaId").asString();
                 String userId = decoded.getClaim("userId").asString();
+                // Token antigo sem a claim vale 0; trocar a senha sobe a versão e derruba as outras sessões
+                Integer claimVersao = decoded.getClaim("versaoSessao").asInt();
+                int versao = claimVersao == null ? 0 : claimVersao;
 
                 if (email != null && clinicaId != null && userId != null) {
                     userLookupService.buscarPorEmail(email, clinicaId)
                             // O e-mail de um usuário removido pode ser reaproveitado: o token vale só para a conta de origem
                             .filter(user -> userId.equals(user.getId()))
+                            .filter(user -> {
+                                boolean vale = user.versaoSessaoEfetiva() == versao;
+                                if (!vale) {
+                                    request.setAttribute(SESSAO_ENCERRADA, Boolean.TRUE);
+                                }
+                                return vale;
+                            })
                             .filter(acessoUsuarioService::podeEntrar)
                             .filter(user -> clinicaRepository.existsByIdAndAtivoTrue(user.getClinicaId()))
                             .ifPresent(user -> {

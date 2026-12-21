@@ -18,4 +18,7 @@ public final class ClinicaDTOs {
                                @Email(message = "E-mail de contato inválido.") String emailContato, @Valid Endereco endereco) {}
 
     public record AlterarSenha(String senhaAtual, String novaSenha, String confirmacao) {}
+
+    /** {@code token}: o novo JWT da sessão atual (as outras sessões são encerradas). */
+    public record SenhaAlterada(String mensagem, String token) {}
 }

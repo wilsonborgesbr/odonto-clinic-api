@@ -223,6 +223,7 @@ public class AuthController {
                 .updatedAt(LocalDateTime.now())
                 .build();
         FormatadorTexto.normalizar(clinica);
+        clinica.setTipoPessoa(clinica.getCnpj() != null ? com.example.demo.enums.TipoPessoaEnum.PJ : com.example.demo.enums.TipoPessoaEnum.PF);
         Clinica salva;
         try {
             salva = clinicaRepository.save(clinica);

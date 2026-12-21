@@ -51,6 +51,7 @@ public class TokenService {
                     .withClaim("clinicaNome", clinicaNome)
                     .withClaim("role", user.getRole() != null ? user.getRole().name() : null)
                     .withClaim("permissoes", perms)
+                    .withClaim("versaoSessao", user.versaoSessaoEfetiva())
                     .withExpiresAt(genExpirationDate())
                     .sign(algorithm);
         } catch (JWTCreationException exception) {
@@ -63,12 +64,39 @@ public class TokenService {
      * Usa outro issuer e não tem clinicaId: nunca é aceito como token de acesso pelo {@code SecurityFilter}.
      */
     public String generateTicketSelecaoClinica(List<String> userIds) {
+        return gerarTicket(userIds, null);
+    }
+
+    /** Ticket que guarda também a versão de sessão de cada conta: trocar a senha antes de escolher invalida a escolha. */
+    public String generateTicketSelecaoClinicaDe(List<User> usuarios) {
+        return gerarTicket(usuarios.stream().map(User::getId).toList(),
+                usuarios.stream().map(User::versaoSessaoEfetiva).toList());
+    }
+
+    /** Versão de sessão de cada conta do ticket (ticket sem versões: 0); lança {@link JWTVerificationException} se inválido. */
+    public java.util.Map<String, Integer> validarTicketComVersoes(String ticket) {
+        DecodedJWT decoded = JWT.require(Algorithm.HMAC256(secret)).withIssuer(ISSUER_TICKET).build().verify(ticket);
+        List<String> ids = decoded.getClaim("userIds").asList(String.class);
+        List<Integer> versoes = decoded.getClaim("versoes").asList(Integer.class);
+        java.util.Map<String, Integer> resultado = new java.util.LinkedHashMap<>();
+        if (ids != null) {
+            for (int i = 0; i < ids.size(); i++) {
+                resultado.put(ids.get(i), versoes != null && i < versoes.size() ? versoes.get(i) : 0);
+            }
+        }
+        return resultado;
+    }
+
+    private String gerarTicket(List<String> userIds, List<Integer> versoes) {
         try {
-            return JWT.create()
+            var ticket = JWT.create()
                     .withIssuer(ISSUER_TICKET)
                     .withClaim("userIds", userIds)
-                    .withExpiresAt(Instant.now().plus(VALIDADE_TICKET))
-                    .sign(Algorithm.HMAC256(secret));
+                    .withExpiresAt(Instant.now().plus(VALIDADE_TICKET));
+            if (versoes != null) {
+                ticket.withClaim("versoes", versoes);
+            }
+            return ticket.sign(Algorithm.HMAC256(secret));
         } catch (JWTCreationException exception) {
             throw new RuntimeException("Erro ao gerar ticket", exception);
         }

@@ -159,6 +159,17 @@ class AuthFluxosIntegracaoTest {
         Clinica c = registrar("conf-" + id, email, "10.10.0.1");
 
         assertNotNull(c.token(), "o dono continua recebendo o JWT sem confirmar");
+        assertEquals(com.example.demo.enums.TipoPessoaEnum.PF, mongo.findOne(
+                org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("codigo").is("conf-" + id)),
+                com.example.demo.model.Clinica.class).getTipoPessoa(), "cadastro sem CNPJ é PF");
+        String comCnpj = "{\"clinicaCodigo\":\"pj-" + id + "\",\"clinicaNome\":\"Clínica PJ\",\"cnpj\":\"11222333000181\","
+                + "\"adminNome\":\"Dono PJ\",\"adminEmail\":\"pj-" + id + "@teste.com\",\"adminPassword\":\"" + SENHA + "\"}";
+        assertEquals(201, postJson("/auth/register-clinica", comCnpj, "10.10.0.9", null).getResponse().getStatus());
+        com.example.demo.model.Clinica pj = mongo.findOne(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("codigo").is("pj-" + id)), com.example.demo.model.Clinica.class);
+        assertEquals(com.example.demo.enums.TipoPessoaEnum.PJ, pj.getTipoPessoa(), "cadastro com CNPJ é PJ");
+        assertEquals("11.222.333/0001-81", pj.getCnpj());
         assertFalse(me(c.token()).get("emailConfirmado").asBoolean());
 
         String link = htmlDoEmail(email, 1);
@@ -239,7 +250,7 @@ class AuthFluxosIntegracaoTest {
         String id = unico();
         String codigo = "rec-" + id;
         String email = "rec-" + id + "@teste.com";
-        registrar(codigo, email, "10.20.0.1");
+        Clinica antes = registrar(codigo, email, "10.20.0.1");
 
         MvcResult pedido = postJson("/auth/recuperar-senha", "{\"email\":\"" + email + "\",\"clinicaCodigo\":\"" + codigo + "\"}", "10.20.0.1", null);
         assertEquals(200, pedido.getResponse().getStatus());
@@ -271,6 +282,8 @@ class AuthFluxosIntegracaoTest {
         assertEquals(400, postJson("/auth/validar-token", "{\"token\":\"" + token + "\",\"tipo\":\"RESET_SENHA\"}", "10.20.0.1", null)
                 .getResponse().getStatus());
 
+        int sessaoAntiga = mvc.perform(get("/api/usuarios/me").header("Authorization", "Bearer " + antes.token())).andReturn().getResponse().getStatus();
+        assertTrue(sessaoAntiga == 401 || sessaoAntiga == 403, "redefinir encerra as sessões abertas: " + sessaoAntiga);
         assertEquals(401, postJson("/auth/login", loginBody(codigo, email, SENHA), "10.20.0.2", null).getResponse().getStatus());
         assertEquals(200, postJson("/auth/login", loginBody(codigo, email, "NovaSenha#77"), "10.20.0.2", null).getResponse().getStatus());
     }

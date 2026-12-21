@@ -166,7 +166,16 @@ public class SecurityConfig {
                 // Logado sem permissão: 403 no formato padrão da API, com "mensagem" (a sessão continua válida)
                 .exceptionHandling(erros -> erros.accessDeniedHandler((request, response, e) ->
                         resolvedorDeErros.resolveException(request, response, null,
-                                new ResponseStatusException(HttpStatus.FORBIDDEN, "Sem permissão para acessar este recurso."))))
+                                new ResponseStatusException(HttpStatus.FORBIDDEN, "Sem permissão para acessar este recurso.")))
+                        // Sessão encerrada pela troca de senha: 401 com mensagem; sem login, segue o 403 padrão de antes
+                        .authenticationEntryPoint((request, response, e) -> {
+                            if (Boolean.TRUE.equals(request.getAttribute(SecurityFilter.SESSAO_ENCERRADA))) {
+                                resolvedorDeErros.resolveException(request, response, null,
+                                        new ResponseStatusException(HttpStatus.UNAUTHORIZED, SecurityFilter.MSG_SESSAO_ENCERRADA));
+                            } else {
+                                new org.springframework.security.web.authentication.Http403ForbiddenEntryPoint().commence(request, response, e);
+                            }
+                        }))
                 // Adicionamos nosso filtro antes do filtro padrão do Spring Security
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 // Depois de autenticar: clínica com assinatura bloqueada recebe 402 (não é um @Component, para não rodar duas vezes)

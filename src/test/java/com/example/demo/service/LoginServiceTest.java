@@ -190,7 +190,7 @@ class LoginServiceTest {
 
         assertEquals("Credenciais inválidas.", ex.getReason());
         assertFalse(ex.getReason().contains("Clínica"));
-        verify(tokenService, never()).generateTicketSelecaoClinica(any());
+        verify(tokenService, never()).generateTicketSelecaoClinicaDe(any());
     }
 
     @Test
@@ -218,7 +218,7 @@ class LoginServiceTest {
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(contas);
         when(clinicaRepository.findAllById(any())).thenReturn(List.of(
                 clinica("c2", "zeta", "Zeta Odonto", true), clinica("c1", "alfa", "alfa Odonto", true)));
-        when(tokenService.generateTicketSelecaoClinica(List.of("u1", "u2"))).thenReturn("ticket-assinado");
+        when(tokenService.generateTicketSelecaoClinicaDe(contas)).thenReturn("ticket-assinado");
 
         SelecaoClinicaDTO r = (SelecaoClinicaDTO) service.login(dto(null, "ana@x.com", "segredo123"), IP);
 
@@ -322,7 +322,7 @@ class LoginServiceTest {
     void selecionarClinica_TicketValidoEmiteTokenDaClinicaEscolhida() {
         User u1 = user("u1", "c1", "ana@x.com");
         User u2 = user("u2", "c2", "ana@x.com");
-        when(tokenService.validarTicketSelecaoClinica("ticket")).thenReturn(List.of("u1", "u2"));
+        when(tokenService.validarTicketComVersoes("ticket")).thenReturn(versoes("u1", "u2"));
         when(userRepository.findAllById(List.of("u1", "u2"))).thenReturn(List.of(u1, u2));
         when(clinicaRepository.findById("c2")).thenReturn(Optional.of(clinica("c2", "zeta", "Zeta", true)));
         when(tokenService.generateToken(u2, "zeta", "Zeta")).thenReturn("jwt-zeta");
@@ -332,9 +332,29 @@ class LoginServiceTest {
         assertEquals("jwt-zeta", r.getToken());
     }
 
+    private static java.util.Map<String, Integer> versoes(String... ids) {
+        java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+        for (String id : ids) {
+            m.put(id, 0);
+        }
+        return m;
+    }
+
+    @Test
+    void selecionarClinica_SenhaTrocadaDepoisDoTicketNaoEntra() {
+        User u1 = user("u1", "c1", "ana@x.com");
+        u1.setVersaoSessao(1);
+        when(tokenService.validarTicketComVersoes("ticket")).thenReturn(versoes("u1"));
+        when(userRepository.findAllById(List.of("u1"))).thenReturn(List.of(u1));
+
+        falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ticket", "c1", IP));
+
+        verify(tokenService, never()).generateToken(any(), any(), any());
+    }
+
     @Test
     void selecionarClinica_TicketInvalidoOuExpiradoRetorna401() {
-        when(tokenService.validarTicketSelecaoClinica("ruim")).thenThrow(new JWTVerificationException("expirado"));
+        when(tokenService.validarTicketComVersoes("ruim")).thenThrow(new JWTVerificationException("expirado"));
 
         ResponseStatusException ex = falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ruim", "c1", IP));
 
@@ -343,7 +363,7 @@ class LoginServiceTest {
 
     @Test
     void selecionarClinica_ClinicaForaDoTicketRetorna401() {
-        when(tokenService.validarTicketSelecaoClinica("ticket")).thenReturn(List.of("u1"));
+        when(tokenService.validarTicketComVersoes("ticket")).thenReturn(versoes("u1"));
         when(userRepository.findAllById(List.of("u1"))).thenReturn(List.of(user("u1", "c1", "ana@x.com")));
 
         falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ticket", "c-de-outra-pessoa", IP));
@@ -355,7 +375,7 @@ class LoginServiceTest {
     void selecionarClinica_UsuarioDesativadoDepoisDoTicketNaoEntra() {
         User u1 = user("u1", "c1", "ana@x.com");
         u1.setAtivo(false);
-        when(tokenService.validarTicketSelecaoClinica("ticket")).thenReturn(List.of("u1"));
+        when(tokenService.validarTicketComVersoes("ticket")).thenReturn(versoes("u1"));
         when(userRepository.findAllById(List.of("u1"))).thenReturn(List.of(u1));
 
         falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ticket", "c1", IP));
@@ -363,7 +383,7 @@ class LoginServiceTest {
 
     @Test
     void selecionarClinica_TentativasInvalidasDemaisDoMesmoIpDao429() {
-        when(tokenService.validarTicketSelecaoClinica(any())).thenThrow(new JWTVerificationException("x"));
+        when(tokenService.validarTicketComVersoes(any())).thenThrow(new JWTVerificationException("x"));
         for (int i = 0; i < LoginService.MAX_FALHAS_POR_IP; i++) {
             falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ruim", "c1", "10.6.6.6"));
         }
@@ -373,7 +393,7 @@ class LoginServiceTest {
 
     @Test
     void selecionarClinica_CapturaOsIdsDoTicketNaConsultaDoUsuario() {
-        when(tokenService.validarTicketSelecaoClinica("t")).thenReturn(List.of("u1"));
+        when(tokenService.validarTicketComVersoes("t")).thenReturn(versoes("u1"));
         when(userRepository.findAllById(any())).thenReturn(List.of());
 
         falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("t", "c1", IP));

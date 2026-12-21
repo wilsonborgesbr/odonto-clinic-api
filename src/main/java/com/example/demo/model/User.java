@@ -78,6 +78,17 @@ public class User implements UserDetails {
     @Builder.Default
     private Boolean ativo = true;
 
+    /** Sobe a cada troca de senha, sempre por $inc ({@link #incrementarVersaoSessao}); token com versão diferente é recusado. Ausente vale 0. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer versaoSessao;
+
+    /** Encerra as sessões abertas do usuário (atômico). */
+    public static void incrementarVersaoSessao(org.springframework.data.mongodb.core.MongoTemplate mongo, String userId) {
+        mongo.updateFirst(org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("id").is(userId)),
+                new org.springframework.data.mongodb.core.query.Update().inc("versaoSessao", 1), User.class);
+    }
+
     /**
      * Ausente (null) em contas legadas e criadas pelo painel = tratado como confirmado.
      * Só o auto-cadastro de clínica grava {@code false} até o dono clicar no link do e-mail.
@@ -142,6 +153,10 @@ public class User implements UserDetails {
     }
 
     /** Legado sem o campo conta como confirmado. */
+    public int versaoSessaoEfetiva() {
+        return versaoSessao == null ? 0 : versaoSessao;
+    }
+
     public boolean emailEstaConfirmado() {
         return !Boolean.FALSE.equals(emailConfirmado);
     }

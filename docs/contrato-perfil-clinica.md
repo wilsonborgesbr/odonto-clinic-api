@@ -43,7 +43,7 @@ O CNPJ e o CPF não precisam ser únicos entre clínicas (filiais podem comparti
 
 ## `PUT /api/usuarios/me/senha`
 
-Usuário logado, para a própria senha. Corpo: `{ "senhaAtual": "...", "novaSenha": "...", "confirmacao": "..." }`. Resposta 200 `{"mensagem": "Senha alterada com sucesso."}`; o e-mail de alerta de senha alterada é enviado, como na redefinição.
+Usuário logado, para a própria senha. Corpo: `{ "senhaAtual": "...", "novaSenha": "...", "confirmacao": "..." }`. Resposta 200 `{"mensagem": "Senha alterada com sucesso.", "token": "<JWT novo>"}`: o frontend troca o token guardado por este, e a sessão atual continua. O e-mail de alerta de senha alterada é enviado, como na redefinição.
 
 | Campo | Mensagem |
 |---|---|
@@ -52,4 +52,17 @@ Usuário logado, para a própria senha. Corpo: `{ "senhaAtual": "...", "novaSenh
 | `confirmacao` | "A confirmação não confere com a nova senha." |
 
 - Limite: 5 tentativas com senha atual incorreta a cada 15 minutos por usuário; acima disso, 429 "Muitas tentativas. Aguarde alguns minutos e tente novamente.". O acerto zera a contagem.
-- Outras sessões continuam válidas (o sistema não tem mecanismo de revogação de sessão; não foi criado um novo). Links de redefinição pendentes são invalidados.
+- Links de redefinição pendentes são invalidados.
+
+## Encerramento das outras sessões (v2)
+
+- O usuário tem `versaoSessao` (ausente vale 0), gravada no JWT como claim `versaoSessao` (token antigo sem a claim vale 0).
+- O filtro de segurança já lê o usuário a cada requisição; compara as duas versões sem consulta extra. Versão diferente: rota protegida responde 401 `{"mensagem": "Sessão encerrada. Entre novamente."}` (o frontend já trata 401 como sessão expirada); rota pública segue normal. Sem token, o 403 de antes não muda.
+- Incrementam a versão: alterar a própria senha (`PUT /api/usuarios/me/senha`, que devolve o token novo), redefinir pelo link do e-mail (`POST /api/auth/redefinir-senha`) e o proprietário ou sócio trocar a senha de um usuário por Usuários e permissões (`PUT /api/usuarios/{id}` com nova senha), inclusive a própria: nesse caso a resposta não traz token e a próxima requisição recebe 401, então o frontend deve pedir novo login logo após salvar a própria senha por essa tela. O incremento é sempre um `$inc` atômico.
+- Ticket de seleção de clínica (login com a mesma senha em mais de uma clínica): guarda a versão de cada conta; se a senha mudou antes da escolha, `POST /auth/selecionar-clinica` responde 401 como ticket inválido.
+
+## Preenchimento automático (v2)
+
+- Cadastro (`register-clinica`): com CNPJ, `tipoPessoa` = `PJ`; sem CNPJ, `PF`.
+- Assinatura (`POST` da contratação): o `cpfCnpj` do pedido preenche o documento da clínica só se ela não tiver CPF nem CNPJ (11 dígitos: `cpf` e `PF`; 14: `cnpj` e `PJ`). Telefone e e-mail do pedido preenchem `telefone` e `emailContato` só se estiverem vazios. Nada que já existe é sobrescrito.
+- `tipoPessoa` chega ao frontend pelo `GET /api/clinica/dados` (aberto a todo logado), que já existe; o token não muda.

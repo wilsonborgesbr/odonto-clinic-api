@@ -145,7 +145,7 @@ public class UsuarioController {
 
     /** O logado troca a própria senha (docs/contrato-perfil-clinica.md). */
     @PutMapping("/me/senha")
-    public ResponseEntity<com.example.demo.dto.MensagemDTO> alterarSenha(@RequestBody(required = false) com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
+    public ResponseEntity<com.example.demo.dto.ClinicaDTOs.SenhaAlterada> alterarSenha(@RequestBody(required = false) com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
         return ResponseEntity.ok(recuperacaoSenhaService.alterarDoLogado(dto));
     }
 
@@ -304,6 +304,10 @@ public class UsuarioController {
             conviteUsuarioService.registrarEnvio(clinicaId, user.getId());
         }
         User salvo = salvar(user);
+        if (trocaSenha) {
+            // Encerra as sessões abertas do usuário, inclusive a do próprio dono se a senha for a dele (entra de novo)
+            User.incrementarVersaoSessao(mongoTemplate, salvo.getId());
+        }
         if (reconvidar) {
             // O link antigo está na caixa do endereço anterior
             conviteUsuarioService.enviar(salvo, currentUser, request.getRemoteAddr());

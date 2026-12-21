@@ -149,7 +149,7 @@ public class LoginService {
                 .map(c -> new ClinicaOpcao(c.getId(), c.getCodigo(), c.getNome()))
                 .sorted(Comparator.comparing(ClinicaOpcao::nome, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        String ticket = tokenService.generateTicketSelecaoClinica(casaram.stream().map(User::getId).toList());
+        String ticket = tokenService.generateTicketSelecaoClinicaDe(casaram);
         return SelecaoClinicaDTO.de(ticket, opcoes);
     }
 
@@ -159,16 +159,18 @@ public class LoginService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE);
         }
 
-        List<String> userIds;
+        java.util.Map<String, Integer> versoes;
         try {
-            userIds = tokenService.validarTicketSelecaoClinica(ticket);
+            versoes = tokenService.validarTicketComVersoes(ticket);
         } catch (JWTVerificationException e) {
             rateLimitService.registrar(chaveIp, JANELA);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, MSG_TICKET);
         }
 
-        User user = userRepository.findAllById(userIds).stream()
+        User user = userRepository.findAllById(new ArrayList<>(versoes.keySet())).stream()
                 .filter(u -> clinicaId.equals(u.getClinicaId()))
+                // Senha trocada depois do ticket: a escolha não vale mais
+                .filter(u -> versoes.get(u.getId()) == u.versaoSessaoEfetiva())
                 .filter(acessoUsuarioService::podeEntrar)
                 .findFirst()
                 .orElse(null);

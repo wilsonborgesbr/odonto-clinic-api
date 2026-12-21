@@ -32,6 +32,19 @@ class TokenServiceTicketTest {
     }
 
     @Test
+    void ticket_GuardaAVersaoDeSessaoDeCadaContaETicketSemVersaoVale0() {
+        TokenService s = servico();
+        com.example.demo.model.User u1 = com.example.demo.model.User.builder().id("u1").build();
+        com.example.demo.model.User u2 = com.example.demo.model.User.builder().id("u2").versaoSessao(3).build();
+
+        java.util.Map<String, Integer> versoes = s.validarTicketComVersoes(s.generateTicketSelecaoClinicaDe(List.of(u1, u2)));
+
+        assertEquals(java.util.Map.of("u1", 0, "u2", 3), versoes);
+        assertEquals(List.of("u1", "u2"), List.copyOf(versoes.keySet()));
+        assertEquals(java.util.Map.of("u1", 0), s.validarTicketComVersoes(s.generateTicketSelecaoClinica(List.of("u1"))));
+    }
+
+    @Test
     void ticket_NaoServeComoTokenDeAcesso() {
         TokenService s = servico();
         String ticket = s.generateTicketSelecaoClinica(List.of("u1"));

@@ -51,6 +51,18 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
         return userRepository.save(u);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${api.security.token.secret}")
+    private String segredo;
+
+    private int me(String jwt) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/me")
+                .header("Authorization", "Bearer " + jwt)).andReturn().getResponse().getStatus();
+    }
+
+    private int chamarSemAtor(User u) throws Exception {
+        return me(tokenService.generateToken(u, pro.getCodigo(), pro.getNome()));
+    }
+
     private JsonNode ok(MockHttpServletResponse r) throws Exception {
         assertEquals(200, r.getStatus(), r.getContentAsString());
         return json(r);
@@ -158,13 +170,33 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
                 com.example.demo.util.LimiteSenha.MENSAGEM);
         assertTrue(encoder.matches("senhaAntiga1", userRepository.findById(dono.getId()).orElseThrow().getPassword()), "com erro, nada muda");
 
+        String sessaoAntiga = tokenService.generateToken(dono, pro.getCodigo(), pro.getNome());
+        String semVersao = com.auth0.jwt.JWT.create().withIssuer("auth-api").withSubject(dono.getEmail())
+                .withClaim("userId", dono.getId()).withClaim("clinicaId", pro.getId())
+                .withExpiresAt(java.time.Instant.now().plusSeconds(600)).sign(com.auth0.jwt.algorithms.Algorithm.HMAC256(segredo));
+        assertEquals(200, me(semVersao), "token antigo sem a claim vale versão 0");
         String reset = authTokenService.emitir(dono.getId(), pro.getId(), com.example.demo.enums.TipoTokenAuthEnum.RESET_SENHA,
                 java.time.Duration.ofHours(1), "127.0.0.1").token();
         String nomeAntes = userRepository.findById(dono.getId()).orElseThrow().getName();
         MockHttpServletResponse ok = chamar(HttpMethod.PUT, SENHA, dono, corpo.formatted("senhaAntiga1", "novaSenha1", "novaSenha1"));
         assertEquals(200, ok.getStatus(), ok.getContentAsString());
         assertEquals("Senha alterada com sucesso.", json(ok).get("mensagem").asString());
+        String novo = json(ok).get("token").asString();
+        assertEquals(200, me(novo), "a sessão atual segue com o token novo");
+        MockHttpServletResponse encerrada = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/me")
+                .header("Authorization", "Bearer " + sessaoAntiga)).andReturn().getResponse();
+        encerrada.setCharacterEncoding("UTF-8");
+        assertEquals(401, encerrada.getStatus(), "outras sessões encerradas");
+        assertEquals("Sessão encerrada. Entre novamente.", json(encerrada).get("mensagem").asString());
+        assertEquals(401, me(semVersao));
+        assertEquals(200, mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/auth/clinica-disponivel")
+                .param("codigo", "qualquer-codigo").header("Authorization", "Bearer " + sessaoAntiga)).andReturn().getResponse().getStatus(),
+                "rota pública continua aceitando o pedido com token velho");
+        assertEquals(403, mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/me"))
+                .andReturn().getResponse().getStatus(), "sem token, o 403 de antes não muda");
+        assertEquals(200, chamarSemAtor(socio), "sessão de outro usuário não é afetada");
         User depois = userRepository.findById(dono.getId()).orElseThrow();
+        dono = depois;
         assertTrue(encoder.matches("novaSenha1", depois.getPassword()));
         assertEquals(nomeAntes, depois.getName());
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
@@ -175,10 +207,12 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
             campo(chamar(HttpMethod.PUT, SENHA, dono, corpo.formatted("errada" + i, "x", "x")), "senhaAtual", "Senha atual incorreta.");
         }
         assertEquals(200, chamar(HttpMethod.PUT, SENHA, dono, corpo.formatted("novaSenha1", "novaSenha3", "novaSenha3")).getStatus());
+        dono = userRepository.findById(dono.getId()).orElseThrow();
         for (int i = 0; i < 4; i++) {
             campo(chamar(HttpMethod.PUT, SENHA, dono, corpo.formatted("errada" + i, "x", "x")), "senhaAtual", "Senha atual incorreta.");
         }
         assertEquals(200, chamar(HttpMethod.PUT, SENHA, dono, corpo.formatted("novaSenha3", "novaSenha1", "novaSenha1")).getStatus());
+        dono = userRepository.findById(dono.getId()).orElseThrow();
 
         // 5 erros em 15 minutos bloqueiam, até com a senha certa; o limite é por usuário
         for (int i = 0; i < 5; i++) {
