@@ -143,6 +143,15 @@ public class UsuarioController {
         return ResponseEntity.ok(UsuarioDTO.from(AuthContextHelper.currentUser()));
     }
 
+    /** O logado troca a própria senha (docs/contrato-perfil-clinica.md). */
+    @PutMapping("/me/senha")
+    public ResponseEntity<com.example.demo.dto.MensagemDTO> alterarSenha(@RequestBody(required = false) com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
+        return ResponseEntity.ok(recuperacaoSenhaService.alterarDoLogado(dto));
+    }
+
+    @Autowired
+    private com.example.demo.service.RecuperacaoSenhaService recuperacaoSenhaService;
+
     @PatchMapping("/me/preferences")
     public ResponseEntity<UsuarioDTO> atualizarPreferencias(@RequestBody @Valid AtualizarPreferenciasDTO dto) {
         if (dto.vazio()) {

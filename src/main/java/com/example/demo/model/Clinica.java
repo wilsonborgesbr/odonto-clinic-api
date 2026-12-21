@@ -55,6 +55,10 @@ public class Clinica {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private java.time.LocalDate tabelaParticularVigenteDesde;
 
+    /** PF (dentista autônomo) ou PJ. Nulo nas contas antigas: vale PJ se houver CNPJ, senão PF ({@link #tipoPessoaEfetivo()}). */
+    private com.example.demo.enums.TipoPessoaEnum tipoPessoa;
+    /** CPF do titular, só em PF. */
+    private String cpf;
     private String razaoSocial;
 
     private String cnpj;
@@ -75,4 +79,11 @@ public class Clinica {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    public com.example.demo.enums.TipoPessoaEnum tipoPessoaEfetivo() {
+        if (tipoPessoa != null) {
+            return tipoPessoa;
+        }
+        return cnpj != null && !cnpj.isBlank() ? com.example.demo.enums.TipoPessoaEnum.PJ : com.example.demo.enums.TipoPessoaEnum.PF;
+    }
 }

@@ -1,0 +1,21 @@
+package com.example.demo.dto;
+
+import com.example.demo.model.Endereco;
+import com.example.demo.enums.TipoPessoaEnum;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+
+/** Dados da clínica e alteração de senha do logado (docs/contrato-perfil-clinica.md). */
+public final class ClinicaDTOs {
+
+    private ClinicaDTOs() {}
+
+    public record DadosClinica(String codigo, TipoPessoaEnum tipoPessoa, String nome, String razaoSocial, String cnpj, String cpf,
+                               String telefone, String emailContato, Endereco endereco) {}
+
+    /** {@code tipoPessoa} chega como texto, para o erro dizer o campo. */
+    public record AlterarDados(String tipoPessoa, String nome, String razaoSocial, String cnpj, String cpf, String telefone,
+                               @Email(message = "E-mail de contato inválido.") String emailContato, @Valid Endereco endereco) {}
+
+    public record AlterarSenha(String senhaAtual, String novaSenha, String confirmacao) {}
+}

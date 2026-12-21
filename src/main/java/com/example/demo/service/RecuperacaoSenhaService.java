@@ -21,6 +21,7 @@ import com.example.demo.util.LimiteSenha;
 import com.example.demo.util.FusoBrasil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import com.example.demo.exception.CampoInvalidoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -86,6 +87,9 @@ public class RecuperacaoSenhaService {
 
     @Autowired
     private RateLimitService rateLimitService;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
 
     /** Piso de tempo da validação do código: toda resposta (certa ou errada) leva pelo menos isto. */
     @Value("${recuperacao.codigo.tempo-minimo-ms:250}")
@@ -163,6 +167,61 @@ public class RecuperacaoSenhaService {
         Clinica clinica = clinicaAtiva(user);
         return new ValidarTokenResponseDTO(true, user.getName(), clinica.getNome(), clinica.getCodigo(),
                 convite ? nomeConvidante(token, user) : null);
+    }
+
+    static final int MIN_SENHA = 6;
+    static final int MAX_ERROS_SENHA_ATUAL = 5;
+    static final java.time.Duration JANELA_SENHA_ATUAL = java.time.Duration.ofMinutes(15);
+    static final String MSG_SENHA_ATUAL = "Informe a senha atual.";
+    static final String MSG_SENHA_INCORRETA = "Senha atual incorreta.";
+    static final String MSG_TAMANHO_SENHA = "A senha deve ter entre 6 e 72 caracteres.";
+    static final String MSG_SENHA_IGUAL = "A nova senha deve ser diferente da atual.";
+    static final String MSG_CONFIRMACAO = "A confirmação não confere com a nova senha.";
+    static final String MSG_LIMITE_SENHA = "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
+
+    /**
+     * O logado troca a própria senha: exige a atual (5 erros em 15 minutos bloqueiam), aplica as regras do cadastro e da
+     * redefinição, invalida links de redefinição pendentes e avisa por e-mail. Outras sessões continuam válidas.
+     */
+    public MensagemDTO alterarDoLogado(com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
+        User logado = com.example.demo.security.AuthContextHelper.currentUser();
+        User user = userRepository.findById(logado.getId()).orElseThrow(this::invalido);
+        String chave = "senha-atual:user:" + user.getId();
+        if (rateLimitService.atingiuLimite(chave, MAX_ERROS_SENHA_ATUAL, JANELA_SENHA_ATUAL)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_SENHA);
+        }
+        String atual = dto == null ? null : dto.senhaAtual();
+        String nova = dto == null ? null : dto.novaSenha();
+        if (atual == null || atual.isEmpty()) {
+            throw new CampoInvalidoException("senhaAtual", MSG_SENHA_ATUAL);
+        }
+        if (user.getPassword() == null || !encoder.matches(atual, user.getPassword())) {
+            rateLimitService.registrar(chave, JANELA_SENHA_ATUAL);
+            throw new CampoInvalidoException("senhaAtual", MSG_SENHA_INCORRETA);
+        }
+        rateLimitService.esquecer(chave);
+        if (nova == null || nova.length() < MIN_SENHA || nova.length() > LimiteSenha.MAX_BYTES) {
+            throw new CampoInvalidoException("novaSenha", MSG_TAMANHO_SENHA);
+        }
+        LimiteSenha.exigir("novaSenha", nova);
+        if (nova.equals(atual)) {
+            throw new CampoInvalidoException("novaSenha", MSG_SENHA_IGUAL);
+        }
+        if (!nova.equals(dto.confirmacao())) {
+            throw new CampoInvalidoException("confirmacao", MSG_CONFIRMACAO);
+        }
+        // Só a senha e a data: não regrava o usuário inteiro lido no começo
+        mongoTemplate.updateFirst(
+                org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("id").is(user.getId())
+                                .and("clinicaId").is(logado.getClinicaId())),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .set("password", encoder.encode(nova))
+                        .set("updatedAt", LocalDateTime.now()),
+                User.class);
+        authTokenService.invalidarPendentes(user.getId(), TipoTokenAuthEnum.RESET_SENHA);
+        clinicaRepository.findById(user.getClinicaId()).ifPresent(c -> enviarAlerta(user, c));
+        return new MensagemDTO("Senha alterada com sucesso.");
     }
 
     public MensagemDTO redefinir(RedefinirSenhaDTO dto) {

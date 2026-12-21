@@ -49,11 +49,11 @@ class PermissaoPorModuloIntegracaoTest {
     /** Só exigem login: cada um confere a permissão por dentro ou é do próprio usuário. */
     /** /api/assinatura: o resumo é de todo logado e o resto é só de dono/sócio, conferido em AssinaturaFluxoIntegracaoTest. */
     /** Conexão do Asaas (status/conectar/desconectar), saldo e configuração fiscal: só dono/sócio, conferido em AsaasFinanceiroIntegracaoTest, CaixaFinanceiroIntegracaoTest e AsaasFiscalIntegracaoTest. */
-    /** Logotipo da clínica: leitura de todo logado e alteração só de dono/sócio, conferido em LogoClinicaIntegracaoTest. */
+    /** Logotipo e dados da clínica: leitura de todo logado e alteração só de dono/sócio, conferido em LogoClinicaIntegracaoTest e PerfilClinicaIntegracaoTest. */
     private static final List<String> SEM_REGRA_DE_MODULO = List.of("/api/usuarios", "/api/dashboard", "/api/cadastros",
             "/api/google-calendar", "/api/public", "/api/assinatura", "/api/financeiro/asaas/status",
             "/api/financeiro/asaas/conectar", "/api/financeiro/asaas/desconectar", "/api/financeiro/asaas/saldo",
-            "/api/financeiro/asaas/fiscal", "/api/clinica/logo");
+            "/api/financeiro/asaas/fiscal", "/api/clinica/logo", "/api/clinica/dados");
 
     private record Rota(String metodo, String url, Set<PermissaoEnum> permissoes, boolean exigeTodas, boolean soDono) {
         boolean permite(Set<PermissaoEnum> efetivas) {
