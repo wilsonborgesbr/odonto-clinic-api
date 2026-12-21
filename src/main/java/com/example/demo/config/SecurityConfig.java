@@ -135,6 +135,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/procedimentos/*/vincular-odontograma")
                                 .hasAllAuthorities(PROCEDIMENTOS, ODONTOGRAMA)
                         // A tela do odontograma lista os procedimentos, e a de procedimentos lê o odontograma
+                        // Logotipo: todo logado da clínica lê (PDF); alterar exige proprietário ou sócio (no serviço)
+                        .requestMatchers("/api/clinica/logo").authenticated()
                         // Tabela particular: lida por quem lança procedimentos; alterar exige ainda proprietário ou sócio (no serviço)
                         .requestMatchers(HttpMethod.GET, "/api/clinica/tabela-valores-particular").hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA)
                         .requestMatchers(HttpMethod.PUT, "/api/clinica/tabela-valores-particular").hasAuthority(PROCEDIMENTOS)

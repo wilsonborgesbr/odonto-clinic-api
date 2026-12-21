@@ -60,6 +60,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(erro);
     }
 
+    /** Upload acima do limite do servidor (só o logotipo envia arquivo): mesmo erro de campo do limite de 500 KB. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErroPadrao> handleUploadGrande(org.springframework.web.multipart.MaxUploadSizeExceededException ex,
+                                                         HttpServletRequest request) {
+        return handleCampoInvalido(new CampoInvalidoException("arquivo", com.example.demo.service.LogoClinicaService.MSG_TAMANHO), request);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErroPadrao> handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
         String nomeErro = "Erro na Requisição";
