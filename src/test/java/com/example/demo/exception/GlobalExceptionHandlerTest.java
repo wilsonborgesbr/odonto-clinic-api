@@ -29,4 +29,15 @@ class GlobalExceptionHandlerTest {
                 erro.mensagem());
         assertEquals("/api/pacientes", erro.path());
     }
+
+    @Test
+    void uploadAcimaDoLimiteDoServidor_MensagemDaFotoOuDoLogotipoConformeARota() {
+        var foto = handler.handleUploadGrande(new org.springframework.web.multipart.MaxUploadSizeExceededException(1),
+                new MockHttpServletRequest("PUT", "/api/usuarios/me/foto"));
+        assertEquals(400, foto.getStatusCode().value());
+        assertEquals(Map.of("arquivo", "A foto deve ter no máximo 500 KB."), foto.getBody().mensagem());
+        var logo = handler.handleUploadGrande(new org.springframework.web.multipart.MaxUploadSizeExceededException(1),
+                new MockHttpServletRequest("PUT", "/api/clinica/logo"));
+        assertEquals(Map.of("arquivo", "O logotipo deve ter no máximo 500 KB."), logo.getBody().mensagem());
+    }
 }

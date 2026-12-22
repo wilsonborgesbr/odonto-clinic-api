@@ -117,6 +117,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/pacientes", "/api/pacientes/resumo")
                                 .hasAnyAuthority(PACIENTES, AGENDAMENTOS, AUDITORIA_FINANCEIRA)
                         .requestMatchers(HttpMethod.GET, "/api/pacientes/*").hasAnyAuthority(PACIENTES, AGENDAMENTOS, ODONTOGRAMA)
+                        .requestMatchers(HttpMethod.GET, "/api/pacientes/*/foto").hasAnyAuthority(PACIENTES, AGENDAMENTOS, ODONTOGRAMA)
                         .requestMatchers("/api/pacientes/**").hasAuthority(PACIENTES)
                         .requestMatchers("/api/anamneses/**").hasAuthority(ANAMNESE)
                         .requestMatchers("/api/documentos/**").hasAuthority(DOCUMENTOS)
@@ -157,6 +158,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/odontogramas/**").hasAuthority(ODONTOGRAMA)
                         // A agenda escolhe o dentista pela lista
                         .requestMatchers(HttpMethod.GET, "/api/dentistas").hasAnyAuthority(DENTISTAS, AGENDAMENTOS)
+                        .requestMatchers(HttpMethod.GET, "/api/dentistas/*/foto").hasAnyAuthority(DENTISTAS, AGENDAMENTOS)
                         .requestMatchers("/api/dentistas/**").hasAuthority(DENTISTAS)
                         .requestMatchers("/api/funcionarios/**").hasAuthority(FUNCIONARIOS)
                         // O cadastro do paciente escolhe o convênio; a ficha (também aberta pela agenda) mostra o nome

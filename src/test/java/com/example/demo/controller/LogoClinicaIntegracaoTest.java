@@ -95,7 +95,7 @@ class LogoClinicaIntegracaoTest extends AssinaturaTestBase {
         assertEquals(200, lido.getStatus());
         assertTrue(lido.getContentType().startsWith("image/jpeg"), lido.getContentType());
         assertArrayEquals(JPEG, lido.getContentAsByteArray());
-        assertEquals("no-cache", lido.getHeader("Cache-Control"));
+        assertEquals("no-cache, private", lido.getHeader("Cache-Control"));
 
         // Outra clínica não vê este logotipo
         Clinica outra = clinica();

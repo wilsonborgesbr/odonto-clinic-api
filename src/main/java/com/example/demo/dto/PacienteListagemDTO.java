@@ -17,7 +17,8 @@ public record PacienteListagemDTO(
         LocalDateTime createdAt,
         String fotoUrl,
         String responsavelNome,
-        boolean menorDeIdade
+        boolean menorDeIdade,
+        LocalDateTime fotoAtualizadaEm
 ) {
     private static final int MAIORIDADE = 18;
 
@@ -32,7 +33,8 @@ public record PacienteListagemDTO(
                 paciente.getCreatedAt(),
                 paciente.getFotoUrl(),
                 paciente.getResponsavelNome(),
-                menorDeIdade(paciente.getDataNascimento(), FusoBrasil.hoje())
+                menorDeIdade(paciente.getDataNascimento(), FusoBrasil.hoje()),
+                paciente.getFotoAtualizadaEm()
         );
     }
 

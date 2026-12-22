@@ -98,6 +98,10 @@ public class Paciente {
     private TipoPagamento tipoPagamento;
     private ComoConheceu comoConheceu;
     private String fotoUrl;
+
+    /** Quando a foto foi enviada (null sem foto); muda só pelas rotas /foto. Serve de versão para o cache da imagem. */
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private java.time.LocalDateTime fotoAtualizadaEm;
     private Boolean ativo;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

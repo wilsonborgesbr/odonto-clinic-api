@@ -83,6 +83,9 @@ class PermissaoPorModuloIntegracaoTest {
             rota("PUT", "/api/pacientes/" + ID, PACIENTES),
             rota("DELETE", "/api/pacientes/" + ID, PACIENTES),
             rota("PATCH", "/api/pacientes/" + ID + "/reativar", PACIENTES),
+            rota("GET", "/api/pacientes/" + ID + "/foto", PACIENTES, AGENDAMENTOS, ODONTOGRAMA),
+            rota("PUT", "/api/pacientes/" + ID + "/foto", PACIENTES),
+            rota("DELETE", "/api/pacientes/" + ID + "/foto", PACIENTES),
             rota("POST", "/api/anamneses", ANAMNESE),
             rota("GET", "/api/anamneses/paciente/" + ID, ANAMNESE),
             rota("GET", "/api/anamneses/paciente/" + ID + "/recente", ANAMNESE),
@@ -175,6 +178,12 @@ class PermissaoPorModuloIntegracaoTest {
             rota("PUT", "/api/dentistas/" + ID, DENTISTAS),
             rotaSoDono("DELETE", "/api/dentistas/" + ID, DENTISTAS),
             rotaSoDono("PATCH", "/api/dentistas/" + ID + "/reativar", DENTISTAS),
+            rota("GET", "/api/dentistas/" + ID + "/foto", DENTISTAS, AGENDAMENTOS),
+            rota("PUT", "/api/dentistas/" + ID + "/foto", DENTISTAS),
+            rota("DELETE", "/api/dentistas/" + ID + "/foto", DENTISTAS),
+            rota("GET", "/api/funcionarios/" + ID + "/foto", FUNCIONARIOS),
+            rota("PUT", "/api/funcionarios/" + ID + "/foto", FUNCIONARIOS),
+            rota("DELETE", "/api/funcionarios/" + ID + "/foto", FUNCIONARIOS),
             rota("GET", "/api/funcionarios", FUNCIONARIOS),
             rota("GET", "/api/funcionarios/" + ID, FUNCIONARIOS),
             rota("POST", "/api/funcionarios", FUNCIONARIOS),
@@ -384,6 +393,6 @@ class PermissaoPorModuloIntegracaoTest {
                 }
             }
         }
-        assertEquals(ROTAS.size() + 8, conferidas, "toda rota precisa estar na matriz (as 8 da agenda têm teste próprio)");
+        assertEquals(ROTAS.size() + 9, conferidas, "toda rota precisa estar na matriz (as 9 da agenda têm teste próprio)");
     }
 }

@@ -82,6 +82,10 @@ public class User implements UserDetails {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Integer versaoSessao;
 
+    /** Quando a foto de perfil foi enviada (null sem foto); muda só pelas rotas /api/usuarios/me/foto. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private LocalDateTime fotoAtualizadaEm;
+
     /** Encerra as sessões abertas do usuário (atômico). */
     public static void incrementarVersaoSessao(org.springframework.data.mongodb.core.MongoTemplate mongo, String userId) {
         mongo.updateFirst(org.springframework.data.mongodb.core.query.Query.query(

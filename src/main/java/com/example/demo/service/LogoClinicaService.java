@@ -26,8 +26,6 @@ public class LogoClinicaService {
     static final String MSG_SO_DONO = "Somente o proprietário ou sócio pode alterar o logotipo da clínica.";
     static final String MSG_NAO_CADASTRADO = "Logotipo não cadastrado.";
 
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
     public record Resumo(String tipo, long tamanhoBytes, LocalDateTime atualizadoEm) {}
 
@@ -60,7 +58,7 @@ public class LogoClinicaService {
         if (dados.length == 0) {
             throw new CampoInvalidoException("arquivo", MSG_SEM_ARQUIVO);
         }
-        String tipo = comeca(dados, PNG) ? "image/png" : comeca(dados, JPEG) ? "image/jpeg" : null;
+        String tipo = com.example.demo.util.TipoImagem.detectar(dados, false);
         if (tipo == null) {
             throw new CampoInvalidoException("arquivo", MSG_FORMATO);
         }
@@ -68,7 +66,7 @@ public class LogoClinicaService {
             throw new CampoInvalidoException("arquivo", MSG_TAMANHO);
         }
         LogoClinica logo = mongoTemplate.save(LogoClinica.builder().clinicaId(AuthContextHelper.currentClinicaId()).tipo(tipo)
-                .dados(dados).atualizadoEm(LocalDateTime.now()).build());
+                .dados(dados).atualizadoEm(LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA)).build());
         return new Resumo(logo.getTipo(), dados.length, logo.getAtualizadoEm());
     }
 
@@ -84,15 +82,4 @@ public class LogoClinicaService {
         }
     }
 
-    private static boolean comeca(byte[] dados, byte[] assinatura) {
-        if (dados.length < assinatura.length) {
-            return false;
-        }
-        for (int i = 0; i < assinatura.length; i++) {
-            if (dados[i] != assinatura[i]) {
-                return false;
-            }
-        }
-        return true;
-    }
 }

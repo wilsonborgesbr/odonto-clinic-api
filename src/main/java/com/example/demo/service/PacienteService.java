@@ -90,7 +90,7 @@ public class PacienteService {
         }
 
         Query query = new Query(criteria).with(pageable).collation(ColacaoPtBr.COLLATION);
-        query.fields().include("nomeCompleto", "cpf", "email", "telefoneCelular", "ativo", "createdAt", "fotoUrl",
+        query.fields().include("nomeCompleto", "cpf", "email", "telefoneCelular", "ativo", "createdAt", "fotoUrl", "fotoAtualizadaEm",
                 "responsavelNome", "dataNascimento");
 
         List<Paciente> pacientes = mongoTemplate.find(query, Paciente.class);

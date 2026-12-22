@@ -67,6 +67,10 @@ public class Dentista {
     private Endereco endereco;
 
     private String fotoUrl;
+
+    /** Quando a foto foi enviada (null sem foto); muda só pelas rotas /foto. Serve de versão para o cache da imagem. */
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private java.time.LocalDateTime fotoAtualizadaEm;
     /**
      * Comissão padrão do dentista parceiro, de 0 a 100. Fora de /api/dentistas: quem cuida do cadastro não vê nem muda
      * comissão. Lê-se e muda-se pelas rotas de comissão do relatório.

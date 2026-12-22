@@ -27,7 +27,7 @@ public class LogoClinicaController {
     @GetMapping
     public ResponseEntity<byte[]> buscar() {
         LogoClinica logo = service.buscar();
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(logo.getTipo())).cacheControl(CacheControl.noCache())
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(logo.getTipo())).cacheControl(CacheControl.noCache().cachePrivate())
                 .body(logo.getDados());
     }
 

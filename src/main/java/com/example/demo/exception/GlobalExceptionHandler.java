@@ -64,7 +64,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     public ResponseEntity<ErroPadrao> handleUploadGrande(org.springframework.web.multipart.MaxUploadSizeExceededException ex,
                                                          HttpServletRequest request) {
-        return handleCampoInvalido(new CampoInvalidoException("arquivo", com.example.demo.service.LogoClinicaService.MSG_TAMANHO), request);
+        String mensagem = request.getRequestURI().endsWith("/foto") ? com.example.demo.service.FotoUsuarioService.MSG_TAMANHO
+                : com.example.demo.service.LogoClinicaService.MSG_TAMANHO;
+        return handleCampoInvalido(new CampoInvalidoException("arquivo", mensagem), request);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -17,7 +17,8 @@ public record DentistaListagemDTO(
         Boolean ativo,
         SexoEnum sexo,
         Endereco endereco,
-        String fotoUrl
+        String fotoUrl,
+        java.time.LocalDateTime fotoAtualizadaEm
 ) {
     public DentistaListagemDTO(Dentista dentista) {
         this(
@@ -31,7 +32,8 @@ public record DentistaListagemDTO(
                 dentista.getAtivo(),
                 dentista.getSexo(),
                 dentista.getEndereco(),
-                dentista.getFotoUrl()
+                dentista.getFotoUrl(),
+                dentista.getFotoAtualizadaEm()
         );
     }
 }

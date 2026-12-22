@@ -30,6 +30,7 @@ public class UsuarioDTO {
     private boolean emailConfirmado;
     private LocalDateTime createdAt;
     private UserPreferences preferences;
+    private LocalDateTime fotoAtualizadaEm;
 
     public static UsuarioDTO from(User user) {
         UsuarioDTO dto = new UsuarioDTO();
@@ -45,6 +46,7 @@ public class UsuarioDTO {
         dto.setDentistaId(user.getDentistaId());
         dto.setEmailConfirmado(user.emailEstaConfirmado());
         dto.setCreatedAt(user.getCreatedAt());
+        dto.setFotoAtualizadaEm(user.getFotoAtualizadaEm());
         dto.setPreferences(user.getPreferences() != null
                 ? user.getPreferences()
                 : UserPreferences.builder().build());

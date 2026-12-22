@@ -74,19 +74,22 @@ class PacienteServiceTest {
     }
 
     @Test
-    void buscarResumos_DeveFiltrarPelaClinicaDoUsuarioERetornarApenasIdENome() {
+    void buscarResumos_DeveFiltrarPelaClinicaDoUsuarioERetornarIdNomeCelularEFoto() {
+        java.time.LocalDateTime foto = java.time.LocalDateTime.of(2026, 12, 22, 10, 30);
         Paciente paciente = Paciente.builder()
                 .id("p1")
                 .clinicaId(TEST_CLINICA_ID)
                 .nomeCompleto("Maria Silva")
                 .cpf("529.982.247-25")
+                .telefoneCelular("11987654321")
+                .fotoAtualizadaEm(foto)
                 .build();
         when(pacienteRepository.findByIdInAndClinicaId(any(), eq(TEST_CLINICA_ID)))
                 .thenReturn(List.of(paciente));
 
         List<PacienteResumoDTO> resultado = pacienteService.buscarResumos(List.of("p1", "p-outra-clinica"));
 
-        assertEquals(List.of(new PacienteResumoDTO("p1", "Maria Silva")), resultado);
+        assertEquals(List.of(new PacienteResumoDTO("p1", "Maria Silva", "11987654321", foto)), resultado);
         verify(pacienteRepository).findByIdInAndClinicaId(any(), eq(TEST_CLINICA_ID));
         verifyNoMoreInteractions(pacienteRepository);
     }

@@ -15,7 +15,8 @@ public record FuncionarioListagemDTO(
         Boolean ativo,
         SexoEnum sexo,
         Endereco endereco,
-        String fotoUrl
+        String fotoUrl,
+        java.time.LocalDateTime fotoAtualizadaEm
 ) {
     public FuncionarioListagemDTO(Funcionario funcionario) {
         this(
@@ -28,7 +29,8 @@ public record FuncionarioListagemDTO(
                 funcionario.getAtivo(),
                 funcionario.getSexo(),
                 funcionario.getEndereco(),
-                funcionario.getFotoUrl()
+                funcionario.getFotoUrl(),
+                funcionario.getFotoAtualizadaEm()
         );
     }
 }

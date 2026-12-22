@@ -32,3 +32,6 @@ npm-run-dev.log
 # Backend (Maven / Spring Boot)
 HELP.md
 .mvn/wrapper/maven-wrapper.jar
+
+# Arquivos enviados em desenvolvimento (fotos de pacientes no armazenamento local)
+/dados/
