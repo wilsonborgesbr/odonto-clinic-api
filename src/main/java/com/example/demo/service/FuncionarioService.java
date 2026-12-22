@@ -21,6 +21,9 @@ import java.time.LocalDateTime;
 public class FuncionarioService {
 
     @Autowired
+    private ContaService contaService;
+
+    @Autowired
     private FuncionarioRepository funcionarioRepository;
 
     @Autowired
@@ -115,6 +118,7 @@ public class FuncionarioService {
         f.setUpdatedAt(LocalDateTime.now());
         funcionarioRepository.save(f);
         conexaoGoogleService.desconectarDoFuncionario(clinicaId, id);
+        contaService.atualizarSemVinculoAtivoDoCadastro(clinicaId, "funcionarioId", id);
     }
 
     private static void exigirDono(String acao) {
@@ -131,6 +135,8 @@ public class FuncionarioService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
         f.setAtivo(true);
         f.setUpdatedAt(LocalDateTime.now());
-        return funcionarioRepository.save(f);
+        Funcionario salvo = funcionarioRepository.save(f);
+        contaService.atualizarSemVinculoAtivoDoCadastro(salvo.getClinicaId(), "funcionarioId", salvo.getId());
+        return salvo;
     }
 }

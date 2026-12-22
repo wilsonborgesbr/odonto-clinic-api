@@ -59,7 +59,7 @@ class TokenServiceClaimsTest {
 
         Set<String> claims = new TreeSet<>(jwt.getClaims().keySet());
         assertEquals(new TreeSet<>(Set.of("iss", "sub", "exp", "name", "userId", "clinicaId", "clinicaCodigo", "clinicaNome",
-                "role", "permissoes", "versaoSessao")), claims);
+                "role", "permissoes", "versaoSessao", "contaId")), claims);
         assertFalse(jwt.getToken().isEmpty());
         assertFalse(new String(java.util.Base64.getUrlDecoder().decode(jwt.getPayload())).contains("hash-bcrypt-secreto"));
     }

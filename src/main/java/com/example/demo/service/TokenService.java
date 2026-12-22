@@ -6,7 +6,10 @@ import com.auth0.jwt.exceptions.JWTCreationException;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.example.demo.enums.PermissaoEnum;
+import com.example.demo.model.Conta;
 import com.example.demo.model.User;
+import com.example.demo.repository.ContaRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +26,9 @@ public class TokenService {
     @Value("${api.security.token.secret}")
     private String secret;
 
+    @Autowired
+    private ContaRepository contaRepository;
+
     private static final String ISSUER = "auth-api";
     private static final String ISSUER_TICKET = "auth-api-selecao-clinica";
     static final Duration VALIDADE_TICKET = Duration.ofMinutes(5);
@@ -33,8 +39,11 @@ public class TokenService {
      * - clinicaId, clinicaCodigo (identifica o tenant) e clinicaNome (nome comercial, só para exibição)
      * - role
      * - permissoes (array — o frontend usa direto pra montar sidebar)
+     * - contaId e versaoSessao: com conta única, a versão é a da Conta (trocar a senha derruba todas as clínicas);
+     *   sem contaId (legado), a do próprio vínculo
      */
     public String generateToken(User user, String clinicaCodigo, String clinicaNome) {
+        int versaoSessao = versaoSessaoDe(user);
         try {
             Algorithm algorithm = Algorithm.HMAC256(secret);
             List<String> perms = user.permissoesEfetivas().stream()
@@ -51,7 +60,8 @@ public class TokenService {
                     .withClaim("clinicaNome", clinicaNome)
                     .withClaim("role", user.getRole() != null ? user.getRole().name() : null)
                     .withClaim("permissoes", perms)
-                    .withClaim("versaoSessao", user.versaoSessaoEfetiva())
+                    .withClaim("contaId", user.getContaId())
+                    .withClaim("versaoSessao", versaoSessao)
                     .withExpiresAt(genExpirationDate())
                     .sign(algorithm);
         } catch (JWTCreationException exception) {
@@ -70,7 +80,7 @@ public class TokenService {
     /** Ticket que guarda também a versão de sessão de cada conta: trocar a senha antes de escolher invalida a escolha. */
     public String generateTicketSelecaoClinicaDe(List<User> usuarios) {
         return gerarTicket(usuarios.stream().map(User::getId).toList(),
-                usuarios.stream().map(User::versaoSessaoEfetiva).toList());
+                usuarios.stream().map(this::versaoSessaoDe).toList());
     }
 
     /** Versão de sessão de cada conta do ticket (ticket sem versões: 0); lança {@link JWTVerificationException} se inválido. */
@@ -122,6 +132,14 @@ public class TokenService {
     public DecodedJWT decode(String token) {
         Algorithm algorithm = Algorithm.HMAC256(secret);
         return JWT.require(algorithm).withIssuer(ISSUER).build().verify(token);
+    }
+
+    /** Versão de sessão que vale para o vínculo: a da Conta quando houver contaId (Conta inexistente: -1, nunca aceita). */
+    public int versaoSessaoDe(User user) {
+        if (user.getContaId() == null) {
+            return user.versaoSessaoEfetiva();
+        }
+        return contaRepository.findById(user.getContaId()).map(Conta::versaoSessaoEfetiva).orElse(-1);
     }
 
     private Instant genExpirationDate() {

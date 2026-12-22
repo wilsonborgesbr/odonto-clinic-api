@@ -134,6 +134,7 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
         for (Class<?> tipo : List.of(User.class, Clinica.class, Dentista.class, Funcionario.class, Paciente.class, Convenio.class)) {
             resolver.resolveIndexFor(tipo).forEach(i -> mongo.indexOps(tipo).createIndex(i));
         }
+        new com.example.demo.config.ContaIndices(mongo).criar();
         assertTrue(unicos(User.class).contains("email_clinica_unique"));
         assertTrue(unicos(Dentista.class).containsAll(List.of("clinica_cpf_unique", "clinica_cro_unique")));
         for (String chave : List.of("login:email:" + EMAIL, "login:ip:127.0.0.1", "validar-codigo:email:" + EMAIL, "validar-codigo:ip:127.0.0.1",
@@ -158,38 +159,96 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
         return mongo.indexOps(tipo).getIndexInfo().stream().filter(IndexInfo::isUnique).map(IndexInfo::getName).toList();
     }
 
+    private com.example.demo.model.Conta conta() {
+        return mongo.findOne(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("email").is(EMAIL)), com.example.demo.model.Conta.class);
+    }
+
+    /** Conta única (docs/contrato-conta-unica.md): a mesma pessoa abre a própria clínica com a conta que já tem. */
     @ParameterizedTest
     @ValueSource(strings = {"cadastro inativado", "usuário inativado", "ainda ativa na clínica A"})
-    void abreAPropriaClinicaComOsMesmosDados(String situacao) throws Exception {
+    void abreAPropriaClinicaComAMesmaConta(String situacao) throws Exception {
         switch (situacao) {
             case "cadastro inativado" -> ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
             case "usuário inativado" -> ok(204, chamar(HttpMethod.DELETE, "/api/usuarios/" + usuariaA.getId(), donoA, null));
             default -> { }
         }
         boolean aindaNaA = situacao.startsWith("ainda");
+        if (!aindaNaA) {
+            MockHttpServletResponse semAcesso = login(null, "senhaNaA1");
+            assertEquals(403, semAcesso.getStatus(), "senha certa, sem vínculo ativo");
+            assertEquals("Você não tem acesso ativo a nenhuma clínica.", JSON.readTree(semAcesso.getContentAsString()).get("mensagem").asString());
+            assertNotNull(conta().getSemVinculoAtivoDesde());
+            assertEquals(401, login(null, "senhaErrada1").getStatus(), "senha errada continua genérica");
+        }
 
-        JsonNode registro = ok(201, registrar("clinica-b", EMAIL, "senhaNaB1"));
+        JsonNode registro = ok(201, registrar("clinica-b", EMAIL, "senhaNaA1"));
         String donaB = registro.get("token").asString();
         JsonNode eu = ok(200, chamar(HttpMethod.GET, "/api/usuarios/me", donaB, null));
         assertEquals("PROPRIETARIO", eu.get("role").asString());
         assertEquals(EMAIL, eu.get("email").asString());
         assertNotEquals(usuariaA.getId(), eu.get("id").asString());
+        User donaBNoBanco = userRepository.findById(eu.get("id").asString()).orElseThrow();
+        assertEquals(conta().getId(), donaBNoBanco.getContaId(), "a senha da conta prova a posse: já nasce vinculada");
+        assertNull(conta().getSemVinculoAtivoDesde());
 
         // Cadastra a si mesma como dentista e funcionária, com o mesmo CPF, CRO e e-mail.
         ok(201, chamar(HttpMethod.POST, "/api/dentistas", donaB, dadosDentista()));
         ok(201, chamar(HttpMethod.POST, "/api/funcionarios", donaB, dadosFuncionario()));
         ok(201, chamar(HttpMethod.POST, "/api/pacientes", donaB, dadosPaciente()));
 
-        // Entra na B; na A só se ainda trabalhar lá.
-        ok(200, login("clinica-b", "senhaNaB1"));
-        assertEquals(aindaNaA ? 200 : 401, login("clinica-a", "senhaNaA1").getStatus());
-        JsonNode semCodigo = ok(200, login(null, "senhaNaB1"));
-        assertTrue(semCodigo.hasNonNull("token"), "sem código entra direto na B: " + semCodigo);
+        // Uma senha só; o código da clínica é ignorado. Ativa nas duas: escolhe; só na B: entra direto.
+        JsonNode semCodigo = ok(200, login(null, "senhaNaA1"));
+        JsonNode comCodigoDaA = ok(200, login("clinica-a", "senhaNaA1"));
+        if (aindaNaA) {
+            assertEquals("SELECAO_CLINICA", semCodigo.get("status").asString());
+            assertEquals(2, semCodigo.get("clinicas").size());
+            assertEquals("SELECAO_CLINICA", comCodigoDaA.get("status").asString());
+        } else {
+            assertTrue(semCodigo.hasNonNull("token"), "entra direto na B: " + semCodigo);
+            assertTrue(comCodigoDaA.hasNonNull("token"));
+        }
 
         // Isolamento: B não enxerga A.
         assertEquals(404, chamar(HttpMethod.GET, "/api/dentistas/" + dentistaA, donaB, null).getStatus());
         assertEquals(1, ok(200, chamar(HttpMethod.GET, "/api/usuarios", donaB, null)).size());
         assertEquals(404, chamar(HttpMethod.PATCH, "/api/usuarios/" + usuariaA.getId() + "/reativar", donaB, null).getStatus());
+    }
+
+    /**
+     * Senha diferente da conta: nada é criado (nem clínica, nem vínculo), a resposta não traz token e as tentativas contam
+     * no limite do login. Com a senha da conta, a clínica nasce vinculada.
+     */
+    @Test
+    void cadastroComEmailDeContaExistente_SoComASenhaDaConta() throws Exception {
+        long clinicasAntes = mongo.count(new org.springframework.data.mongodb.core.query.Query(), Clinica.class);
+        long vinculosAntes = userRepository.findByEmail(EMAIL).size();
+
+        MockHttpServletResponse errada = registrar("clinica-b", EMAIL, "senhaNaB1");
+        assertEquals(400, errada.getStatus(), errada.getContentAsString());
+        assertEquals("Este e-mail já tem conta no Bokka. Informe a senha da sua conta ou use Esqueci minha senha.",
+                JSON.readTree(errada.getContentAsString()).get("mensagem").get("adminPassword").asString());
+        assertFalse(errada.getContentAsString().contains("token"));
+        assertEquals(clinicasAntes, mongo.count(new org.springframework.data.mongodb.core.query.Query(), Clinica.class), "nenhuma clínica órfã");
+        assertEquals(vinculosAntes, userRepository.findByEmail(EMAIL).size(), "nenhum vínculo órfão");
+
+        // O limite do cadastro (3 por e-mail) é liberado a cada volta para provar que vale o do login (10 erros por e-mail)
+        for (int i = 1; i < 10; i++) {
+            rateLimitService.esquecer("cadastro:email:" + EMAIL);
+            rateLimitService.esquecer("cadastro:ip:127.0.0.1");
+            assertEquals(400, registrar("clinica-b", EMAIL, "chute" + i + "Errado").getStatus());
+        }
+        rateLimitService.esquecer("cadastro:email:" + EMAIL);
+        rateLimitService.esquecer("cadastro:ip:127.0.0.1");
+        assertEquals(429, registrar("clinica-b", EMAIL, "senhaNaA1").getStatus(), "mesmo limite de tentativas do login");
+        assertEquals(429, login(null, "senhaNaA1").getStatus(), "o limite é o mesmo do login");
+
+        for (String chave : List.of("login:email:" + EMAIL, "login:ip:127.0.0.1", "cadastro:ip:127.0.0.1", "cadastro:email:" + EMAIL)) {
+            rateLimitService.esquecer(chave);
+        }
+        String sessaoB = ok(201, registrar("clinica-b", EMAIL, "senhaNaA1")).get("token").asString();
+        assertEquals(conta().getId(), com.auth0.jwt.JWT.decode(sessaoB).getClaim("contaId").asString());
+        assertEquals("SELECAO_CLINICA", ok(200, login(null, "senhaNaA1")).get("status").asString());
     }
 
     @Test
@@ -202,21 +261,24 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
     }
 
     @Test
-    void recuperacaoDeSenhaNaB_NaoMexeNaContaDaA() throws Exception {
-        ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
-        ok(201, registrar("clinica-b", EMAIL, "senhaNaB1"));
-        User donaB = userRepository.findByEmail(EMAIL).stream().filter(u -> !u.getId().equals(usuariaA.getId())).findFirst().orElseThrow();
-        String senhaDaA = userRepository.findById(usuariaA.getId()).orElseThrow().getPassword();
-        String codigo = authTokenService.emitirComCodigo(donaB.getId(), donaB.getClinicaId(), TipoTokenAuthEnum.RESET_SENHA,
+    void recuperacaoDeSenha_ValeParaTodasAsClinicasDaConta() throws Exception {
+        ok(201, registrar("clinica-b", EMAIL, "senhaNaA1"));
+        String sessaoA = ok(200, login(null, "senhaNaA1")).get("ticket").asString();
+        assertNotNull(sessaoA);
+        com.example.demo.model.Conta antes = conta();
+        String codigo = authTokenService.emitirComCodigo("conta:" + antes.getId(), null, TipoTokenAuthEnum.RESET_SENHA,
                 Duration.ofMinutes(5), Duration.ofMinutes(5), "ip").codigo();
 
         JsonNode v = ok(200, chamar(HttpMethod.POST, "/auth/validar-codigo-recuperacao", null, Map.of("email", EMAIL, "codigo", codigo)));
         String ticket = v.properties().stream().map(Map.Entry::getValue).filter(JsonNode::isString)
-                .map(JsonNode::asString).filter(s -> s.length() > 40).findFirst().orElseThrow();
-        ok(200, chamar(HttpMethod.POST, "/auth/redefinir-senha", null, Map.of("token", ticket, "novaSenha", "outraNaB1")));
+                .map(JsonNode::asString).filter(t -> t.length() > 40).findFirst().orElseThrow();
+        ok(200, chamar(HttpMethod.POST, "/auth/redefinir-senha", null, Map.of("token", ticket, "novaSenha", "novaDaConta1")));
 
-        ok(200, login("clinica-b", "outraNaB1"));
-        assertEquals(senhaDaA, userRepository.findById(usuariaA.getId()).orElseThrow().getPassword());
+        assertEquals(antes.versaoSessaoEfetiva() + 1, conta().versaoSessaoEfetiva(), "encerra as sessões de todas as clínicas");
+        assertEquals(401, login(null, "senhaNaA1").getStatus());
+        assertEquals("SELECAO_CLINICA", ok(200, login(null, "novaDaConta1")).get("status").asString(), "a nova senha vale nas duas");
+        assertEquals(401, chamar(HttpMethod.POST, "/auth/login/selecionar-clinica", null,
+                Map.of("ticket", sessaoA, "clinicaId", usuariaA.getClinicaId())).getStatus(), "escolha anterior à troca não vale");
     }
 
     @Test
@@ -245,7 +307,7 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
         ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
         mongo.indexOps(Dentista.class).createIndex(new Index().on("cpf", Sort.Direction.ASC).unique().named("cpf_1"));
 
-        String donaB = ok(201, registrar("clinica-b", EMAIL, "senhaNaB1")).get("token").asString();
+        String donaB = ok(201, registrar("clinica-b", EMAIL, "senhaNaA1")).get("token").asString();
 
         MockHttpServletResponse r = chamar(HttpMethod.POST, "/api/dentistas", donaB, dadosDentista());
         assertEquals(400, r.getStatus(), r.getContentAsString());

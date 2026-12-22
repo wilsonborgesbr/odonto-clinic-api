@@ -381,10 +381,10 @@ class ConviteUsuarioIntegracaoTest {
     // ───────────── conta pendente não entra ─────────────
 
     @Test
-    void login_PendenteRecebeOrientacaoSoComCodigoDaClinica() throws Exception {
+    void login_PendenteSemContaRecebeAMensagemGenericaComOuSemCodigo() throws Exception {
         String email = email();
         convidar(email);
-        erro(401, "Sua conta ainda não foi ativada. Use o link do convite enviado ao seu e-mail.", login(email, "qualquer1", true));
+        erro(401, "Credenciais inválidas.", login(email, "qualquer1", true));
         erro(401, "Credenciais inválidas.", login(email, "qualquer1", false));
         erro(401, "Credenciais inválidas.", login(email(), "qualquer1", true));
     }
@@ -512,11 +512,15 @@ class ConviteUsuarioIntegracaoTest {
         String email = email();
         User u = convidar(email);
         String token = tokenDoConvite(email, 1);
-        erro(400, "A senha deve ser definida pelo próprio usuário pelo link de convite enviado por e-mail.", editar(dono, u, "novaSenha", "senhaDoDono1"));
+        MockHttpServletResponse recusada = editar(dono, u, "novaSenha", "senhaDoDono1");
+        status(400, recusada);
+        assertEquals("A senha só pode ser alterada pelo próprio usuário, em Meu perfil ou em Esqueci minha senha.",
+                JSON.readTree(recusada.getContentAsString()).get("mensagem").get("novaSenha").asString());
         assertNull(recarregar(u.getId()).getPassword());
         status(200, editar(dono, u));
         status(200, ativar(token, "senhaNova1"));
-        status(200, editar(dono, recarregar(u.getId()), "novaSenha", "redefinida1"));
+        status(400, editar(dono, recarregar(u.getId()), "novaSenha", "redefinida1"));
+        status(200, login(u.getEmail(), "senhaNova1", true));
     }
 
     @Test
@@ -532,10 +536,14 @@ class ConviteUsuarioIntegracaoTest {
     }
 
     @Test
-    void editarEmailDeContaAtiva_NaoEnviaConvite() throws Exception {
+    void editarEmailDeContaAtiva_RecusadoSemAlterarNemEnviarConvite() throws Exception {
         User ativa = usuario(RoleEnum.RECEPCIONISTA, null);
         String novo = email();
-        status(200, chamar(HttpMethod.PUT, "/api/usuarios/" + ativa.getId(), dono, dados(novo, RoleEnum.RECEPCIONISTA)));
+        MockHttpServletResponse r = chamar(HttpMethod.PUT, "/api/usuarios/" + ativa.getId(), dono, dados(novo, RoleEnum.RECEPCIONISTA));
+        status(400, r);
+        assertEquals("O e-mail só pode ser alterado pelo próprio usuário, em Meu perfil.",
+                JSON.readTree(r.getContentAsString()).get("mensagem").get("email").asString());
+        assertEquals(ativa.getEmail(), recarregar(ativa.getId()).getEmail());
         verify(emailService, after(300).never()).enviar(eq(novo), any(), any(), any(), any());
     }
 
@@ -609,10 +617,12 @@ class ConviteUsuarioIntegracaoTest {
         String f = funcionario(clinicaId, "F", true);
         User u = convidar(email, "funcionarioId", f);
         status(200, ativar(tokenDoConvite(email, 1), "senhaNova1"));
+        u = recarregar(u.getId());
+        assertNotNull(u.getContaId(), "o aceite cria a conta e vincula");
         status(200, chamar(HttpMethod.GET, "/api/usuarios/me", u, null));
         status(204, chamar(HttpMethod.DELETE, "/api/funcionarios/" + f, dono, null));
         status(403, chamar(HttpMethod.GET, "/api/usuarios/me", u, null));
-        status(401, login(email, "senhaNova1", true));
+        erro(403, "Você não tem acesso ativo a nenhuma clínica.", login(email, "senhaNova1", true));
         status(200, chamar(HttpMethod.PATCH, "/api/funcionarios/" + f + "/reativar", dono, null));
         status(200, login(email, "senhaNova1", true));
     }

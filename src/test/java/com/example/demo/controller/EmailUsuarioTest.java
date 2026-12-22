@@ -55,6 +55,12 @@ class EmailUsuarioTest {
     @Mock
     private com.example.demo.service.RateLimitService rateLimitService;
 
+    @Mock
+    private com.example.demo.repository.ContaRepository contaRepository;
+
+    @Mock
+    private com.example.demo.service.ContaService contaService;
+
     @InjectMocks
     private UsuarioController usuarioController;
     @InjectMocks
@@ -127,6 +133,11 @@ class EmailUsuarioTest {
             return c;
         });
         when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        when(contaRepository.save(any(com.example.demo.model.Conta.class))).thenAnswer(i -> {
+            com.example.demo.model.Conta c = i.getArgument(0);
+            c.setId("conta9");
+            return c;
+        });
         when(tokenService.generateToken(any(User.class), any(), any())).thenReturn("jwt");
         RegisterClinicaRequestDTO dto = new RegisterClinicaRequestDTO();
         dto.setClinicaCodigo("nova-clinica");

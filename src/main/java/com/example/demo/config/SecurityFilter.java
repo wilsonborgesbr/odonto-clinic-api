@@ -2,7 +2,6 @@ package com.example.demo.config;
 
 import com.example.demo.repository.ClinicaRepository;
 import com.example.demo.service.AcessoUsuarioService;
-import com.example.demo.service.UserLookupService;
 import com.example.demo.service.TokenService;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
@@ -29,7 +28,7 @@ public class SecurityFilter extends OncePerRequestFilter {
     private TokenService tokenService;
 
     @Autowired
-    private UserLookupService userLookupService;
+    private com.example.demo.repository.UserRepository userRepository;
 
     @Autowired
     private ClinicaRepository clinicaRepository;
@@ -54,19 +53,22 @@ public class SecurityFilter extends OncePerRequestFilter {
         if (token != null && !token.isBlank()) {
             try {
                 DecodedJWT decoded = tokenService.decode(token);
-                String email = decoded.getSubject();
                 String clinicaId = decoded.getClaim("clinicaId").asString();
                 String userId = decoded.getClaim("userId").asString();
+                String contaId = decoded.getClaim("contaId").asString();
                 // Token antigo sem a claim vale 0; trocar a senha sobe a versão e derruba as outras sessões
                 Integer claimVersao = decoded.getClaim("versaoSessao").asInt();
                 int versao = claimVersao == null ? 0 : claimVersao;
 
-                if (email != null && clinicaId != null && userId != null) {
-                    userLookupService.buscarPorEmail(email, clinicaId)
-                            // O e-mail de um usuário removido pode ser reaproveitado: o token vale só para a conta de origem
-                            .filter(user -> userId.equals(user.getId()))
+                if (clinicaId != null && userId != null) {
+                    // Pelo id do vínculo e pela clínica, nunca pelo e-mail do token: o e-mail da conta pode mudar
+                    userRepository.findById(userId)
+                            .filter(user -> clinicaId.equals(user.getClinicaId()))
                             .filter(user -> {
-                                boolean vale = user.versaoSessaoEfetiva() == versao;
+                                // Vínculo e token precisam concordar sobre a conta: vincular (migração ou confirmação) exige
+                                // novo login. Com conta única a versão é a da Conta: trocar a senha encerra todas as clínicas.
+                                boolean vale = java.util.Objects.equals(contaId, user.getContaId())
+                                        && tokenService.versaoSessaoDe(user) == versao;
                                 if (!vale) {
                                     request.setAttribute(SESSAO_ENCERRADA, Boolean.TRUE);
                                 }

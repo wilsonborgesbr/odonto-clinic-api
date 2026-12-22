@@ -56,6 +56,12 @@ class ConfirmacaoEmailServiceTest {
     @Spy
     private RateLimitService rateLimitService = new RateLimitService();
 
+    @Mock
+    private com.example.demo.repository.ContaRepository contaRepository;
+
+    @Mock
+    private com.example.demo.service.ContaService contaService;
+
     @InjectMocks
     private ConfirmacaoEmailService service;
 

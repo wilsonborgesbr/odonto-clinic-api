@@ -7,7 +7,8 @@ public record SelecaoClinicaDTO(String status, String ticket, List<ClinicaOpcao>
 
     public static final String STATUS = "SELECAO_CLINICA";
 
-    public record ClinicaOpcao(String id, String codigo, String nome) {}
+    /** {@code logotipoAtualizadoEm} nulo quando a clínica não tem logotipo (docs/contrato-conta-unica.md). */
+    public record ClinicaOpcao(String id, String codigo, String nome, java.time.LocalDateTime logotipoAtualizadoEm) {}
 
     public static SelecaoClinicaDTO de(String ticket, List<ClinicaOpcao> clinicas) {
         return new SelecaoClinicaDTO(STATUS, ticket, clinicas);

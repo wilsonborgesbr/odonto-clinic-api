@@ -38,8 +38,20 @@ public class FotoUsuarioService {
 
     /** Foto de um usuário da clínica do logado (o próprio ou outro); outra clínica ou sem foto: 404. */
     public FotoUsuario buscar(String userId) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        com.example.demo.model.User alvo = userId == null ? null : mongoTemplate.findOne(Query.query(Criteria.where("_id").is(userId)
+                .and("clinicaId").is(clinicaId)), com.example.demo.model.User.class);
+        if (alvo != null && alvo.getContaId() != null) {
+            // Conta única: a foto é da conta, a mesma em todas as clínicas
+            com.example.demo.model.FotoConta daConta = mongoTemplate.findById(alvo.getContaId(), com.example.demo.model.FotoConta.class);
+            if (daConta == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_NAO_CADASTRADA);
+            }
+            return FotoUsuario.builder().userId(userId).clinicaId(clinicaId).tipo(daConta.getTipo()).dados(daConta.getDados())
+                    .atualizadoEm(daConta.getAtualizadoEm()).build();
+        }
         FotoUsuario foto = userId == null ? null : mongoTemplate.findOne(Query.query(Criteria.where("_id").is(userId)
-                .and("clinicaId").is(AuthContextHelper.currentClinicaId())), FotoUsuario.class);
+                .and("clinicaId").is(clinicaId)), FotoUsuario.class);
         if (foto == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_NAO_CADASTRADA);
         }
@@ -79,6 +91,13 @@ public class FotoUsuarioService {
         String userId = AuthContextHelper.currentUser().getId();
         String clinicaId = AuthContextHelper.currentClinicaId();
         LocalDateTime agora = LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        String contaId = AuthContextHelper.currentUser().getContaId();
+        if (contaId != null) {
+            mongoTemplate.save(com.example.demo.model.FotoConta.builder().contaId(contaId).tipo(imagem.tipo()).dados(imagem.dados())
+                    .atualizadoEm(agora).build());
+            marcarConta(contaId, agora);
+            return new Resumo(imagem.tipo(), imagem.dados().length, agora);
+        }
         mongoTemplate.save(FotoUsuario.builder().userId(userId).clinicaId(clinicaId).tipo(imagem.tipo()).dados(imagem.dados())
                 .atualizadoEm(agora).build());
         marcar(userId, clinicaId, agora);
@@ -91,7 +110,21 @@ public class FotoUsuarioService {
                 : new Update().set("fotoAtualizadaEm", atualizadaEm), com.example.demo.model.User.class);
     }
 
+    /** Foto da conta: grava a data na Conta e em todos os vínculos dela (o campo fotoAtualizadaEm das listagens). */
+    private void marcarConta(String contaId, LocalDateTime atualizadaEm) {
+        mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(contaId)), atualizadaEm == null
+                ? new Update().unset("fotoAtualizadaEm") : new Update().set("fotoAtualizadaEm", atualizadaEm), com.example.demo.model.Conta.class);
+        mongoTemplate.updateMulti(Query.query(Criteria.where("contaId").is(contaId)), atualizadaEm == null
+                ? new Update().unset("fotoAtualizadaEm") : new Update().set("fotoAtualizadaEm", atualizadaEm), com.example.demo.model.User.class);
+    }
+
     public void removerDoLogado() {
+        String contaId = AuthContextHelper.currentUser().getContaId();
+        if (contaId != null) {
+            mongoTemplate.remove(Query.query(Criteria.where("_id").is(contaId)), com.example.demo.model.FotoConta.class);
+            marcarConta(contaId, null);
+            return;
+        }
         String userId = AuthContextHelper.currentUser().getId();
         String clinicaId = AuthContextHelper.currentClinicaId();
         mongoTemplate.remove(Query.query(Criteria.where("_id").is(userId).and("clinicaId").is(clinicaId)), FotoUsuario.class);

@@ -256,14 +256,15 @@ class AuthFluxosIntegracaoTest {
         assertEquals(200, pedido.getResponse().getStatus());
         String html = htmlDoEmail(email, 2);
         assertEquals("Redefinir sua senha no Bokka", assuntoDoEmail(email, 2));
-        assertTrue(html.contains("c=" + codigo));
+        assertFalse(html.contains("c=" + codigo), "conta única: o link não leva mais o código da clínica");
+        assertTrue(html.contains("vale para todas as suas clínicas"));
         String token = tokenDoLink(html, "redefinir-senha");
 
         JsonNode validacao = corpo(postJson("/auth/validar-token", "{\"token\":\"" + token + "\",\"tipo\":\"RESET_SENHA\"}", "10.20.0.1", null));
         assertTrue(validacao.get("valido").asBoolean());
         assertEquals("Dono " + codigo, validacao.get("nomeUsuario").asString());
-        assertEquals("Clínica " + codigo, validacao.get("clinicaNome").asString());
-        assertEquals(codigo, validacao.get("clinicaCodigo").asString());
+        assertTrue(validacao.get("clinicaNome").isNull(), "a senha é da conta, não de uma clínica");
+        assertTrue(validacao.get("clinicaCodigo").isNull());
 
         MvcResult fraca = postJson("/auth/redefinir-senha", "{\"token\":\"" + token + "\",\"novaSenha\":\"123\"}", "10.20.0.1", null);
         assertEquals(400, fraca.getResponse().getStatus());
@@ -273,7 +274,8 @@ class AuthFluxosIntegracaoTest {
         assertEquals(200, ok.getResponse().getStatus(), "senha fraca não pode ter queimado o token");
         String alerta = htmlDoEmail(email, 3);
         assertEquals("Sua senha foi alterada - Bokka", assuntoDoEmail(email, 3));
-        assertTrue(alerta.contains("https://bokka.com.br/recuperar-senha?c=" + codigo));
+        assertTrue(alerta.contains("https://bokka.com.br/recuperar-senha"));
+        assertFalse(alerta.contains("?c="));
         assertFalse(alerta.contains("NovaSenha#77"));
 
         MvcResult reuso = postJson("/auth/redefinir-senha", "{\"token\":\"" + token + "\",\"novaSenha\":\"OutraSenha#88\"}", "10.20.0.1", null);
@@ -340,7 +342,7 @@ class AuthFluxosIntegracaoTest {
     // ───────────── login com e sem código ─────────────
 
     @Test
-    void login_ComCodigoContinuaIdenticoEDevolveEmailConfirmado() throws Exception {
+    void login_CodigoDaClinicaEIgnoradoEDevolveEmailConfirmado() throws Exception {
         String id = unico();
         String codigo = "lc-" + id;
         String email = "lc-" + id + "@teste.com";
@@ -356,8 +358,7 @@ class AuthFluxosIntegracaoTest {
         assertEquals(401, erradaSenha.getResponse().getStatus());
         assertEquals("Credenciais inválidas.", corpo(erradaSenha).get("mensagem").asString());
         MvcResult clinicaFalsa = postJson("/auth/login", loginBody("nao-existe-" + id, email, SENHA), "10.30.0.4", null);
-        assertEquals(401, clinicaFalsa.getResponse().getStatus());
-        assertEquals("Clínica não encontrada.", corpo(clinicaFalsa).get("mensagem").asString());
+        assertEquals(200, clinicaFalsa.getResponse().getStatus(), "o código não existe mais no login: é ignorado");
     }
 
     @Test

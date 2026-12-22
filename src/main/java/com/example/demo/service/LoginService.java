@@ -7,8 +7,10 @@ import com.example.demo.dto.LoginResponse;
 import com.example.demo.dto.SelecaoClinicaDTO;
 import com.example.demo.dto.SelecaoClinicaDTO.ClinicaOpcao;
 import com.example.demo.model.Clinica;
+import com.example.demo.model.Conta;
 import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
+import com.example.demo.repository.ContaRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.util.FormatadorTexto;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,10 +37,9 @@ public class LoginService {
     static final Duration JANELA = Duration.ofMinutes(15);
 
     static final String MSG_CREDENCIAIS = "Credenciais inválidas.";
-    static final String MSG_CONVITE_PENDENTE =
-            "Sua conta ainda não foi ativada. Use o link do convite enviado ao seu e-mail.";
     static final String MSG_LIMITE = "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
     static final String MSG_TICKET = "Ticket inválido ou expirado. Faça login novamente.";
+    public static final String MSG_SEM_CLINICA = "Você não tem acesso ativo a nenhuma clínica.";
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     /** Hash descartável para gastar o mesmo tempo de BCrypt quando o e-mail não existe. */
@@ -62,44 +63,54 @@ public class LoginService {
     @Autowired
     private RateLimitService rateLimitService;
 
+    @Autowired
+    private ContaRepository contaRepository;
+
+    @Autowired
+    private ContaService contaService;
+
     public LoginResponse login(LoginRequestDTO data, String ip) {
         String email = FormatadorTexto.email(data.getEmail());
         String chaveIp = "login:ip:" + ip;
         String chaveEmail = "login:email:" + email;
         verificarLimite(chaveEmail, chaveIp);
 
-        String codigo = data.getClinicaCodigo() == null ? "" : data.getClinicaCodigo().trim();
-        LoginResponse resposta = codigo.isEmpty()
-                ? loginSemCodigo(data, email, chaveEmail, chaveIp)
-                : loginComCodigo(data, codigo, chaveEmail, chaveIp);
+        // O código da clínica não existe mais no login: se vier (frontend antigo), é ignorado
+        Conta conta = email == null ? null : contaRepository.findByEmail(email).orElse(null);
+        LoginResponse resposta = conta != null
+                ? loginPorConta(data, conta, chaveEmail, chaveIp)
+                : loginSemCodigo(data, email, chaveEmail, chaveIp);
         rateLimitService.esquecer(chaveEmail);
         return resposta;
     }
 
-    /** Fluxo original: (código da clínica + e-mail + senha). */
-    private LoginResponse loginComCodigo(LoginRequestDTO data, String codigo, String chaveEmail, String chaveIp) {
-        Clinica clinica = clinicaRepository.findByCodigo(codigo.toLowerCase())
-                .filter(c -> Boolean.TRUE.equals(c.getAtivo()))
-                .orElse(null);
-        if (clinica == null) {
-            encoder.matches(data.getPassword(), hashFalso);
-            throw falhar(chaveEmail, chaveIp, "Clínica não encontrada.");
-        }
-
-        User conta = userLookupService.buscarPorEmail(data.getEmail(), clinica.getId()).orElse(null);
-        if (conta != null && acessoUsuarioService.podeAtivar(conta)) {
-            encoder.matches(data.getPassword(), hashFalso);
-            throw falhar(chaveEmail, chaveIp, MSG_CONVITE_PENDENTE);
-        }
-        User user = conta != null && acessoUsuarioService.podeEntrar(conta) ? conta : null;
-        if (user == null) {
+    /**
+     * Conta única: a senha é conferida na Conta e só depois se olha os vínculos. Senha errada e conta bloqueada pela
+     * migração respondem igual ao e-mail inexistente. Sem vínculo ativo, a resposta é clara (a senha já provou a posse).
+     */
+    private LoginResponse loginPorConta(LoginRequestDTO data, Conta conta, String chaveEmail, String chaveIp) {
+        if (!conta.aceitaLoginPorSenha()) {
             encoder.matches(data.getPassword(), hashFalso);
             throw falhar(chaveEmail, chaveIp, MSG_CREDENCIAIS);
         }
-        if (!senhaConfere(data.getPassword(), user)) {
+        if (!encoder.matches(data.getPassword(), conta.getPassword())) {
             throw falhar(chaveEmail, chaveIp, MSG_CREDENCIAIS);
         }
-        return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
+        List<User> vinculos = contaService.vinculosAtivos(conta.getId());
+        if (vinculos.isEmpty()) {
+            // Mesmo com convite pendente: a resposta não conta se há convite (ele chega pelo link do e-mail)
+            rateLimitService.esquecer(chaveEmail);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MSG_SEM_CLINICA);
+        }
+        Map<String, Clinica> clinicas = clinicaRepository.findAllById(vinculos.stream().map(User::getClinicaId).toList())
+                .stream().collect(Collectors.toMap(Clinica::getId, Function.identity()));
+        if (vinculos.size() == 1) {
+            User user = vinculos.get(0);
+            Clinica clinica = clinicas.get(user.getClinicaId());
+            return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
+        }
+        return SelecaoClinicaDTO.de(tokenService.generateTicketSelecaoClinicaDe(vinculos),
+                contaService.opcoes(vinculos.stream().map(u -> clinicas.get(u.getClinicaId())).toList()));
     }
 
     /**
@@ -144,11 +155,7 @@ public class LoginService {
             return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
         }
 
-        List<ClinicaOpcao> opcoes = casaram.stream()
-                .map(u -> clinicasAtivas.get(u.getClinicaId()))
-                .map(c -> new ClinicaOpcao(c.getId(), c.getCodigo(), c.getNome()))
-                .sorted(Comparator.comparing(ClinicaOpcao::nome, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+        List<ClinicaOpcao> opcoes = contaService.opcoes(casaram.stream().map(u -> clinicasAtivas.get(u.getClinicaId())).toList());
         String ticket = tokenService.generateTicketSelecaoClinicaDe(casaram);
         return SelecaoClinicaDTO.de(ticket, opcoes);
     }
@@ -170,7 +177,7 @@ public class LoginService {
         User user = userRepository.findAllById(new ArrayList<>(versoes.keySet())).stream()
                 .filter(u -> clinicaId.equals(u.getClinicaId()))
                 // Senha trocada depois do ticket: a escolha não vale mais
-                .filter(u -> versoes.get(u.getId()) == u.versaoSessaoEfetiva())
+                .filter(u -> versoes.get(u.getId()) == tokenService.versaoSessaoDe(u))
                 .filter(acessoUsuarioService::podeEntrar)
                 .findFirst()
                 .orElse(null);
@@ -184,8 +191,54 @@ public class LoginService {
         return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
     }
 
+    static final String MSG_CLINICA_NAO_ENCONTRADA = "Clínica não encontrada.";
+
+    /** Troca de clínica sem pedir senha: só entre vínculos ativos da mesma conta (o SecurityFilter já conferiu a sessão). */
+    public AuthResponseDTO trocarClinica(String clinicaId) {
+        User logado = com.example.demo.security.AuthContextHelper.currentUser();
+        User destino = contaService.vinculoAtivo(logado.getContaId(), clinicaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_CLINICA_NAO_ENCONTRADA));
+        Clinica clinica = clinicaRepository.findById(destino.getClinicaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_CLINICA_NAO_ENCONTRADA));
+        return AuthResponseDTO.de(tokenService.generateToken(destino, clinica.getCodigo(), clinica.getNome()), destino);
+    }
+
+    /** O ticket da tela de escolha ainda vale e inclui um vínculo ativo nesta clínica (para mostrar o logotipo). */
+    public boolean ticketIncluiClinica(String ticket, String clinicaId) {
+        java.util.Map<String, Integer> versoes;
+        try {
+            versoes = tokenService.validarTicketComVersoes(ticket);
+        } catch (JWTVerificationException e) {
+            return false;
+        }
+        return userRepository.findAllById(new ArrayList<>(versoes.keySet())).stream()
+                .filter(u -> clinicaId.equals(u.getClinicaId()))
+                .filter(u -> versoes.get(u.getId()) == tokenService.versaoSessaoDe(u))
+                .filter(acessoUsuarioService::podeEntrar)
+                .anyMatch(u -> clinicaRepository.existsByIdAndAtivoTrue(clinicaId));
+    }
+
     private boolean senhaConfere(String senha, User user) {
         return user.getPassword() != null && encoder.matches(senha, user.getPassword());
+    }
+
+    /**
+     * Confere a senha da Conta fora do login (cadastro de clínica com e-mail que já tem conta), com o mesmo limite de
+     * tentativas por e-mail e por IP do login. Senha errada ou conta bloqueada: erro no campo indicado.
+     */
+    public void conferirSenhaDaConta(Conta conta, String senha, String ip, String campo, String mensagem) {
+        String chaveEmail = "login:email:" + conta.getEmail();
+        String chaveIp = "login:ip:" + ip;
+        verificarLimite(chaveEmail, chaveIp);
+        boolean confere = conta.aceitaLoginPorSenha() && senha != null && encoder.matches(senha, conta.getPassword());
+        if (!conta.aceitaLoginPorSenha()) {
+            encoder.matches(senha == null ? "" : senha, hashFalso);
+        }
+        if (!confere) {
+            falhar(chaveEmail, chaveIp, mensagem);
+            throw new com.example.demo.exception.CampoInvalidoException(campo, mensagem);
+        }
+        rateLimitService.esquecer(chaveEmail);
     }
 
     private void verificarLimite(String chaveEmail, String chaveIp) {

@@ -13,8 +13,10 @@ import com.example.demo.email.EmailTemplateService;
 import com.example.demo.enums.TipoTokenAuthEnum;
 import com.example.demo.model.AuthToken;
 import com.example.demo.model.Clinica;
+import com.example.demo.model.Conta;
 import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
+import com.example.demo.repository.ContaRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.util.FormatadorTexto;
 import com.example.demo.util.LimiteSenha;
@@ -52,6 +54,7 @@ public class RecuperacaoSenhaService {
     static final String MSG_LIMITE_CODIGO = "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
     static final String ASSUNTO_RESET = "Redefinir sua senha no Bokka";
     static final String ASSUNTO_ALERTA = "Sua senha foi alterada - Bokka";
+    static final String ASSUNTO_EMAIL_ALTERADO = "O e-mail da sua conta foi alterado - Bokka";
     static final int MAX_PEDIDOS_POR_EMAIL = 3;
     static final int MAX_PEDIDOS_POR_IP = 10;
     static final Duration JANELA = Duration.ofMinutes(15);
@@ -94,6 +97,12 @@ public class RecuperacaoSenhaService {
     @Autowired
     private TokenService tokenService;
 
+    @Autowired
+    private ContaRepository contaRepository;
+
+    /** Tokens de senha da conta única guardam "conta:<contaId>" no lugar do userId (nunca colide com um ObjectId). */
+    static final String PREFIXO_CONTA = "conta:";
+
     /** Piso de tempo da validação do código: toda resposta (certa ou errada) leva pelo menos isto. */
     @Value("${recuperacao.codigo.tempo-minimo-ms:250}")
     private long tempoMinimoValidacaoMs = 250;
@@ -110,7 +119,13 @@ public class RecuperacaoSenhaService {
             return new MensagemDTO(MSG_NEUTRA);
         }
 
-        for (Alvo alvo : localizarContas(email, dto.getClinicaCodigo())) {
+        // O código da clínica deixou de existir: se vier de um link ou tela antiga, é ignorado
+        Optional<Conta> conta = contaDoEmail(email);
+        if (conta.isPresent()) {
+            enviarResetConta(conta.get(), ip);
+            return new MensagemDTO(MSG_NEUTRA);
+        }
+        for (Alvo alvo : localizarContas(email, null)) {
             enviarReset(alvo, ip);
         }
         return new MensagemDTO(MSG_NEUTRA);
@@ -131,7 +146,15 @@ public class RecuperacaoSenhaService {
 
         long inicio = System.nanoTime();
         try {
-            List<Alvo> alvos = localizarContas(email, dto.getClinicaCodigo());
+            Optional<Conta> conta = contaDoEmail(email);
+            if (conta.isPresent()) {
+                String chave = PREFIXO_CONTA + conta.get().getId();
+                AuthToken consumido = authTokenService.consumirPorCodigo(chave, TipoTokenAuthEnum.RESET_SENHA, dto.getCodigo())
+                        .orElseThrow(this::codigoInvalido);
+                var ticket = authTokenService.emitir(chave, consumido.getClinicaId(), TipoTokenAuthEnum.RESET_SENHA, VALIDADE_TICKET, ip);
+                return new ValidarCodigoResponseDTO(true, ticket.token(), nomeDaConta(conta.get()), null, null);
+            }
+            List<Alvo> alvos = localizarContas(email, null);
             if (alvos.size() != 1) {
                 authTokenService.simularConferencia(dto.getCodigo());
                 throw codigoInvalido();
@@ -163,13 +186,20 @@ public class RecuperacaoSenhaService {
     public ValidarTokenResponseDTO validarToken(ValidarTokenRequestDTO dto) {
         TipoTokenAuthEnum tipo = parseTipo(dto.getTipo());
         AuthToken token = authTokenService.validar(dto.getToken(), tipo);
+        if (tipo == TipoTokenAuthEnum.RESET_SENHA && token.getUserId().startsWith(PREFIXO_CONTA)) {
+            Conta conta = contaRepository.findById(token.getUserId().substring(PREFIXO_CONTA.length())).orElseThrow(this::invalido);
+            return new ValidarTokenResponseDTO(true, nomeDaConta(conta), null, null, null);
+        }
         boolean convite = tipo == TipoTokenAuthEnum.ATIVACAO_CONTA;
         User user = userRepository.findById(token.getUserId())
                 .filter(convite ? acessoUsuarioService::podeAtivar : acessoUsuarioService::podeEntrar)
                 .orElseThrow(this::invalido);
         Clinica clinica = clinicaAtiva(user);
+        Boolean contaExistente = convite
+                ? contaDoEmail(FormatadorTexto.email(user.getEmail())).filter(Conta::aceitaLoginPorSenha).isPresent()
+                : null;
         return new ValidarTokenResponseDTO(true, user.getName(), clinica.getNome(), clinica.getCodigo(),
-                convite ? nomeConvidante(token, user) : null);
+                convite ? nomeConvidante(token, user) : null, contaExistente);
     }
 
     static final int MIN_SENHA = 6;
@@ -189,20 +219,10 @@ public class RecuperacaoSenhaService {
     public com.example.demo.dto.ClinicaDTOs.SenhaAlterada alterarDoLogado(com.example.demo.dto.ClinicaDTOs.AlterarSenha dto) {
         User logado = com.example.demo.security.AuthContextHelper.currentUser();
         User user = userRepository.findById(logado.getId()).orElseThrow(this::invalido);
-        String chave = "senha-atual:user:" + user.getId();
-        if (rateLimitService.atingiuLimite(chave, MAX_ERROS_SENHA_ATUAL, JANELA_SENHA_ATUAL)) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_SENHA);
-        }
+        Conta conta = user.getContaId() == null ? null : contaRepository.findById(user.getContaId()).orElseThrow(this::invalido);
         String atual = dto == null ? null : dto.senhaAtual();
         String nova = dto == null ? null : dto.novaSenha();
-        if (atual == null || atual.isEmpty()) {
-            throw new CampoInvalidoException("senhaAtual", MSG_SENHA_ATUAL);
-        }
-        if (user.getPassword() == null || !encoder.matches(atual, user.getPassword())) {
-            rateLimitService.registrar(chave, JANELA_SENHA_ATUAL);
-            throw new CampoInvalidoException("senhaAtual", MSG_SENHA_INCORRETA);
-        }
-        rateLimitService.esquecer(chave);
+        conferirSenhaAtual(user, atual);
         if (nova == null || nova.length() < MIN_SENHA || nova.length() > LimiteSenha.MAX_BYTES) {
             throw new CampoInvalidoException("novaSenha", MSG_TAMANHO_SENHA);
         }
@@ -212,6 +232,25 @@ public class RecuperacaoSenhaService {
         }
         if (!nova.equals(dto.confirmacao())) {
             throw new CampoInvalidoException("confirmacao", MSG_CONFIRMACAO);
+        }
+        if (conta != null) {
+            // Conta única: a nova senha vale em todas as clínicas e encerra as sessões de todas elas
+            String hash = encoder.encode(nova);
+            mongoTemplate.updateFirst(
+                    org.springframework.data.mongodb.core.query.Query.query(
+                            org.springframework.data.mongodb.core.query.Criteria.where("id").is(conta.getId())),
+                    new org.springframework.data.mongodb.core.query.Update()
+                            .set("password", hash)
+                            .unset("senhaBloqueada")
+                            .set("updatedAt", LocalDateTime.now())
+                            .inc("versaoSessao", 1),
+                    Conta.class);
+            Conta.espelharSenha(mongoTemplate, conta.getId(), hash);
+            authTokenService.invalidarPendentes(PREFIXO_CONTA + conta.getId(), TipoTokenAuthEnum.RESET_SENHA);
+            Clinica clinica = clinicaAtiva(user);
+            enviarAlertaConta(conta, nomeDaConta(conta));
+            return new com.example.demo.dto.ClinicaDTOs.SenhaAlterada("Senha alterada com sucesso.",
+                    tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()));
         }
         // Só a senha e a data: não regrava o usuário inteiro lido no começo
         mongoTemplate.updateFirst(
@@ -231,9 +270,57 @@ public class RecuperacaoSenhaService {
                 tokenService.generateToken(atualizado, clinica.getCodigo(), clinica.getNome()));
     }
 
+    /**
+     * Confere a senha atual do logado (da Conta, ou do vínculo no modelo anterior), com limite de erros por conta. Usada
+     * para trocar a senha e o e-mail em Meu perfil.
+     */
+    public void conferirSenhaAtual(User user, String atual) {
+        Conta conta = user.getContaId() == null ? null : contaRepository.findById(user.getContaId()).orElseThrow(this::invalido);
+        String chave = conta != null ? "senha-atual:conta:" + conta.getId() : "senha-atual:user:" + user.getId();
+        String hashAtual = conta != null ? conta.getPassword() : userRepository.findById(user.getId()).map(User::getPassword).orElse(null);
+        if (rateLimitService.atingiuLimite(chave, MAX_ERROS_SENHA_ATUAL, JANELA_SENHA_ATUAL)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_SENHA);
+        }
+        if (atual == null || atual.isEmpty()) {
+            throw new CampoInvalidoException("senhaAtual", MSG_SENHA_ATUAL);
+        }
+        if (hashAtual == null || !encoder.matches(atual, hashAtual)) {
+            rateLimitService.registrar(chave, JANELA_SENHA_ATUAL);
+            throw new CampoInvalidoException("senhaAtual", MSG_SENHA_INCORRETA);
+        }
+        rateLimitService.esquecer(chave);
+    }
+
+    /** Avisa o endereço antigo de que o e-mail da conta mudou; o novo aparece mascarado. */
+    public void enviarAlertaEmailAlterado(String emailAntigo, String nome, String emailNovo) {
+        String dataHora = DATA_HORA.format(java.time.ZonedDateTime.now(FusoBrasil.ZONA));
+        String novoMascarado = mascarar(emailNovo);
+        dispatcher.executar("email-alterado-alerta", () -> {
+            Map<String, String> variaveis = Map.of(
+                    "nome", nome == null ? "" : nome,
+                    "emailNovo", novoMascarado,
+                    "dataHora", dataHora);
+            emailService.enviar(emailAntigo, ASSUNTO_EMAIL_ALTERADO,
+                    templateService.renderizar("email-alterado", variaveis),
+                    templateService.renderizarTexto("email-alterado", variaveis),
+                    "email-alterado");
+        });
+    }
+
+    static String mascarar(String email) {
+        if (email == null || !email.contains("@")) {
+            return "";
+        }
+        String[] partes = email.split("@", 2);
+        return (partes[0].isEmpty() ? "" : partes[0].substring(0, 1)) + "***@" + partes[1];
+    }
+
     public MensagemDTO redefinir(RedefinirSenhaDTO dto) {
         LimiteSenha.exigir("novaSenha", dto.getNovaSenha());
         AuthToken consumido = authTokenService.consumir(dto.getToken(), TipoTokenAuthEnum.RESET_SENHA);
+        if (consumido.getUserId().startsWith(PREFIXO_CONTA)) {
+            return redefinirConta(consumido.getUserId().substring(PREFIXO_CONTA.length()), dto.getNovaSenha());
+        }
         User user = userRepository.findById(consumido.getUserId())
                 .filter(acessoUsuarioService::podeEntrar)
                 .orElseThrow(this::invalido);
@@ -247,6 +334,77 @@ public class RecuperacaoSenhaService {
 
         enviarAlerta(user, clinica);
         return new MensagemDTO("Senha alterada com sucesso.");
+    }
+
+    /**
+     * Redefinição pela conta única: vale para todas as clínicas, desbloqueia a conta da migração e encerra todas as
+     * sessões. Funciona também sem vínculo ativo (a conta continua existindo).
+     */
+    private MensagemDTO redefinirConta(String contaId, String novaSenha) {
+        Conta conta = contaRepository.findById(contaId).orElseThrow(this::invalido);
+        String hash = encoder.encode(novaSenha);
+        mongoTemplate.updateFirst(
+                org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("id").is(contaId)),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .set("password", hash)
+                        .unset("senhaBloqueada")
+                        .set("updatedAt", LocalDateTime.now())
+                        .inc("versaoSessao", 1),
+                Conta.class);
+        Conta.espelharSenha(mongoTemplate, contaId, hash);
+        authTokenService.invalidarPendentes(PREFIXO_CONTA + contaId, TipoTokenAuthEnum.RESET_SENHA);
+        enviarAlertaConta(conta, nomeDaConta(conta));
+        return new MensagemDTO("Senha alterada com sucesso.");
+    }
+
+    private Optional<Conta> contaDoEmail(String email) {
+        return email == null ? Optional.empty() : contaRepository.findByEmail(email);
+    }
+
+    /** Nome para a saudação: o de um vínculo da conta (de preferência ativo); sem vínculo, vazio. */
+    private String nomeDaConta(Conta conta) {
+        List<User> vinculos = mongoTemplate.find(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("contaId").is(conta.getId())), User.class);
+        return vinculos.stream().filter(u -> Boolean.TRUE.equals(u.getAtivo())).map(User::getName).filter(n -> n != null && !n.isBlank())
+                .findFirst()
+                .or(() -> vinculos.stream().map(User::getName).filter(n -> n != null && !n.isBlank()).findFirst())
+                .orElse("");
+    }
+
+    private void enviarResetConta(Conta conta, String ip) {
+        String chave = PREFIXO_CONTA + conta.getId();
+        String nome = nomeDaConta(conta);
+        String destino = conta.getEmail();
+        dispatcher.executar("reset-senha", () -> {
+            var emitido = authTokenService.emitirComCodigo(chave, null, TipoTokenAuthEnum.RESET_SENHA, VALIDADE, VALIDADE_CODIGO, ip);
+            String link = templateService.linkFrontend("/redefinir-senha", "token", emitido.token());
+            Map<String, String> variaveis = Map.of(
+                    "nome", nome,
+                    "link", link,
+                    "validade", TEXTO_VALIDADE,
+                    "codigoFormatado", emitido.codigo().substring(0, 3) + " " + emitido.codigo().substring(3),
+                    "validadeCodigo", TEXTO_VALIDADE_CODIGO);
+            emailService.enviar(destino, ASSUNTO_RESET,
+                    templateService.renderizar("reset-senha-conta", variaveis),
+                    templateService.renderizarTexto("reset-senha-conta", variaveis),
+                    "reset-senha");
+        });
+    }
+
+    private void enviarAlertaConta(Conta conta, String nome) {
+        String destino = conta.getEmail();
+        String dataHora = DATA_HORA.format(java.time.ZonedDateTime.now(FusoBrasil.ZONA));
+        dispatcher.executar("senha-alterada-alerta", () -> {
+            Map<String, String> variaveis = Map.of(
+                    "nome", nome,
+                    "link", templateService.linkFrontend("/recuperar-senha"),
+                    "dataHora", dataHora);
+            emailService.enviar(destino, ASSUNTO_ALERTA,
+                    templateService.renderizar("senha-alterada-conta", variaveis),
+                    templateService.renderizarTexto("senha-alterada-conta", variaveis),
+                    "senha-alterada");
+        });
     }
 
     private String nomeConvidante(AuthToken token, User convidado) {

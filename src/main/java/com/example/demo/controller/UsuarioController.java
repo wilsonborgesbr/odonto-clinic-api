@@ -19,7 +19,7 @@ import com.example.demo.service.PlanoLimiteService;
 import com.example.demo.service.UserLookupService;
 import com.example.demo.service.VinculoUsuarioService;
 import com.example.demo.util.FormatadorTexto;
-import com.example.demo.util.LimiteSenha;
+import com.example.demo.exception.CampoInvalidoException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -32,7 +32,6 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -152,6 +151,9 @@ public class UsuarioController {
     @Autowired
     private com.example.demo.service.RecuperacaoSenhaService recuperacaoSenhaService;
 
+    @Autowired
+    private com.example.demo.service.ContaService contaService;
+
     @PatchMapping("/me/preferences")
     public ResponseEntity<UsuarioDTO> atualizarPreferencias(@RequestBody @Valid AtualizarPreferenciasDTO dto) {
         if (dto.vazio()) {
@@ -239,6 +241,10 @@ public class UsuarioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(UsuarioDTO.from(salvo));
     }
 
+    static final String MSG_SENHA_DE_TERCEIRO =
+            "A senha só pode ser alterada pelo próprio usuário, em Meu perfil ou em Esqueci minha senha.";
+    static final String MSG_EMAIL_DE_TERCEIRO = "O e-mail só pode ser alterado pelo próprio usuário, em Meu perfil.";
+
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioDTO> atualizar(@PathVariable String id, @RequestBody @Valid AtualizarUsuarioDTO dto,
                                                 HttpServletRequest request) {
@@ -265,14 +271,14 @@ public class UsuarioController {
         exigirDonoParaAlterarSocio(currentUser, user);
         exigirDonoParaPromoverASocio(currentUser, user.getRole(), dto.getRole());
 
-        boolean trocaSenha = dto.getNovaSenha() != null && !dto.getNovaSenha().isBlank();
-        LimiteSenha.exigir("novaSenha", dto.getNovaSenha());
-        if (trocaSenha && user.pendenteAtivacao()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "A senha deve ser definida pelo próprio usuário pelo link de convite enviado por e-mail.");
+        // Credenciais só pelo titular (Meu perfil ou Esqueci minha senha); o e-mail de convite pendente ainda pode ser corrigido
+        if (dto.getNovaSenha() != null && !dto.getNovaSenha().isEmpty()) {
+            throw new CampoInvalidoException("novaSenha", MSG_SENHA_DE_TERCEIRO);
         }
-
         String email = FormatadorTexto.email(dto.getEmail());
+        if (!user.getEmail().equalsIgnoreCase(email) && !user.pendenteAtivacao()) {
+            throw new CampoInvalidoException("email", MSG_EMAIL_DE_TERCEIRO);
+        }
         if (!user.getEmail().equalsIgnoreCase(email) && userLookupService.emailEmUso(email, clinicaId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
         }
@@ -295,19 +301,12 @@ public class UsuarioController {
 
         boolean dentistaMudou = aplicarVinculos(user, dto, currentUser, permissoesAntes);
 
-        if (trocaSenha) {
-            user.setPassword(new BCryptPasswordEncoder().encode(dto.getNovaSenha()));
-        }
         user.setUpdatedAt(LocalDateTime.now());
 
         if (reconvidar) {
             conviteUsuarioService.registrarEnvio(clinicaId, user.getId());
         }
         User salvo = salvar(user);
-        if (trocaSenha) {
-            // Encerra as sessões abertas do usuário, inclusive a do próprio dono se a senha for a dele (entra de novo)
-            User.incrementarVersaoSessao(mongoTemplate, salvo.getId());
-        }
         if (reconvidar) {
             // O link antigo está na caixa do endereço anterior
             conviteUsuarioService.enviar(salvo, currentUser, request.getRemoteAddr());
@@ -400,6 +399,7 @@ public class UsuarioController {
         userRepository.save(user);
         conviteUsuarioService.invalidar(user);
         conexaoGoogleService.desconectarDoUsuario(clinicaId, user.getId());
+        contaService.atualizarSemVinculoAtivo(user.getContaId());
         return ResponseEntity.noContent().build();
     }
 
@@ -419,6 +419,8 @@ public class UsuarioController {
 
         user.setAtivo(true);
         user.setUpdatedAt(LocalDateTime.now());
-        return ResponseEntity.ok(UsuarioDTO.from(userRepository.save(user)));
+        User salvo = userRepository.save(user);
+        contaService.atualizarSemVinculoAtivo(salvo.getContaId());
+        return ResponseEntity.ok(UsuarioDTO.from(salvo));
     }
 }

@@ -11,4 +11,7 @@ public class UpdateProfileDTO {
 
     @Email(message = "E-mail inválido")
     private String email;
+
+    /** Obrigatória só para trocar o e-mail (docs/contrato-conta-unica.md, seção 7). */
+    private String senhaAtual;
 }

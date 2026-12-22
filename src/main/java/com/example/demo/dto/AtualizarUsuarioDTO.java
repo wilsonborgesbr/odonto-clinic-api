@@ -32,6 +32,6 @@ public class AtualizarUsuarioDTO {
     private String funcionarioId;
     private String dentistaId;
 
-    /** Opcional — se preenchido, redefine a senha do usuário. Recusado enquanto o convite está pendente. */
+    /** Não é mais aceito: preenchido, a edição é recusada (credenciais só pelo titular, docs/contrato-conta-unica.md). */
     private String novaSenha;
 }

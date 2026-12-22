@@ -186,9 +186,10 @@ class CodigoRecuperacaoIntegracaoTest {
         rateLimitService.esquecer("validar-codigo:email:" + c.email());
     }
 
+    /** O cadastro cria a Conta: o token de recuperação é da conta ("conta:" + id), não do vínculo. */
     private Document tokenNoBanco(Conta c) {
-        Document user = mongo.getCollection("users").find(new Document("email", c.email())).first();
-        return mongo.getCollection("auth_tokens").find(new Document("userId", user.getObjectId("_id").toHexString())
+        Document conta = mongo.getCollection("contas").find(new Document("email", c.email())).first();
+        return mongo.getCollection("auth_tokens").find(new Document("userId", "conta:" + conta.getObjectId("_id").toHexString())
                 .append("tipo", "RESET_SENHA")).sort(new Document("criadoEm", -1)).first();
     }
 
@@ -214,8 +215,8 @@ class CodigoRecuperacaoIntegracaoTest {
         JsonNode json = corpo(r);
         assertTrue(json.get("valido").asBoolean());
         assertEquals(c.nome(), json.get("nomeUsuario").asString());
-        assertEquals(c.clinicaNome(), json.get("clinicaNome").asString());
-        assertEquals(c.codigo(), json.get("clinicaCodigo").asString());
+        assertTrue(json.get("clinicaNome").isNull(), "a senha é da conta, vale para todas as clínicas");
+        assertTrue(json.get("clinicaCodigo").isNull());
         String ticket = json.get("ticket").asString();
         assertTrue(ticket.matches("[A-Za-z0-9_-]{43}"));
         assertNotEquals(email.token(), ticket);
@@ -305,7 +306,7 @@ class CodigoRecuperacaoIntegracaoTest {
 
         assertEquals(200, validacao.getResponse().getStatus());
         assertEquals(c.nome(), corpo(validacao).get("nomeUsuario").asString());
-        assertTrue(email.html().contains("https://bokka.com.br/redefinir-senha?token=" + email.token() + "&amp;c=" + c.codigo()));
+        assertTrue(email.html().contains("https://bokka.com.br/redefinir-senha?token=" + email.token() + "\""), "sem o código da clínica");
     }
 
     // ───────────── erros, bloqueio e expiração ─────────────
@@ -410,7 +411,7 @@ class CodigoRecuperacaoIntegracaoTest {
     }
 
     @Test
-    void contaInativa_TemARespostaDeCodigoInvalido() throws Exception {
+    void vinculoInativo_AContaAindaRecuperaASenhaMasNaoEntraNaClinica() throws Exception {
         Conta c = registrar();
         EmailReset email = pedirRecuperacao(c, 1);
         mongo.getCollection("users").updateOne(new Document("email", c.email()),
@@ -418,8 +419,13 @@ class CodigoRecuperacaoIntegracaoTest {
 
         MvcResult r = validarCodigo(c, email.codigo(), ipUnico());
 
-        assertEquals(400, r.getResponse().getStatus());
-        assertEquals(MSG_INVALIDO, corpo(r).get("mensagem").asString());
+        assertEquals(200, r.getResponse().getStatus(), "a conta continua existindo sem vínculo ativo");
+        String ticket = corpo(r).get("ticket").asString();
+        assertEquals(200, postJson("/auth/redefinir-senha", "{\"token\":\"" + ticket + "\",\"novaSenha\":\"NovaSenha!9\"}", ipUnico())
+                .getResponse().getStatus());
+        MvcResult login = postJson("/auth/login", "{\"email\":\"" + c.email() + "\",\"password\":\"NovaSenha!9\"}", ipUnico());
+        assertEquals(403, login.getResponse().getStatus());
+        assertEquals("Você não tem acesso ativo a nenhuma clínica.", corpo(login).get("mensagem").asString());
     }
 
     @Test

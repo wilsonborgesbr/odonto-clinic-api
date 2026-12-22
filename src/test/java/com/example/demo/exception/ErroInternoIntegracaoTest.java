@@ -192,7 +192,8 @@ class ErroInternoIntegracaoTest {
                 .clinicaId(dono.getClinicaId()).role(RoleEnum.DENTISTA).ativo(true).build());
         r = erro(400, null, chamar(HttpMethod.PUT, "/api/usuarios/" + alvo.getId(), JSON.writeValueAsString(Map.of(
                 "name", "A", "email", alvo.getEmail(), "role", "DENTISTA", "novaSenha", SENHA_LONGA)), true));
-        assertEquals(esperado, r.get("mensagem").get("novaSenha").asString());
+        assertEquals("A senha só pode ser alterada pelo próprio usuário, em Meu perfil ou em Esqueci minha senha.",
+                r.get("mensagem").get("novaSenha").asString(), "o painel não troca mais a senha de ninguém");
         assertEquals("x", userRepository.findById(alvo.getId()).orElseThrow().getPassword());
 
         String link = authTokenService.emitir(alvo.getId(), dono.getClinicaId(), TipoTokenAuthEnum.RESET_SENHA, Duration.ofMinutes(5), "ip").token();

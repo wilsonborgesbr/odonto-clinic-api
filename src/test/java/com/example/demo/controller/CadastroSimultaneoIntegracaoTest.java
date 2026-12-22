@@ -147,6 +147,10 @@ class CadastroSimultaneoIntegracaoTest {
     void editarUsuario_SemVazarNemAlterar() throws Exception {
         checagemPreviaNaoEnxerga();
         User alvo = usuario(RoleEnum.RECEPCIONISTA);
+        // Só o convite pendente ainda aceita troca de e-mail pelo dono (docs/contrato-conta-unica.md)
+        alvo.setStatusConta(com.example.demo.enums.StatusContaEnum.PENDENTE_ATIVACAO);
+        alvo.setPassword(null);
+        alvo = userRepository.save(alvo);
         limpo(EM_USO, chamar(HttpMethod.PUT, "/api/usuarios/" + alvo.getId(), dono, dados(ocupado, RoleEnum.RECEPCIONISTA)), ocupado);
         assertEquals(alvo.getEmail(), userRepository.findById(alvo.getId()).orElseThrow().getEmail());
     }
@@ -154,7 +158,10 @@ class CadastroSimultaneoIntegracaoTest {
     @Test
     void editarProprioPerfil_SemVazarNemAlterar() throws Exception {
         checagemPreviaNaoEnxerga();
-        limpo(EM_USO, chamar(HttpMethod.PUT, "/auth/profile", dono, Map.of("name", "Dono", "email", ocupado)), ocupado);
+        dono.setPassword(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("SenhaDoDono1"));
+        dono = userRepository.save(dono);
+        limpo(EM_USO, chamar(HttpMethod.PUT, "/auth/profile", dono,
+                Map.of("name", "Dono", "email", ocupado, "senhaAtual", "SenhaDoDono1")), ocupado);
         assertEquals(dono.getEmail(), userRepository.findById(dono.getId()).orElseThrow().getEmail());
     }
 

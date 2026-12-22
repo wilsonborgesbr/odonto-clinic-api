@@ -21,6 +21,9 @@ import java.time.LocalDateTime;
 public class DentistaService {
 
     @Autowired
+    private ContaService contaService;
+
+    @Autowired
     private DentistaRepository dentistaRepository;
 
     @Autowired
@@ -124,6 +127,7 @@ public class DentistaService {
         d.setUpdatedAt(LocalDateTime.now());
         dentistaRepository.save(d);
         conexaoGoogleService.desconectarDoDentista(clinicaId, id);
+        contaService.atualizarSemVinculoAtivoDoCadastro(clinicaId, "dentistaId", id);
     }
 
     private static void exigirDono(String acao) {
@@ -144,6 +148,8 @@ public class DentistaService {
         }
         d.setAtivo(true);
         d.setUpdatedAt(LocalDateTime.now());
-        return dentistaRepository.save(d);
+        Dentista salvo = dentistaRepository.save(d);
+        contaService.atualizarSemVinculoAtivoDoCadastro(clinicaId, "dentistaId", id);
+        return salvo;
     }
 }

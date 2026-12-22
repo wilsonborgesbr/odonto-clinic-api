@@ -45,6 +45,9 @@ class AuthControllerPerfilTest {
     private AuthTokenService authTokenService;
     @Mock
     private ConfirmacaoEmailService confirmacaoEmailService;
+    /** Confere a senha atual exigida para trocar o e-mail; aqui sempre confere. */
+    @Mock
+    private com.example.demo.service.RecuperacaoSenhaService recuperacaoSenhaService;
 
     @InjectMocks
     private AuthController controller;

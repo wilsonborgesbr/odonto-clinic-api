@@ -55,6 +55,12 @@ public class User implements UserDetails {
     @Indexed
     private String clinicaId;
 
+    /**
+     * Conta única da pessoa (coleção contas). Com o campo, e-mail, senha e versão de sessão valem os da Conta; sem ele
+     * (antes da migração ou vínculo ainda não confirmado), os deste documento (docs/contrato-conta-unica.md).
+     */
+    private String contaId;
+
     /** Papel do usuário. Define permissões padrão. */
     private RoleEnum role;
 

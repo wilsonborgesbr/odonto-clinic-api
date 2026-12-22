@@ -8,4 +8,13 @@ public interface EmailService {
      * se o e-mail saiu (anti-enumeração); a falha fica no log.
      */
     void enviar(String destinatario, String assunto, String html, String texto, String categoria);
+
+    /**
+     * Como {@link #enviar}, mas diz se o provedor aceitou a mensagem. Para quando o passo seguinte depende de o aviso
+     * ter saído de verdade (ex.: excluir uma conta inativa). Modo log ou falha de envio: {@code false}.
+     */
+    default boolean enviarConfirmando(String destinatario, String assunto, String html, String texto, String categoria) {
+        enviar(destinatario, assunto, html, texto, categoria);
+        return false;
+    }
 }

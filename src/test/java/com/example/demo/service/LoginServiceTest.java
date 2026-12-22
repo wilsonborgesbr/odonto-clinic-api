@@ -9,9 +9,11 @@ import com.example.demo.enums.StatusContaEnum;
 import com.example.demo.model.Clinica;
 import com.example.demo.model.User;
 import com.example.demo.repository.ClinicaRepository;
+import com.example.demo.repository.ContaRepository;
 import com.example.demo.repository.DentistaRepository;
 import com.example.demo.repository.FuncionarioRepository;
 import com.example.demo.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -51,8 +53,23 @@ class LoginServiceTest {
     private AcessoUsuarioService acessoUsuarioService = new AcessoUsuarioService(
             mock(FuncionarioRepository.class), mock(DentistaRepository.class));
 
+    @Mock
+    private ContaRepository contaRepository;
+    @Mock
+    private ContaService contaService;
+
     @InjectMocks
     private LoginService service;
+
+    @BeforeEach
+    void contaUnicaSemConta() {
+        // Sem Conta para o e-mail: o fluxo é o anterior; a versão de sessão é a do próprio vínculo
+        lenient().when(tokenService.versaoSessaoDe(any())).thenAnswer(inv -> ((User) inv.getArgument(0)).versaoSessaoEfetiva());
+        lenient().when(contaService.opcoes(any())).thenAnswer(inv -> ((List<Clinica>) inv.getArgument(0)).stream()
+                .map(c -> new SelecaoClinicaDTO.ClinicaOpcao(c.getId(), c.getCodigo(), c.getNome(), null))
+                .sorted(java.util.Comparator.comparing(SelecaoClinicaDTO.ClinicaOpcao::nome, String.CASE_INSENSITIVE_ORDER))
+                .toList());
+    }
 
     private Clinica clinica(String id, String codigo, String nome, boolean ativa) {
         return Clinica.builder().id(id).codigo(codigo).nome(nome).ativo(ativa).build();
@@ -76,82 +93,21 @@ class LoginServiceTest {
         return ex;
     }
 
-    // ───────────── com código da clínica (fluxo original, idêntico) ─────────────
+    // ───────────── código da clínica: não existe mais no login (docs/contrato-conta-unica.md) ─────────────
 
     @Test
-    void comCodigo_SucessoDevolveTokenEEmailConfirmado() {
-        Clinica c = clinica("c1", "tainah", "Tainah", true);
-        User u = user("u1", "c1", "ana@x.com");
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(c));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(u));
-        when(tokenService.generateToken(u, "tainah", "Tainah")).thenReturn("jwt");
-
-        AuthResponseDTO r = (AuthResponseDTO) service.login(dto("TAINAH", "ana@x.com", "segredo123"), IP);
-
-        assertEquals("jwt", r.getToken());
-        assertTrue(r.isEmailConfirmado(), "usuário legado sem o campo conta como confirmado");
-    }
-
-    @Test
-    void comCodigo_DonoNaoConfirmadoVemComEmailConfirmadoFalse() {
-        Clinica c = clinica("c1", "tainah", "Tainah", true);
+    void codigoDaClinica_EIgnoradoEOLoginSegueSoComEmailESenha() {
         User u = user("u1", "c1", "ana@x.com");
         u.setEmailConfirmado(false);
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(c));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(u));
+        when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(u));
+        when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica("c1", "tainah", "Tainah", true)));
         when(tokenService.generateToken(u, "tainah", "Tainah")).thenReturn("jwt");
 
-        AuthResponseDTO r = (AuthResponseDTO) service.login(dto("tainah", "ana@x.com", "segredo123"), IP);
+        AuthResponseDTO r = (AuthResponseDTO) service.login(dto("codigo-de-outra-clinica", "ana@x.com", "segredo123"), IP);
 
+        assertEquals("jwt", r.getToken());
         assertFalse(r.isEmailConfirmado());
-    }
-
-    @Test
-    void comCodigo_MensagensOriginaisContinuamIguais() {
-        when(clinicaRepository.findByCodigo("nao-existe")).thenReturn(Optional.empty());
-        assertEquals("Clínica não encontrada.",
-                falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("nao-existe", "ana@x.com", "x"), IP)).getReason());
-
-        Clinica c = clinica("c1", "tainah", "Tainah", true);
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(c));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.empty());
-        assertEquals("Credenciais inválidas.",
-                falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "x"), IP)).getReason());
-
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user("u1", "c1", "ana@x.com")));
-        assertEquals("Credenciais inválidas.",
-                falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "errada"), IP)).getReason());
-    }
-
-    @Test
-    void comCodigo_ClinicaInativaUsuarioInativoEContaBloqueadaNaoEntram() {
-        when(clinicaRepository.findByCodigo("velha")).thenReturn(Optional.of(clinica("c0", "velha", "Velha", false)));
-        falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("velha", "ana@x.com", "segredo123"), IP));
-
-        Clinica c = clinica("c1", "tainah", "Tainah", true);
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(c));
-        User inativo = user("u1", "c1", "ana@x.com");
-        inativo.setAtivo(false);
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(inativo));
-        falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "segredo123"), IP));
-
-        User bloqueado = user("u2", "c1", "ana@x.com");
-        bloqueado.setStatusConta(StatusContaEnum.BLOQUEADO);
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(bloqueado));
-        falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "segredo123"), IP));
-    }
-
-    @Test
-    void comCodigo_ContaPendenteSemSenhaNaoEntraENaoQuebra() {
-        Clinica c = clinica("c1", "tainah", "Tainah", true);
-        User pendente = user("u1", "c1", "ana@x.com");
-        pendente.setPassword(null);
-        pendente.setStatusConta(StatusContaEnum.PENDENTE_ATIVACAO);
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(c));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(pendente));
-
-        assertEquals("Sua conta ainda não foi ativada. Use o link do convite enviado ao seu e-mail.",
-                falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto("tainah", "ana@x.com", "qualquer"), IP)).getReason());
+        verify(clinicaRepository, never()).findByCodigo(any());
     }
 
     // ───────────── sem código da clínica ─────────────
@@ -225,8 +181,8 @@ class LoginServiceTest {
         assertEquals("SELECAO_CLINICA", r.status());
         assertEquals("ticket-assinado", r.ticket());
         assertEquals(List.of(
-                new SelecaoClinicaDTO.ClinicaOpcao("c1", "alfa", "alfa Odonto"),
-                new SelecaoClinicaDTO.ClinicaOpcao("c2", "zeta", "Zeta Odonto")), r.clinicas());
+                new SelecaoClinicaDTO.ClinicaOpcao("c1", "alfa", "alfa Odonto", null),
+                new SelecaoClinicaDTO.ClinicaOpcao("c2", "zeta", "Zeta Odonto", null)), r.clinicas());
         verify(tokenService, never()).generateToken(any(), any(), any());
     }
 

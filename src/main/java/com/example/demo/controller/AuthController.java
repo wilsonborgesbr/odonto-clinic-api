@@ -98,6 +98,9 @@ public class AuthController {
     // trocando de IP, já que o mesmo e-mail pode existir em várias clínicas
     static final int MAX_CADASTROS_POR_IP = 10;
     static final int MAX_CADASTROS_POR_EMAIL = 3;
+    static final String MSG_SENHA_DA_CONTA =
+            "Este e-mail já tem conta no Bokka. Informe a senha da sua conta ou use Esqueci minha senha.";
+    static final String MSG_CADASTRO_SIMULTANEO = "Outro cadastro com este e-mail está em andamento. Tente novamente.";
     static final String MSG_LIMITE_CADASTRO = "Muitas tentativas de cadastro em pouco tempo. Tente novamente mais tarde.";
     private static final Duration JANELA_CADASTRO = Duration.ofHours(1);
     // Rotas que recebem um token de e-mail (link de senha, convite, confirmação): o token é longo e aleatório, e o limite
@@ -121,6 +124,58 @@ public class AuthController {
     public ResponseEntity<AuthResponseDTO> selecionarClinica(
             @RequestBody @Valid SelecionarClinicaRequestDTO data, HttpServletRequest request) {
         return ResponseEntity.ok(loginService.selecionarClinica(data.getTicket(), data.getClinicaId(), request.getRemoteAddr()));
+    }
+
+    @Autowired
+    private com.example.demo.service.ContaService contaService;
+
+    @Autowired
+    private com.example.demo.repository.ContaRepository contaRepository;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
+
+    static final String MSG_LOGOTIPO = "Logotipo não cadastrado.";
+    static final int MAX_LOGOTIPOS_POR_IP = 120;
+    static final java.time.Duration JANELA_LOGOTIPO = java.time.Duration.ofMinutes(1);
+
+    /** Clínicas da conta do logado (docs/contrato-conta-unica.md). */
+    @GetMapping("/minhas-clinicas")
+    public ResponseEntity<java.util.List<com.example.demo.dto.MinhaClinicaDTO>> minhasClinicas() {
+        return ResponseEntity.ok(contaService.minhasClinicas(AuthContextHelper.currentUser()));
+    }
+
+    /** Token de outra clínica da mesma conta, sem pedir senha. */
+    @PostMapping("/trocar-clinica")
+    public ResponseEntity<AuthResponseDTO> trocarClinica(@RequestBody(required = false) com.example.demo.dto.TrocarClinicaDTO data) {
+        return ResponseEntity.ok(loginService.trocarClinica(data == null ? null : data.clinicaId()));
+    }
+
+    /**
+     * Logotipo para a tela de escolha: vale com o token de acesso (conta com vínculo ativo na clínica) ou com o ticket
+     * do login no cabeçalho X-Ticket-Selecao. Sem direito ou sem logotipo: 404, sem dizer qual dos dois.
+     */
+    @GetMapping("/clinicas/{clinicaId}/logotipo")
+    public ResponseEntity<byte[]> logotipo(@PathVariable String clinicaId,
+                                           @RequestHeader(value = "X-Ticket-Selecao", required = false) String ticket,
+                                           @RequestParam(value = "v", required = false) String versao,
+                                           HttpServletRequest request) {
+        if (!rateLimitService.registrarSePermitido("logotipo:ip:" + request.getRemoteAddr(), MAX_LOGOTIPOS_POR_IP, JANELA_LOGOTIPO)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_TOKEN);
+        }
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean pode;
+        if (auth != null && auth.getPrincipal() instanceof User logado) {
+            pode = clinicaId.equals(logado.getClinicaId()) || contaService.vinculoAtivo(logado.getContaId(), clinicaId).isPresent();
+        } else {
+            pode = ticket != null && !ticket.isBlank() && loginService.ticketIncluiClinica(ticket, clinicaId);
+        }
+        com.example.demo.model.LogoClinica logo = pode ? mongoTemplate.findById(clinicaId, com.example.demo.model.LogoClinica.class) : null;
+        if (logo == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_LOGOTIPO);
+        }
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.parseMediaType(logo.getTipo()))
+                .cacheControl(com.example.demo.util.CacheDeFoto.para(versao)).body(logo.getDados());
     }
 
     /** Resposta sempre 200 e igual, exista ou não a conta (anti-enumeração). */
@@ -155,6 +210,25 @@ public class AuthController {
     public ResponseEntity<AuthResponseDTO> ativarConta(@RequestBody @Valid AtivarContaDTO data, HttpServletRequest request) {
         limitarToken("ativar-conta", request);
         return ResponseEntity.ok(conviteUsuarioService.ativar(data));
+    }
+
+    /** Resposta ao aviso de exclusão por inatividade: mantém a conta (docs/contrato-conta-unica.md, seção 4). */
+    @PostMapping("/manter-conta")
+    public ResponseEntity<com.example.demo.dto.MensagemDTO> manterConta(@RequestBody @Valid ConfirmarEmailDTO data,
+                                                                       HttpServletRequest request) {
+        limitarToken("manter-conta", request);
+        return ResponseEntity.ok(contaInativaService.manter(data.getToken()));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.demo.service.ContaInativaService contaInativaService;
+
+    /** Exclusão da conta a pedido do titular logado, com a senha atual (docs/contrato-conta-unica.md, seção 4). */
+    @PostMapping("/excluir-conta")
+    public ResponseEntity<com.example.demo.dto.MensagemDTO> excluirConta(
+            @RequestBody(required = false) java.util.Map<String, String> data) {
+        return ResponseEntity.ok(contaInativaService.excluirAPedido(AuthContextHelper.currentUser(),
+                data == null ? null : data.get("senhaAtual")));
     }
 
     @PostMapping("/confirmar-email")
@@ -207,8 +281,29 @@ public class AuthController {
         LimiteSenha.exigir("adminPassword", data.getAdminPassword());
         String codigo = data.getClinicaCodigo().toLowerCase();
 
+        // Conta única (docs/contrato-conta-unica.md, seção 6): e-mail que já tem conta só cadastra clínica com a senha
+        // da conta, com o limite de tentativas do login. Nada é criado antes de a senha conferir.
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        String email = FormatadorTexto.email(data.getAdminEmail());
+        com.example.demo.model.Conta conta = contaRepository.findByEmail(email).orElse(null);
+        if (conta != null) {
+            loginService.conferirSenhaDaConta(conta, data.getAdminPassword(), request.getRemoteAddr(), "adminPassword",
+                    MSG_SENHA_DA_CONTA);
+        }
+
         if (clinicaRepository.existsByCodigo(codigo)) {
             throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
+        }
+
+        boolean contaNova = conta == null;
+        if (contaNova) {
+            try {
+                conta = contaRepository.save(com.example.demo.model.Conta.builder().email(email)
+                        .password(encoder.encode(data.getAdminPassword())).emailConfirmado(false)
+                        .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build());
+            } catch (DuplicateKeyException e) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_CADASTRO_SIMULTANEO);
+            }
         }
 
         Clinica clinica = Clinica.builder()
@@ -228,6 +323,7 @@ public class AuthController {
         try {
             salva = clinicaRepository.save(clinica);
         } catch (DuplicateKeyException e) {
+            descartarContaNova(contaNova, conta);
             throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
         }
         // Sem assinatura a clínica seria tratada como cortesia: se o teste grátis não grava, o cadastro não fica
@@ -235,34 +331,83 @@ public class AuthController {
             assinaturaService.iniciarTrial(salva.getId());
         } catch (RuntimeException e) {
             clinicaRepository.deleteById(salva.getId());
+            descartarContaNova(contaNova, conta);
             throw e;
         }
 
-        String encrypted = new BCryptPasswordEncoder().encode(data.getAdminPassword());
+        boolean emailConfirmado = !contaNova && conta.emailEstaConfirmado();
         User proprietario = User.builder()
                 .name(data.getAdminNome())
-                .email(FormatadorTexto.email(data.getAdminEmail()))
-                .password(encrypted)
+                .email(email)
+                .password(conta.getPassword())
+                .contaId(conta.getId())
+                .fotoAtualizadaEm(conta.getFotoAtualizadaEm())
                 .clinicaId(salva.getId())
                 .role(RoleEnum.PROPRIETARIO)
                 .ativo(true)
-                .emailConfirmado(false)
+                .emailConfirmado(emailConfirmado)
                 .statusConta(StatusContaEnum.ATIVO)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
         User salvo = userRepository.save(proprietario);
+        contaService.atualizarSemVinculoAtivo(salvo.getContaId());
 
-        confirmacaoEmailService.enviarConfirmacao(salvo, salva, request.getRemoteAddr());
+        if (!emailConfirmado) {
+            confirmacaoEmailService.enviarConfirmacao(salvo, salva, request.getRemoteAddr());
+        }
 
-        String token = tokenService.generateToken(proprietario, salva.getCodigo(), salva.getNome());
-        return ResponseEntity.status(HttpStatus.CREATED).body(AuthResponseDTO.de(token, proprietario));
+        String token = tokenService.generateToken(salvo, salva.getCodigo(), salva.getNome());
+        return ResponseEntity.status(HttpStatus.CREATED).body(AuthResponseDTO.de(token, salvo));
+    }
+
+    static final String MSG_EMAIL_EM_USO_CONTA = "Este e-mail já está em uso. Informe outro endereço.";
+
+    /** O e-mail da conta vale em todas as clínicas: não pode ser de outra conta nem de outro usuário dessas clínicas. */
+    private void exigirEmailLivreParaConta(String novoEmail, String contaId) {
+        if (contaRepository.existsByEmail(novoEmail)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_EMAIL_EM_USO_CONTA);
+        }
+        boolean emUsoEmOutraClinica = mongoTemplate.find(org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("contaId").is(contaId)), User.class).stream()
+                .anyMatch(u -> userLookupService.emailEmUso(novoEmail, u.getClinicaId()));
+        if (emUsoEmOutraClinica) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_EMAIL_EM_USO_CONTA);
+        }
+    }
+
+    /** Troca o e-mail na Conta e nos vínculos dela; o dono que muda o e-mail precisa confirmá-lo de novo. */
+    private void aplicarEmailNaConta(String contaId, String novoEmail, boolean reconfirmar) {
+        var porId = org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("id").is(contaId));
+        // Encerra as sessões de todas as clínicas: quem continua recebe o token novo na resposta
+        var conta = new org.springframework.data.mongodb.core.query.Update().set("email", novoEmail).set("updatedAt", LocalDateTime.now())
+                .inc("versaoSessao", 1);
+        var vinculos = new org.springframework.data.mongodb.core.query.Update().set("email", novoEmail);
+        if (reconfirmar) {
+            conta.set("emailConfirmado", false).unset("emailConfirmadoEm");
+            vinculos.set("emailConfirmado", false).unset("emailConfirmadoEm");
+        }
+        try {
+            mongoTemplate.updateFirst(porId, conta, com.example.demo.model.Conta.class);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MSG_EMAIL_EM_USO_CONTA);
+        }
+        mongoTemplate.updateMulti(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("contaId").is(contaId)), vinculos, User.class);
     }
 
     /**
      * Atualiza nome e/ou e-mail do próprio usuário logado.
      * Novo token é emitido para refletir claims atualizadas.
      */
+    /** Cadastro que não chegou ao fim: a conta criada para ele não fica sem vínculo nenhum. */
+    private void descartarContaNova(boolean contaNova, com.example.demo.model.Conta conta) {
+        if (contaNova && conta != null) {
+            contaRepository.deleteById(conta.getId());
+        }
+    }
+
     @PutMapping("/profile")
     public ResponseEntity<AuthResponseDTO> updateProfile(@RequestBody @Valid UpdateProfileDTO data,
                                                          HttpServletRequest request) {
@@ -271,16 +416,24 @@ public class AuthController {
         currentUser.setName(data.getName());
 
         String novoEmail = FormatadorTexto.email(data.getEmail());
+        String emailAntigo = currentUser.getEmail();
         boolean emailMudou = false;
         if (novoEmail != null && !novoEmail.equals(currentUser.getEmail())) {
             emailMudou = !novoEmail.equalsIgnoreCase(currentUser.getEmail());
+            if (emailMudou) {
+                // Trocar o e-mail muda onde chegam a recuperação de senha e os avisos: exige a senha atual
+                recuperacaoSenhaService.conferirSenhaAtual(currentUser, data.getSenhaAtual());
+            }
             if (emailMudou && userLookupService.emailEmUso(novoEmail, currentUser.getClinicaId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+            }
+            if (emailMudou && currentUser.getContaId() != null) {
+                exigirEmailLivreParaConta(novoEmail, currentUser.getContaId());
             }
             currentUser.setEmail(novoEmail);
         }
 
-        boolean reconfirmar = emailMudou && currentUser.getRole() == RoleEnum.PROPRIETARIO;
+        boolean reconfirmar = emailMudou && (currentUser.getContaId() != null || currentUser.getRole() == RoleEnum.PROPRIETARIO);
         if (reconfirmar) {
             currentUser.setEmailConfirmado(false);
             currentUser.setEmailConfirmadoEm(null);
@@ -288,6 +441,11 @@ public class AuthController {
         }
 
         currentUser.setUpdatedAt(LocalDateTime.now());
+        if (emailMudou && currentUser.getContaId() != null) {
+            aplicarEmailNaConta(currentUser.getContaId(), novoEmail, reconfirmar);
+        } else if (emailMudou) {
+            currentUser.setVersaoSessao(currentUser.versaoSessaoEfetiva() + 1);
+        }
         try {
             userRepository.save(currentUser);
         } catch (DuplicateKeyException e) {
@@ -299,6 +457,9 @@ public class AuthController {
 
         if (reconfirmar) {
             confirmacaoEmailService.enviarConfirmacao(currentUser, clinica, request.getRemoteAddr());
+        }
+        if (emailMudou && emailAntigo != null) {
+            recuperacaoSenhaService.enviarAlertaEmailAlterado(emailAntigo, currentUser.getName(), novoEmail);
         }
 
         String newToken = tokenService.generateToken(currentUser, clinica.getCodigo(), clinica.getNome());

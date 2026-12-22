@@ -68,6 +68,9 @@ class RecuperacaoSenhaServiceTest {
     private AcessoUsuarioService acessoUsuarioService = new AcessoUsuarioService(
             mock(FuncionarioRepository.class), mock(DentistaRepository.class));
 
+    @Mock
+    private com.example.demo.repository.ContaRepository contaRepository;
+
     @InjectMocks
     private RecuperacaoSenhaService service;
 
@@ -87,9 +90,10 @@ class RecuperacaoSenhaServiceTest {
         return dto;
     }
 
+    /** Vínculo sem Conta (antes da migração): segue o fluxo por vínculo; o código da clínica é ignorado. */
     private void contaExiste() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user));
+        when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(user));
+        when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica));
         when(authTokenService.emitirComCodigo(eq("u1"), eq("c1"), eq(TipoTokenAuthEnum.RESET_SENHA), any(), any(), any()))
                 .thenReturn(new CodigoEmitido(TOKEN, "004812", Instant.now().plusSeconds(1800)));
     }
@@ -125,14 +129,14 @@ class RecuperacaoSenhaServiceTest {
         contaExiste();
         existente = service.solicitar(pedido("ana@x.com", "tainah"), IP);
 
-        when(userLookupService.buscarPorEmail("fantasma@x.com", "c1")).thenReturn(Optional.empty());
         MensagemDTO emailInexistente = service.solicitar(pedido("fantasma@x.com", "tainah"), IP);
-        when(clinicaRepository.findByCodigo("nao-existe")).thenReturn(Optional.empty());
-        MensagemDTO clinicaInexistente = service.solicitar(pedido("ana@x.com", "nao-existe"), IP);
+        MensagemDTO clinicaInexistente = service.solicitar(pedido("ana@x.com", "nao-existe"), "10.0.0.9");
 
         assertEquals(existente, emailInexistente);
         assertEquals(existente, clinicaInexistente);
-        verify(emailService, times(1)).enviar(any(), any(), any(), any(), any());
+        verify(emailService, times(2)).enviar(eq("ana@x.com"), any(), any(), any(), any());
+        verify(emailService, never()).enviar(eq("fantasma@x.com"), any(), any(), any(), any());
+        verify(clinicaRepository, never()).findByCodigo(any());
     }
 
     @Test
@@ -154,8 +158,7 @@ class RecuperacaoSenhaServiceTest {
     @Test
     void solicitar_ContaInativaOuBloqueadaNaoRecebeEmail() {
         user.setAtivo(false);
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user));
+        when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(user));
         service.solicitar(pedido("ana@x.com", "tainah"), IP);
 
         user.setAtivo(true);
@@ -177,8 +180,8 @@ class RecuperacaoSenhaServiceTest {
 
     @Test
     void solicitar_FalhaAoEmitirTokenTambemNaoChegaAoUsuario() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user));
+        when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(user));
+        when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica));
         when(authTokenService.emitirComCodigo(any(), any(), any(), any(), any(), any())).thenThrow(new RuntimeException("mongo fora"));
 
         assertDoesNotThrow(() -> service.solicitar(pedido("ana@x.com", "tainah"), IP));
@@ -209,8 +212,8 @@ class RecuperacaoSenhaServiceTest {
 
     @Test
     void solicitar_LimitePorIpBloqueiaEmailsDiferentesDoMesmoIp() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail(any(), eq("c1"))).thenReturn(Optional.of(user));
+        when(userLookupService.buscarContasPorEmail(any())).thenReturn(List.of(user));
+        when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica));
         when(authTokenService.emitirComCodigo(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new CodigoEmitido(TOKEN, "004812", Instant.now().plusSeconds(1800)));
 

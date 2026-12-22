@@ -190,20 +190,25 @@ class PromocaoASocioIntegracaoTest {
         User socio = usuario(RoleEnum.SOCIO, null);
         String url = "/api/usuarios/" + socio.getId();
 
-        assertEquals(200, chamar(HttpMethod.PUT, url, ator, comSenha("novo@teste.com", RoleEnum.SOCIO, "senhaNova123")).getStatus());
-        assertEquals("novo@teste.com", userRepository.findById(socio.getId()).orElseThrow().getEmail());
-        assertEquals(1, userRepository.findById(socio.getId()).orElseThrow().versaoSessaoEfetiva(), "senha trocada pelo dono encerra as sessões");
+        // Credenciais só pelo titular (docs/contrato-conta-unica.md): nem o dono troca senha ou e-mail de outra pessoa
+        String senhaAntes = userRepository.findById(socio.getId()).orElseThrow().getPassword();
+        assertEquals(400, chamar(HttpMethod.PUT, url, ator, comSenha(socio.getEmail(), RoleEnum.SOCIO, "senhaNova123")).getStatus());
+        assertEquals(400, chamar(HttpMethod.PUT, url, ator, corpo("Editado", "novo@teste.com", RoleEnum.SOCIO, null)).getStatus());
+        User depois = userRepository.findById(socio.getId()).orElseThrow();
+        assertEquals(socio.getEmail(), depois.getEmail());
+        assertEquals(senhaAntes, depois.getPassword());
+        assertEquals(0, depois.versaoSessaoEfetiva());
+
+        // O dono continua gerindo o vínculo: desativa, reativa e muda o papel
         assertEquals(204, chamar(HttpMethod.DELETE, url, ator, "").getStatus());
         assertEquals(200, chamar(HttpMethod.PATCH, url + "/reativar", ator, "").getStatus());
         assertEquals(200, editar(ator, socio, RoleEnum.DENTISTA, null).getStatus());
         assertEquals(RoleEnum.DENTISTA, cargo(socio));
-        assertEquals(1, userRepository.findById(socio.getId()).orElseThrow().versaoSessaoEfetiva(), "edição sem senha não encerra sessões");
 
-        // A própria senha trocada por Usuários e permissões também encerra a sessão de quem trocou
-        assertEquals(200, chamar(HttpMethod.PUT, "/api/usuarios/" + ator.getId(), ator,
+        // A própria senha também não muda por Usuários e permissões: é em Meu perfil
+        assertEquals(400, chamar(HttpMethod.PUT, "/api/usuarios/" + ator.getId(), ator,
                 comSenha(ator.getEmail(), cargoDoAtor, "minhaNova123")).getStatus());
-        assertEquals(1, userRepository.findById(ator.getId()).orElseThrow().versaoSessaoEfetiva());
-        assertEquals(401, chamar(HttpMethod.GET, "/api/usuarios/me", ator, "").getStatus(), "pede novo login");
+        assertEquals(200, chamar(HttpMethod.GET, "/api/usuarios/me", ator, "").getStatus());
     }
 
     @Test

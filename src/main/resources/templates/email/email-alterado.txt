@@ -1,0 +1,13 @@
+O e-mail da sua conta foi alterado
+
+Olá, ${nome}!
+
+O e-mail da sua conta no Bokka foi alterado para ${emailNovo} em ${dataHora}. A partir de agora, os avisos e a recuperação de senha vão para o novo endereço.
+
+Se foi você, não precisa fazer nada.
+
+Não foi você? Escreva agora para suporte@bokka.com.br ou responda este e-mail para recuperarmos o acesso à sua conta.
+
+--
+Você recebeu este e-mail porque o endereço da sua conta no Bokka foi alterado.
+Bokka · Sistema de Gestão Odontológica · Suporte: suporte@bokka.com.br

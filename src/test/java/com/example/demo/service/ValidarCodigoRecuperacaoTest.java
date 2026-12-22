@@ -69,6 +69,9 @@ class ValidarCodigoRecuperacaoTest {
     private AcessoUsuarioService acessoUsuarioService = new AcessoUsuarioService(
             mock(FuncionarioRepository.class), mock(DentistaRepository.class));
 
+    @Mock
+    private com.example.demo.repository.ContaRepository contaRepository;
+
     @InjectMocks
     private RecuperacaoSenhaService service;
 
@@ -90,9 +93,10 @@ class ValidarCodigoRecuperacaoTest {
         return dto;
     }
 
+    /** Vínculo sem Conta (antes da migração); o código da clínica é ignorado. */
     private void contaExiste() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user));
+        when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(user));
+        when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica));
     }
 
     private AuthToken tokenConsumido() {
@@ -138,18 +142,19 @@ class ValidarCodigoRecuperacaoTest {
     void todasAsFalhasTemMesmoStatusEMesmaMensagem() {
         User inativo = User.builder().id("u9").clinicaId("c1").email("off@x.com").ativo(false).build();
         Clinica clinicaInativa = Clinica.builder().id("c2").codigo("velha").nome("Velha").ativo(false).build();
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(clinicaRepository.findByCodigo("velha")).thenReturn(Optional.of(clinicaInativa));
-        when(clinicaRepository.findByCodigo("nao-existe")).thenReturn(Optional.empty());
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user));
-        when(userLookupService.buscarPorEmail("fantasma@x.com", "c1")).thenReturn(Optional.empty());
-        when(userLookupService.buscarPorEmail("off@x.com", "c1")).thenReturn(Optional.of(inativo));
+        User naVelha = User.builder().id("u8").clinicaId("c2").email("velha@x.com").ativo(true).build();
+        when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(user));
+        when(userLookupService.buscarContasPorEmail("off@x.com")).thenReturn(List.of(inativo));
+        when(userLookupService.buscarContasPorEmail("velha@x.com")).thenReturn(List.of(naVelha));
+        when(userLookupService.buscarContasPorEmail("fantasma@x.com")).thenReturn(List.of());
+        when(clinicaRepository.findAllById(List.of("c1"))).thenReturn(List.of(clinica));
+        when(clinicaRepository.findAllById(List.of("c2"))).thenReturn(List.of(clinicaInativa));
         when(authTokenService.consumirPorCodigo(any(), any(), any())).thenReturn(Optional.empty());
 
         List<ResponseStatusException> erros = List.of(
                 falha(dto("ana@x.com", "tainah", "123456")),
                 falha(dto("fantasma@x.com", "tainah", "123456")),
-                falha(dto("ana@x.com", "velha", "123456")),
+                falha(dto("velha@x.com", "velha", "123456")),
                 falha(dto("ana@x.com", "nao-existe", "123456")),
                 falha(dto("off@x.com", "tainah", "123456")));
 
@@ -157,7 +162,8 @@ class ValidarCodigoRecuperacaoTest {
             assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
             assertEquals(RecuperacaoSenhaService.MSG_CODIGO_INVALIDO, e.getReason());
         }
-        verify(authTokenService, times(4)).simularConferencia("123456");
+        verify(authTokenService, times(3)).simularConferencia("123456");
+        verify(authTokenService, times(2)).consumirPorCodigo("u1", TipoTokenAuthEnum.RESET_SENHA, "123456");
     }
 
     @Test
@@ -189,8 +195,6 @@ class ValidarCodigoRecuperacaoTest {
 
     @Test
     void limitePorIp_DezValidacoesEADecimaPrimeiraRecebe429Neutro() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail(any(), eq("c1"))).thenReturn(Optional.empty());
 
         for (int i = 0; i < RecuperacaoSenhaService.MAX_VALIDACOES_POR_IP; i++) {
             assertEquals(HttpStatus.BAD_REQUEST, falha(dto("pessoa" + i + "@x.com", "tainah", "123456")).getStatusCode());
@@ -203,8 +207,6 @@ class ValidarCodigoRecuperacaoTest {
 
     @Test
     void limitePorEmail_CincoValidacoesEASextaRecebe429MesmoDeIpsDiferentes() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail(any(), eq("c1"))).thenReturn(Optional.empty());
 
         for (int i = 0; i < RecuperacaoSenhaService.MAX_VALIDACOES_POR_EMAIL; i++) {
             final int n = i;
@@ -221,9 +223,7 @@ class ValidarCodigoRecuperacaoTest {
 
     @Test
     void limite429_ValeIgualParaEmailExistenteEInexistente() {
-        when(clinicaRepository.findByCodigo("tainah")).thenReturn(Optional.of(clinica));
-        when(userLookupService.buscarPorEmail("ana@x.com", "c1")).thenReturn(Optional.of(user));
-        when(userLookupService.buscarPorEmail("fantasma@x.com", "c1")).thenReturn(Optional.empty());
+        contaExiste();
         when(authTokenService.consumirPorCodigo(any(), any(), any())).thenReturn(Optional.empty());
 
         for (int i = 0; i < RecuperacaoSenhaService.MAX_VALIDACOES_POR_EMAIL; i++) {

@@ -79,14 +79,19 @@ public class ResendEmailSender implements EmailService {
 
     @Override
     public void enviar(String destinatario, String assunto, String html, String texto, String categoria) {
+        enviarConfirmando(destinatario, assunto, html, texto, categoria);
+    }
+
+    @Override
+    public boolean enviarConfirmando(String destinatario, String assunto, String html, String texto, String categoria) {
         if (modoLog() && !ambienteLocal) {
             log.warn("[E-MAIL NÃO ENVIADO - CHAVE DO RESEND AUSENTE] Para: {}, Assunto: {}", destinatario, assunto);
-            return;
+            return false;
         }
         if (modoLog()) {
             log.info("[E-MAIL - MODO LOG, não enviado]\nDe: {}\nResponder para: {}\nPara: {}\nAssunto: {}\nCategoria: {}\n{}\n---- texto simples ----\n{}",
                     remetente, responderPara, destinatario, assunto, categoria, html, texto);
-            return;
+            return false;
         }
         try {
             restClient.post()
@@ -95,8 +100,10 @@ public class ResendEmailSender implements EmailService {
                     .body(corpo(destinatario, assunto, html, texto, categoria))
                     .retrieve()
                     .toBodilessEntity();
+            return true;
         } catch (Exception e) {
             log.error("Falha ao enviar e-mail pelo Resend (assunto \"{}\"): {}", assunto, e.getMessage());
+            return false;
         }
     }
 
