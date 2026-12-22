@@ -207,6 +207,24 @@ Vale para a tabela de cada convênio e para a tabela particular, com as permiss�
 
 `PUT`, cópia e reajuste (convênio e particular) só gravam se a tabela não foi gravada por outra pessoa depois da leitura (condição em `tabelaAlteradaEm`). Senão: 409 `{"mensagem": "Não foi possível salvar: a tabela foi alterada por outra pessoa. Atualize a página e tente novamente."}`, sem gravar nada nem gerar histórico.
 
+## 10. Permissão `TABELA_PRECOS`
+
+Controla **alterar** as duas tabelas (mesmo padrão de `EMITIR_NOTA_FISCAL`):
+
+| Rota | Antes | Agora |
+|---|---|---|
+| `PUT /api/convenios/{id}/tabela-valores`, `POST .../copiar`, `POST .../reajuste` | `CONVENIOS` | `TABELA_PRECOS` |
+| `PUT /api/clinica/tabela-valores-particular`, `POST .../reajuste` | `PROCEDIMENTOS` + proprietário ou sócio | `TABELA_PRECOS` (sem a exigência de proprietário ou sócio) |
+| `GET /api/clinica/tabela-valores-particular` e `.../historico(/{versaoId})` | `PROCEDIMENTOS` ou `ODONTOGRAMA` | o mesmo ou `TABELA_PRECOS` |
+| `GET /api/convenios/{id}/tabela-valores/historico(/{versaoId})` | `CONVENIOS` | `CONVENIOS` ou `TABELA_PRECOS` |
+| `GET /api/convenios` e `GET /api/convenios/{id}` | `CONVENIOS`, `PACIENTES` (e `AGENDAMENTOS` no detalhe) | o mesmo ou `TABELA_PRECOS` (quem altera a tabela precisa ver o convênio) |
+| `GET /api/procedimentos/valor-sugerido` | sem mudança | sem mudança |
+
+- Sem a permissão: 403 padrão `{"mensagem": "Sem permissão para acessar este recurso."}`.
+- Padrão por cargo: proprietário e sócio (todas), administrador e financeiro. Recepcionista mantém `CONVENIOS` (cadastro e leitura) sem `TABELA_PRECOS`. O proprietário concede ou retira em Usuários e permissões.
+- Usuários existentes: sem lista personalizada, seguem o padrão do cargo e passam a ter a permissão (ou não) sem nenhuma alteração de dados. Com lista personalizada gravada, não ganham sozinhos; o dono concede na tela. Nenhum dado de produção é alterado na subida.
+- Efeito colateral: administrador com lista personalizada que hoje edita a tabela do convênio (por `CONVENIOS`) deixa de editar até o dono conceder `TABELA_PRECOS`.
+
 ## 6. Compatibilidade
 
 Nada é migrado. Convênio sem tabela responde `tabelaValores: []`; procedimento antigo tem `convenioId` nulo.

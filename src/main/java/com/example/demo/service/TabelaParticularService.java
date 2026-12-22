@@ -4,15 +4,12 @@ import com.example.demo.dto.ConvenioDTOs.AlterarTabela;
 import com.example.demo.dto.ConvenioDTOs.TabelaParticular;
 import com.example.demo.model.Clinica;
 import com.example.demo.model.ItemTabelaConvenio;
-import com.example.demo.model.User;
 import com.example.demo.security.AuthContextHelper;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -21,7 +18,6 @@ import java.util.List;
 @Service
 public class TabelaParticularService {
 
-    static final String MSG_SO_DONO = "Somente o proprietário ou sócio pode alterar a tabela de preços particular.";
 
     private final MongoTemplate mongoTemplate;
     private final HistoricoTabelaService historicoTabelaService;
@@ -41,16 +37,14 @@ public class TabelaParticularService {
                 c == null ? null : c.getTabelaParticularAlteradaPor(), c == null ? null : c.getTabelaParticularAlteradaEm());
     }
 
-    /** Substitui a tabela inteira; lista vazia apaga. Só proprietário ou sócio. */
+    /** Substitui a tabela inteira; lista vazia apaga. Quem altera: permissão TABELA_PRECOS (SecurityConfig). */
     public TabelaParticular alterar(AlterarTabela pedido) {
-        exigirDono();
         LocalDate vigente = ConvenioService.vigencia(pedido);
         List<ItemTabelaConvenio> itens = ConvenioService.itensValidados(pedido);
         return gravar(consultar(), itens, vigente);
     }
 
     public com.example.demo.dto.ConvenioDTOs.ReajusteParticular reajustar(com.example.demo.dto.ConvenioDTOs.Reajuste pedido) {
-        exigirDono();
         TabelaParticular atual = consultar();
         ConvenioService.ResultadoReajuste r = ConvenioService.reajustar(atual.itens(), pedido, atual.tabelaVigenteDesde());
         if (Boolean.TRUE.equals(pedido.simular())) {
@@ -68,12 +62,6 @@ public class TabelaParticularService {
         return historicoTabelaService.detalhe(AuthContextHelper.currentClinicaId(), null, versaoId);
     }
 
-    private void exigirDono() {
-        User quem = AuthContextHelper.currentUser();
-        if (!quem.temAcessoTotal()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MSG_SO_DONO);
-        }
-    }
 
     /** Grava com autor e data e guarda a versão anterior se a vigência avançou (seção 9.2). */
     private TabelaParticular gravar(TabelaParticular atual, List<ItemTabelaConvenio> itens, LocalDate vigente) {

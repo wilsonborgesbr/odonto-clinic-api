@@ -337,8 +337,8 @@ class TabelaConvenioIntegracaoTest extends AssinaturaTestBase {
         assertTrue(vazia.get("tabelaVigenteDesde").isNull());
         String corpo = "{\"tabelaVigenteDesde\":\"2027-01-01\",\"itens\":[" + item("SELANTE", "4000", null) + "," + item("PROFILAXIA", "15000", "81000065") + "]}";
         MockHttpServletResponse negado = chamar(HttpMethod.PUT, PARTICULAR, recepcao, corpo);
-        assertEquals(403, negado.getStatus());
-        assertEquals("Somente o proprietário ou sócio pode alterar a tabela de preços particular.", json(negado).get("mensagem").asString());
+        assertEquals(403, negado.getStatus(), "sem TABELA_PRECOS");
+        assertEquals("Sem permissão para acessar este recurso.", json(negado).get("mensagem").asString());
         campo(chamar(HttpMethod.PUT, PARTICULAR, dono, "{\"itens\":[" + item("PROFILAXIA", "0", null) + "]}"), "itens[0].valorCentavos", MSG_VALOR);
         JsonNode t = ok(chamar(HttpMethod.PUT, PARTICULAR, dono, corpo));
         assertEquals("2027-01-01", t.get("tabelaVigenteDesde").asString());
@@ -479,9 +479,13 @@ class TabelaConvenioIntegracaoTest extends AssinaturaTestBase {
     void reajusteEHistorico_DaTabelaParticular() throws Exception {
         ok(chamar(HttpMethod.PUT, PARTICULAR, dono, "{\"tabelaVigenteDesde\":\"2027-01-01\",\"itens\":[" + item("PROFILAXIA", "15000", null) + ","
                 + item("APARELHO_METALICO", "200000", null) + "]}"));
-        MockHttpServletResponse negado = reajuste(PARTICULAR, recepcao, "{\"percentual\":10}");
-        assertEquals(403, negado.getStatus());
-        assertEquals("Somente o proprietário ou sócio pode alterar a tabela de preços particular.", json(negado).get("mensagem").asString());
+        assertEquals(403, reajuste(PARTICULAR, recepcao, "{\"percentual\":10}").getStatus(), "sem TABELA_PRECOS");
+        // Administrador com TABELA_PRECOS altera a particular (não precisa ser proprietário ou sócio)
+        User admin = usuario(pro, RoleEnum.ADMINISTRADOR);
+        admin.setPermissoes(EnumSet.of(PermissaoEnum.TABELA_PRECOS));
+        admin = userRepository.save(admin);
+        MockHttpServletResponse doAdmin = reajuste(PARTICULAR, admin, "{\"percentual\":1,\"simular\":true}");
+        assertEquals(200, doAdmin.getStatus(), doAdmin.getContentAsString());
 
         JsonNode previa = ok(reajuste(PARTICULAR, dono, "{\"percentual\":10,\"especialidade\":\"ORTODONTIA\",\"simular\":true}"));
         assertEquals(1, previa.get("itensAlterados").asInt());

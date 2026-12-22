@@ -181,24 +181,24 @@ class PermissaoPorModuloIntegracaoTest {
             rota("PUT", "/api/funcionarios/" + ID, FUNCIONARIOS),
             rotaSoDono("DELETE", "/api/funcionarios/" + ID, FUNCIONARIOS),
             rotaSoDono("PATCH", "/api/funcionarios/" + ID + "/reativar", FUNCIONARIOS),
-            rota("GET", "/api/convenios", CONVENIOS, PACIENTES),
-            rota("GET", "/api/convenios/" + ID, CONVENIOS, PACIENTES, AGENDAMENTOS),
+            rota("GET", "/api/convenios", CONVENIOS, PACIENTES, TABELA_PRECOS),
+            rota("GET", "/api/convenios/" + ID, CONVENIOS, PACIENTES, AGENDAMENTOS, TABELA_PRECOS),
             rota("POST", "/api/convenios", CONVENIOS),
             rota("PUT", "/api/convenios/" + ID, CONVENIOS),
             rota("DELETE", "/api/convenios/" + ID, CONVENIOS),
             rota("PATCH", "/api/convenios/" + ID + "/reativar", CONVENIOS),
-            rota("PUT", "/api/convenios/" + ID + "/tabela-valores", CONVENIOS),
-            rota("POST", "/api/convenios/" + ID + "/tabela-valores/copiar", CONVENIOS),
-            rota("POST", "/api/convenios/" + ID + "/tabela-valores/reajuste", CONVENIOS),
-            rota("GET", "/api/convenios/" + ID + "/tabela-valores/historico", CONVENIOS),
-            rota("GET", "/api/convenios/" + ID + "/tabela-valores/historico/" + ID, CONVENIOS),
+            rota("PUT", "/api/convenios/" + ID + "/tabela-valores", TABELA_PRECOS),
+            rota("POST", "/api/convenios/" + ID + "/tabela-valores/copiar", TABELA_PRECOS),
+            rota("POST", "/api/convenios/" + ID + "/tabela-valores/reajuste", TABELA_PRECOS),
+            rota("GET", "/api/convenios/" + ID + "/tabela-valores/historico", CONVENIOS, TABELA_PRECOS),
+            rota("GET", "/api/convenios/" + ID + "/tabela-valores/historico/" + ID, CONVENIOS, TABELA_PRECOS),
             rota("GET", "/api/procedimentos/valor-sugerido", PROCEDIMENTOS, ODONTOGRAMA),
             rota("GET", "/api/contas-receber/convenios/resumo", AUDITORIA_FINANCEIRA),
-            rota("GET", "/api/clinica/tabela-valores-particular", PROCEDIMENTOS, ODONTOGRAMA),
-            rotaSoDono("PUT", "/api/clinica/tabela-valores-particular", PROCEDIMENTOS),
-            rotaSoDono("POST", "/api/clinica/tabela-valores-particular/reajuste", PROCEDIMENTOS),
-            rota("GET", "/api/clinica/tabela-valores-particular/historico", PROCEDIMENTOS, ODONTOGRAMA),
-            rota("GET", "/api/clinica/tabela-valores-particular/historico/" + ID, PROCEDIMENTOS, ODONTOGRAMA),
+            rota("GET", "/api/clinica/tabela-valores-particular", PROCEDIMENTOS, ODONTOGRAMA, TABELA_PRECOS),
+            rota("PUT", "/api/clinica/tabela-valores-particular", TABELA_PRECOS),
+            rota("POST", "/api/clinica/tabela-valores-particular/reajuste", TABELA_PRECOS),
+            rota("GET", "/api/clinica/tabela-valores-particular/historico", PROCEDIMENTOS, ODONTOGRAMA, TABELA_PRECOS),
+            rota("GET", "/api/clinica/tabela-valores-particular/historico/" + ID, PROCEDIMENTOS, ODONTOGRAMA, TABELA_PRECOS),
             rota("POST", "/api/contas-receber/convenios/" + ID + "/baixa-lote", AUDITORIA_FINANCEIRA));
 
     static boolean mongoLocalDisponivel() {
@@ -337,6 +337,32 @@ class PermissaoPorModuloIntegracaoTest {
             assertEquals(200, chamar("GET", "/api/convenios", token).statusCode(), role.name());
             assertEquals(403, chamar("POST", "/api/convenios", token).statusCode(), role.name());
         }
+    }
+
+    @Test
+    void tabelaDePrecos_PadraoPorCargo_RecepcionistaLeConveniosMasNaoAlteraTabela() throws Exception {
+        EnumSet<RoleEnum> com = EnumSet.noneOf(RoleEnum.class);
+        for (RoleEnum role : RoleEnum.values()) {
+            if (role.permissoesPadrao().contains(TABELA_PRECOS)) com.add(role);
+        }
+        assertEquals(EnumSet.of(RoleEnum.PROPRIETARIO, RoleEnum.SOCIO, RoleEnum.ADMINISTRADOR, RoleEnum.FINANCEIRO), com);
+
+        String recepcao = token(RoleEnum.RECEPCIONISTA, null);
+        assertEquals(200, chamar("GET", "/api/convenios", recepcao).statusCode());
+        assertEquals(403, chamar("PUT", "/api/convenios/" + ID + "/tabela-valores", recepcao).statusCode());
+        assertEquals(403, chamar("PUT", "/api/clinica/tabela-valores-particular", recepcao).statusCode());
+
+        // Financeiro (padrão, sem CONVENIOS nem PROCEDIMENTOS) vê o convênio e as tabelas e as altera
+        String financeiro = token(RoleEnum.FINANCEIRO, null);
+        assertEquals(200, chamar("GET", "/api/convenios", financeiro).statusCode());
+        assertEquals(200, chamar("GET", "/api/clinica/tabela-valores-particular", financeiro).statusCode());
+        assertNotEquals(403, chamar("PUT", "/api/clinica/tabela-valores-particular", financeiro).statusCode());
+        assertNotEquals(403, chamar("POST", "/api/convenios/" + ID + "/tabela-valores/reajuste", financeiro).statusCode());
+
+        // Lista personalizada sem TABELA_PRECOS (usuário antigo): não altera até o dono conceder
+        String adminAntigo = token(RoleEnum.ADMINISTRADOR, EnumSet.of(DASHBOARD, CONVENIOS, PROCEDIMENTOS));
+        assertEquals(403, chamar("PUT", "/api/convenios/" + ID + "/tabela-valores", adminAntigo).statusCode());
+        assertEquals(200, chamar("GET", "/api/clinica/tabela-valores-particular", adminAntigo).statusCode());
     }
 
     /** Rota nova em /api sem regra no SecurityConfig ficaria aberta a qualquer usuário logado: este teste acusa. */

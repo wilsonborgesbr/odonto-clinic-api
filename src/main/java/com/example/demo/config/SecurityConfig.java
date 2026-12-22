@@ -50,6 +50,7 @@ public class SecurityConfig {
     private static final String CONVENIOS = PermissaoEnum.CONVENIOS.name();
     private static final String AUDITORIA_FINANCEIRA = PermissaoEnum.AUDITORIA_FINANCEIRA.name();
     private static final String EMITIR_NOTA_FISCAL = PermissaoEnum.EMITIR_NOTA_FISCAL.name();
+    private static final String TABELA_PRECOS = PermissaoEnum.TABELA_PRECOS.name();
 
     @Autowired
     private SecurityFilter securityFilter;
@@ -139,12 +140,17 @@ public class SecurityConfig {
                         .requestMatchers("/api/clinica/logo").authenticated()
                         // Dados da clínica: todo logado lê; alterar exige proprietário ou sócio (no serviço)
                         .requestMatchers("/api/clinica/dados").authenticated()
-                        // Tabela particular: lida por quem lança procedimentos; alterar exige ainda proprietário ou sócio (no serviço)
-                        .requestMatchers(HttpMethod.GET, "/api/clinica/tabela-valores-particular").hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA)
-                        .requestMatchers(HttpMethod.PUT, "/api/clinica/tabela-valores-particular").hasAuthority(PROCEDIMENTOS)
-                        .requestMatchers(HttpMethod.POST, "/api/clinica/tabela-valores-particular/reajuste").hasAuthority(PROCEDIMENTOS)
+                        // Tabelas de preços: lidas por quem lança procedimentos; alterar, copiar e reajustar exigem TABELA_PRECOS
+                        .requestMatchers(HttpMethod.GET, "/api/clinica/tabela-valores-particular").hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA, TABELA_PRECOS)
+                        .requestMatchers(HttpMethod.PUT, "/api/clinica/tabela-valores-particular").hasAuthority(TABELA_PRECOS)
+                        .requestMatchers(HttpMethod.POST, "/api/clinica/tabela-valores-particular/reajuste").hasAuthority(TABELA_PRECOS)
                         .requestMatchers(HttpMethod.GET, "/api/clinica/tabela-valores-particular/historico", "/api/clinica/tabela-valores-particular/historico/*")
-                        .hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA)
+                        .hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA, TABELA_PRECOS)
+                        .requestMatchers(HttpMethod.PUT, "/api/convenios/*/tabela-valores").hasAuthority(TABELA_PRECOS)
+                        .requestMatchers(HttpMethod.POST, "/api/convenios/*/tabela-valores/copiar", "/api/convenios/*/tabela-valores/reajuste")
+                        .hasAuthority(TABELA_PRECOS)
+                        .requestMatchers(HttpMethod.GET, "/api/convenios/*/tabela-valores/historico", "/api/convenios/*/tabela-valores/historico/*")
+                        .hasAnyAuthority(CONVENIOS, TABELA_PRECOS)
                         .requestMatchers(HttpMethod.GET, "/api/procedimentos/**", "/api/odontogramas/**")
                                 .hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA)
                         .requestMatchers("/api/procedimentos/**").hasAuthority(PROCEDIMENTOS)
@@ -154,8 +160,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/dentistas/**").hasAuthority(DENTISTAS)
                         .requestMatchers("/api/funcionarios/**").hasAuthority(FUNCIONARIOS)
                         // O cadastro do paciente escolhe o convênio; a ficha (também aberta pela agenda) mostra o nome
-                        .requestMatchers(HttpMethod.GET, "/api/convenios").hasAnyAuthority(CONVENIOS, PACIENTES)
-                        .requestMatchers(HttpMethod.GET, "/api/convenios/*").hasAnyAuthority(CONVENIOS, PACIENTES, AGENDAMENTOS)
+                        .requestMatchers(HttpMethod.GET, "/api/convenios").hasAnyAuthority(CONVENIOS, PACIENTES, TABELA_PRECOS)
+                        .requestMatchers(HttpMethod.GET, "/api/convenios/*").hasAnyAuthority(CONVENIOS, PACIENTES, AGENDAMENTOS, TABELA_PRECOS)
                         .requestMatchers("/api/convenios/**").hasAuthority(CONVENIOS)
                         // Relatórios: produtividade é da agenda; os demais são financeiros (rota nova nasce financeira)
                         .requestMatchers("/api/relatorios/produtividade/**").hasAuthority(AGENDAMENTOS)
