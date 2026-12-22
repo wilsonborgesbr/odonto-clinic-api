@@ -1,6 +1,6 @@
 # Contrato: fotos de dentistas, funcionários e pacientes
 
-Substitui as fotos guardadas só no navegador. Mesmas regras da foto de perfil (`docs/contrato-foto-perfil.md`): PNG, JPEG ou WebP conferidos pela assinatura do arquivo, até 500 KB (o frontend reduz antes, com `lib/fotoPerfil.ts`), resposta binária com `Cache-Control: no-cache, private`.
+Substitui as fotos guardadas só no navegador. Mesmas regras da foto de perfil (`docs/contrato-foto-perfil.md`): PNG, JPEG ou WebP conferidos pela assinatura do arquivo, até 500 KB (o frontend reduz antes, com `lib/fotoPerfil.ts`), resposta binária com `Cache-Control: no-cache, private`. Com `?v=<versão>` (o `fotoAtualizadaEm`) a resposta vem com `Cache-Control: max-age=31536000, private, immutable` (o navegador guarda por um ano, e a versão muda a cada envio); sem `?v=` ou com `?v=` vazio, `no-cache, private`. O logotipo da clínica não muda. WebP real de 320 px (VP8) conferido nos testes.
 
 ## Rotas
 

@@ -100,6 +100,14 @@ class FotoCadastroIntegracaoTest extends AssinaturaTestBase {
         assertEquals("no-cache, private", lida.getHeader("Cache-Control"));
         assertArrayEquals(WEBP, lida.getContentAsByteArray());
         String versao = json(ok).get("atualizadoEm").asString();
+        assertEquals(FotoUsuarioIntegracaoTest.IMUTAVEL, chamar(HttpMethod.GET, url + "?v=" + versao, dono, null).getHeader("Cache-Control"));
+        byte[] real = FotoUsuarioIntegracaoTest.webp320();
+        MockHttpServletResponse webpReal = enviar(url, dono, real);
+        assertEquals("image/webp", json(webpReal).get("tipo").asString());
+        assertArrayEquals(real, chamar(HttpMethod.GET, url, dono, null).getContentAsByteArray());
+        assertArrayEquals(real, Files.readAllBytes(arquivo));
+        ok = enviar(url, dono, WEBP);
+        versao = json(ok).get("atualizadoEm").asString();
         assertEquals(versao, json(chamar(HttpMethod.GET, "/api/pacientes/" + p.getId(), dono, null)).get("fotoAtualizadaEm").asString());
         assertEquals(versao, primeiraLinha("/api/pacientes").get("fotoAtualizadaEm").asString(), "na listagem, sem GET por linha");
         JsonNode resumo = json(chamar(HttpMethod.GET, "/api/pacientes/resumo?ids=" + p.getId(), dono, null)).get(0);
@@ -157,6 +165,12 @@ class FotoCadastroIntegracaoTest extends AssinaturaTestBase {
             assertEquals(200, ok.getStatus(), ok.getContentAsString());
             assertArrayEquals(JPEG, chamar(HttpMethod.GET, url, dono, null).getContentAsByteArray());
             String versao = json(ok).get("atualizadoEm").asString();
+            assertEquals(FotoUsuarioIntegracaoTest.IMUTAVEL, chamar(HttpMethod.GET, url + "?v=" + versao, dono, null).getHeader("Cache-Control"), base);
+            assertEquals("no-cache, private", chamar(HttpMethod.GET, url, dono, null).getHeader("Cache-Control"), base);
+            byte[] real = FotoUsuarioIntegracaoTest.webp320();
+            assertEquals("image/webp", json(enviar(url, dono, real)).get("tipo").asString(), base);
+            assertArrayEquals(real, chamar(HttpMethod.GET, url, dono, null).getContentAsByteArray(), base);
+            versao = json(enviar(url, dono, JPEG)).get("atualizadoEm").asString();
             assertEquals(versao, json(chamar(HttpMethod.GET, base, dono, null)).get("fotoAtualizadaEm").asString(), base);
             assertEquals(versao, primeiraLinha(base.substring(0, base.lastIndexOf('/'))).get("fotoAtualizadaEm").asString(), base);
 

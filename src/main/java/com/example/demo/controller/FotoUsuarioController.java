@@ -2,7 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.FotoUsuario;
 import com.example.demo.service.FotoUsuarioService;
-import org.springframework.http.CacheControl;
+import com.example.demo.util.CacheDeFoto;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,13 +26,13 @@ public class FotoUsuarioController {
     }
 
     @GetMapping("/me/foto")
-    public ResponseEntity<byte[]> minha() {
-        return imagem(service.buscarDoLogado());
+    public ResponseEntity<byte[]> minha(@RequestParam(value = "v", required = false) String v) {
+        return imagem(service.buscarDoLogado(), v);
     }
 
     @GetMapping("/{id}/foto")
-    public ResponseEntity<byte[]> deUsuario(@PathVariable String id) {
-        return imagem(service.buscar(id));
+    public ResponseEntity<byte[]> deUsuario(@PathVariable String id, @RequestParam(value = "v", required = false) String v) {
+        return imagem(service.buscar(id), v);
     }
 
     @PutMapping(value = "/me/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -46,8 +46,8 @@ public class FotoUsuarioController {
         return ResponseEntity.noContent().build();
     }
 
-    private static ResponseEntity<byte[]> imagem(FotoUsuario foto) {
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(foto.getTipo())).cacheControl(CacheControl.noCache().cachePrivate())
+    private static ResponseEntity<byte[]> imagem(FotoUsuario foto, String versao) {
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(foto.getTipo())).cacheControl(CacheDeFoto.para(versao))
                 .body(foto.getDados());
     }
 }

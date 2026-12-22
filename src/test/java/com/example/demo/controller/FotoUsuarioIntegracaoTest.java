@@ -32,6 +32,15 @@ class FotoUsuarioIntegracaoTest extends AssinaturaTestBase {
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 9, 9};
     private static final byte[] WEBP = {'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' '};
 
+    static final String IMUTAVEL = "max-age=31536000, private, immutable";
+
+    /** WebP real de 320 x 320 px (VP8, gerado com libwebp), como o que o frontend envia. */
+    static byte[] webp320() throws java.io.IOException {
+        try (var in = FotoUsuarioIntegracaoTest.class.getResourceAsStream("/imagens/foto-320.webp")) {
+            return in.readAllBytes();
+        }
+    }
+
     private Clinica pro;
     private User dono;
     private User recepcao;
@@ -93,6 +102,18 @@ class FotoUsuarioIntegracaoTest extends AssinaturaTestBase {
         assertTrue(lida.getContentType().startsWith("image/webp"));
         assertEquals("no-cache, private", lida.getHeader("Cache-Control"));
         assertArrayEquals(webp, lida.getContentAsByteArray());
+        String versao = json(ok).get("atualizadoEm").asString();
+        assertEquals(IMUTAVEL, chamar(HttpMethod.GET, MINHA + "?v=" + versao, recepcao, null).getHeader("Cache-Control"));
+        assertEquals(IMUTAVEL, chamar(HttpMethod.GET, "/api/usuarios/" + recepcao.getId() + "/foto?v=" + versao, dono, null)
+                .getHeader("Cache-Control"));
+        assertEquals("no-cache, private", chamar(HttpMethod.GET, MINHA + "?v=", recepcao, null).getHeader("Cache-Control"));
+
+        byte[] real = webp320();
+        MockHttpServletResponse webpReal = enviar(MINHA, recepcao, real, "foto.webp", "image/webp");
+        assertEquals(200, webpReal.getStatus(), webpReal.getContentAsString());
+        assertEquals("image/webp", json(webpReal).get("tipo").asString());
+        assertArrayEquals(real, chamar(HttpMethod.GET, MINHA, recepcao, null).getContentAsByteArray());
+        assertEquals(200, enviar(MINHA, recepcao, webp, "foto.webp", "image/webp").getStatus());
 
         assertEquals(200, enviar(MINHA, dono, JPEG, "d.jpg", "image/jpeg").getStatus());
         assertEquals(200, chamar(HttpMethod.GET, "/api/usuarios/" + dono.getId() + "/foto", dono, null).getStatus(), "pelo id também");

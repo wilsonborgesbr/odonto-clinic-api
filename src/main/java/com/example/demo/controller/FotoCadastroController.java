@@ -3,7 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.service.FotoCadastroService;
 import com.example.demo.service.FotoCadastroService.Cadastro;
 import com.example.demo.service.FotoUsuarioService;
-import org.springframework.http.CacheControl;
+import com.example.demo.util.CacheDeFoto;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,18 +29,18 @@ public class FotoCadastroController {
     }
 
     @GetMapping(DENTISTA)
-    public ResponseEntity<byte[]> dentista(@PathVariable String id) {
-        return imagem(service.buscar(Cadastro.DENTISTA, id));
+    public ResponseEntity<byte[]> dentista(@PathVariable String id, @RequestParam(value = "v", required = false) String v) {
+        return imagem(service.buscar(Cadastro.DENTISTA, id), v);
     }
 
     @GetMapping(FUNCIONARIO)
-    public ResponseEntity<byte[]> funcionario(@PathVariable String id) {
-        return imagem(service.buscar(Cadastro.FUNCIONARIO, id));
+    public ResponseEntity<byte[]> funcionario(@PathVariable String id, @RequestParam(value = "v", required = false) String v) {
+        return imagem(service.buscar(Cadastro.FUNCIONARIO, id), v);
     }
 
     @GetMapping(PACIENTE)
-    public ResponseEntity<byte[]> paciente(@PathVariable String id) {
-        return imagem(service.buscar(Cadastro.PACIENTE, id));
+    public ResponseEntity<byte[]> paciente(@PathVariable String id, @RequestParam(value = "v", required = false) String v) {
+        return imagem(service.buscar(Cadastro.PACIENTE, id), v);
     }
 
     @PutMapping(value = DENTISTA, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -79,8 +79,8 @@ public class FotoCadastroController {
         return ResponseEntity.noContent().build();
     }
 
-    private static ResponseEntity<byte[]> imagem(FotoCadastroService.Imagem foto) {
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(foto.tipo())).cacheControl(CacheControl.noCache().cachePrivate())
+    private static ResponseEntity<byte[]> imagem(FotoCadastroService.Imagem foto, String versao) {
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(foto.tipo())).cacheControl(CacheDeFoto.para(versao))
                 .body(foto.dados());
     }
 }

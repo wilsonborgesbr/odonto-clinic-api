@@ -4,7 +4,7 @@ Mesmo padrão do logotipo da clínica (`docs/contrato-logo-clinica.md`). Fica no
 
 ## `GET /api/usuarios/me/foto` e `GET /api/usuarios/{id}/foto`
 
-Qualquer usuário logado. `me` é a própria foto; `{id}` é a de outro usuário **da mesma clínica** (avatar na lista de usuários e no topo). Resposta 200 com a imagem (corpo binário), `Content-Type` `image/png`, `image/jpeg` ou `image/webp` e `Cache-Control: no-cache`. Sem foto, usuário inexistente ou de outra clínica: 404 `{"mensagem": "Foto não cadastrada."}`.
+Qualquer usuário logado. `me` é a própria foto; `{id}` é a de outro usuário **da mesma clínica** (avatar na lista de usuários e no topo). Resposta 200 com a imagem (corpo binário), `Content-Type` `image/png`, `image/jpeg` ou `image/webp` e `Cache-Control: no-cache, private`. Com `?v=<versão>` (o `fotoAtualizadaEm`) a resposta vem com `Cache-Control: max-age=31536000, private, immutable` (o navegador guarda por um ano, e a versão muda a cada envio); sem `?v=` ou com `?v=` vazio, `no-cache, private`. O logotipo da clínica não muda. Sem foto, usuário inexistente ou de outra clínica: 404 `{"mensagem": "Foto não cadastrada."}`.
 
 ## `PUT /api/usuarios/me/foto`
 
