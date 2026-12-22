@@ -232,4 +232,60 @@ class AgendamentoPermissaoIntegracaoTest {
         }
         assertEquals(200, ler("/api/pacientes", token(RoleEnum.RECEPCIONISTA)));
     }
+
+    // ───────────── confirmação pelo WhatsApp (docs/contrato-confirmacao-whatsapp.md) ─────────────
+
+    @Test
+    void confirmacaoEnviada_MarcaIdempotenteSoAgendadoELimpaAoRemarcar() throws Exception {
+        String id = agendar();
+        String url = "/api/agendamentos/" + id + "/confirmacao-enviada";
+        User recepcao = userRepository.save(User.builder().name("Ana Souza").email(UUID.randomUUID() + "@teste.com").password("x")
+                .clinicaId(CLINICA).role(RoleEnum.RECEPCIONISTA).ativo(true).build());
+        String token = token(recepcao);
+        assertEquals(403, chamar("POST", url, token(RoleEnum.FINANCEIRO), null).statusCode(), "sem AGENDAMENTOS");
+
+        HttpResponse<String> r = chamar("POST", url, token, null);
+        assertEquals(200, r.statusCode(), r.body());
+        JsonNode a = JSON.readTree(r.body());
+        assertEquals("Ana Souza", a.get("confirmacaoEnviadaPor").asString());
+        assertEquals("AGENDADO", a.get("status").asString(), "o status não muda");
+        LocalDateTime primeira = LocalDateTime.parse(a.get("confirmacaoEnviadaEm").asString());
+        assertTrue(java.time.Duration.between(primeira, LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA)).abs().toMinutes() < 2,
+                "hora de Brasília mesmo com o servidor em UTC: " + primeira);
+        Thread.sleep(5);
+        JsonNode reenvio = JSON.readTree(chamar("POST", url, token(RoleEnum.PROPRIETARIO), null).body());
+        assertEquals("U", reenvio.get("confirmacaoEnviadaPor").asString(), "reenviar atualiza autor e data");
+        assertTrue(LocalDateTime.parse(reenvio.get("confirmacaoEnviadaEm").asString()).isAfter(primeira));
+
+        // O PUT ignora os campos e os preserva; mudar o status também preserva
+        String forjado = corpo(INICIO, "CONFIRMADO").replace("}", ",\"confirmacaoEnviadaPor\":\"Outro\",\"confirmacaoEnviadaEm\":null}");
+        JsonNode editado = JSON.readTree(chamar("PUT", "/api/agendamentos/" + id, token, forjado).body());
+        assertEquals("U", editado.get("confirmacaoEnviadaPor").asString());
+        assertFalse(editado.get("confirmacaoEnviadaEm").isNull());
+
+        // Status diferente de Agendado: 409 sem gravar
+        HttpResponse<String> conflito = chamar("POST", url, token, null);
+        assertEquals(409, conflito.statusCode());
+        assertEquals("A confirmação só pode ser enviada para agendamentos com status Agendado.",
+                JSON.readTree(conflito.body()).get("mensagem").asString());
+        assertEquals("U", mongo.findById(id, Agendamento.class).getConfirmacaoEnviadaPor());
+
+        // Remarcar o horário limpa a marca
+        JsonNode remarcado = JSON.readTree(chamar("PUT", "/api/agendamentos/" + id, token, corpo(INICIO.plusDays(1), "AGENDADO")).body());
+        assertTrue(remarcado.get("confirmacaoEnviadaEm").isNull());
+        assertTrue(remarcado.get("confirmacaoEnviadaPor").isNull());
+
+        // Outra clínica ou inexistente: 404; o cadastro ignora os campos
+        Agendamento alheio = new Agendamento();
+        alheio.setClinicaId("clinica-b");
+        alheio.setStatus(StatusAgendamentoEnum.AGENDADO);
+        String idAlheio = mongo.save(alheio).getId();
+        assertEquals(404, chamar("POST", "/api/agendamentos/" + idAlheio + "/confirmacao-enviada", token, null).statusCode());
+        assertNull(mongo.findById(idAlheio, Agendamento.class).getConfirmacaoEnviadaEm());
+        assertEquals(404, chamar("POST", "/api/agendamentos/inexistente/confirmacao-enviada", token, null).statusCode());
+        HttpResponse<String> criado = chamar("POST", "/api/agendamentos", token,
+                corpo(INICIO.plusDays(3), "AGENDADO").replace("}", ",\"confirmacaoEnviadaPor\":\"Outro\"}"));
+        assertTrue(criado.statusCode() == 200 || criado.statusCode() == 201, criado.body());
+        assertTrue(JSON.readTree(criado.body()).get("confirmacaoEnviadaPor").isNull());
+    }
 }

@@ -161,7 +161,7 @@ public class ConvenioService {
     private Convenio gravarTabela(Convenio c, List<ItemTabelaConvenio> itens, LocalDate vigente) {
         HistoricoTabelaService.Atual anterior = new HistoricoTabelaService.Atual(c.getTabelaValores(), c.getTabelaVigenteDesde(),
                 c.getTabelaAlteradaPor(), c.getTabelaAlteradaEm());
-        LocalDateTime agora = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        LocalDateTime agora = LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         // Proteção otimista: só grava se ninguém gravou a tabela depois da leitura
         org.springframework.data.mongodb.core.query.Update u = new org.springframework.data.mongodb.core.query.Update()
                 .set("tabelaValores", itens)

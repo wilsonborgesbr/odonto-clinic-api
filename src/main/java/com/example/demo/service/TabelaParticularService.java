@@ -65,7 +65,7 @@ public class TabelaParticularService {
 
     /** Grava com autor e data e guarda a versão anterior se a vigência avançou (seção 9.2). */
     private TabelaParticular gravar(TabelaParticular atual, List<ItemTabelaConvenio> itens, LocalDate vigente) {
-        java.time.LocalDateTime agora = java.time.LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        java.time.LocalDateTime agora = java.time.LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         Update u = new Update().set("tabelaValoresParticular", itens)
                 .set("tabelaParticularAlteradaPor", AuthContextHelper.currentUser().getName())
                 .set("tabelaParticularAlteradaEm", agora);

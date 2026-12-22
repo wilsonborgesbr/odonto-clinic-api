@@ -62,6 +62,12 @@ public class AgendamentoController {
         return ResponseEntity.ok(agendamento);
     }
 
+    /** Registra a confirmação enviada pelo WhatsApp (docs/contrato-confirmacao-whatsapp.md). */
+    @PostMapping("/{id}/confirmacao-enviada")
+    public ResponseEntity<Agendamento> confirmacaoEnviada(@PathVariable String id) {
+        return ResponseEntity.ok(agendamentoService.registrarConfirmacaoEnviada(id));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<Agendamento> atualizar(@PathVariable String id, @RequestBody @Valid Agendamento agendamento) {
         Agendamento agendamentoAtualizado = agendamentoService.atualizar(id, agendamento);

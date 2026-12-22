@@ -66,6 +66,13 @@ public class Agendamento {
 
     private String observacoes;
 
+    /** Confirmação enviada pelo WhatsApp (manual): quando e por quem (nome). Muda só por POST /confirmacao-enviada. */
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private LocalDateTime confirmacaoEnviadaEm;
+
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private String confirmacaoEnviadaPor;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

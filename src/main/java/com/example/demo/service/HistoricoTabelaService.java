@@ -49,7 +49,7 @@ public class HistoricoTabelaService {
                 .itens(atual.itens())
                 .alteradaPor(atual.alteradaPor())
                 .alteradaEm(atual.alteradaEm())
-                .arquivadaEm(LocalDateTime.now())
+                .arquivadaEm(LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA))
                 .build());
         Query antigas = daTabela(clinicaId, convenioId).with(ordem()).skip(MAX_VERSOES);
         antigas.fields().include("id");

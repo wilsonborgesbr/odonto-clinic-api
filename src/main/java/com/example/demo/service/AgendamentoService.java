@@ -38,6 +38,9 @@ public class AgendamentoService {
     private AgendamentoRepository agendamentoRepository;
 
     @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
+
+    @Autowired
     private PacienteRepository pacienteRepository;
 
     @Autowired
@@ -190,6 +193,26 @@ public class AgendamentoService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Agendamento não encontrado."));
     }
 
+    static final String MSG_CONFIRMACAO_STATUS = "A confirmação só pode ser enviada para agendamentos com status Agendado.";
+
+    /** Registra que a confirmação foi enviada pelo WhatsApp; só com status AGENDADO; idempotente. Não muda o status. */
+    public Agendamento registrarConfirmacaoEnviada(String id) {
+        String clinicaId = AuthContextHelper.currentClinicaId();
+        var resultado = mongoTemplate.updateFirst(
+                org.springframework.data.mongodb.core.query.Query.query(org.springframework.data.mongodb.core.query.Criteria.where("id").is(id)
+                        .and("clinicaId").is(clinicaId).and("status").is(StatusAgendamentoEnum.AGENDADO)),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .set("confirmacaoEnviadaEm", LocalDateTime.now(com.example.demo.util.FusoBrasil.ZONA))
+                        .set("confirmacaoEnviadaPor", AuthContextHelper.currentUser().getName()),
+                Agendamento.class);
+        Agendamento agendamento = agendamentoRepository.findByIdAndClinicaId(id, clinicaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Agendamento não encontrado."));
+        if (resultado.getMatchedCount() == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_CONFIRMACAO_STATUS);
+        }
+        return agendamento;
+    }
+
     public Agendamento atualizar(String id, Agendamento dadosAtualizados) {
         String clinicaId = AuthContextHelper.currentClinicaId();
         Agendamento existente = agendamentoRepository
@@ -203,6 +226,11 @@ public class AgendamentoService {
         existente.setPacienteId(dadosAtualizados.getPacienteId());
         existente.setDentistaId(dadosAtualizados.getDentistaId());
         existente.setProcedimentoId(dadosAtualizados.getProcedimentoId());
+        if (!java.util.Objects.equals(existente.getDataHoraInicio(), dadosAtualizados.getDataHoraInicio())) {
+            // A mensagem enviada citava o horário antigo
+            existente.setConfirmacaoEnviadaEm(null);
+            existente.setConfirmacaoEnviadaPor(null);
+        }
         existente.setDataHoraInicio(dadosAtualizados.getDataHoraInicio());
         existente.setDataHoraFim(dadosAtualizados.getDataHoraFim());
         existente.setStatus(dadosAtualizados.getStatus());
