@@ -3,6 +3,7 @@ package com.example.demo.armazenamento;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,7 @@ public class ArmazenamentoR2 implements ArmazenamentoArquivos {
     private final S3Client s3;
     private final String bucket;
 
+    @Autowired
     public ArmazenamentoR2(@Value("${bokka.arquivos.r2.endpoint}") String endpoint,
                            @Value("${bokka.arquivos.r2.bucket}") String bucket,
                            @Value("${bokka.arquivos.r2.access-key}") String accessKey,
