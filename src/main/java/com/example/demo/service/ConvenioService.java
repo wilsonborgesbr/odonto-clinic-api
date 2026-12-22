@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.example.demo.dto.ConvenioDTOs.AlterarTabela;
 import com.example.demo.dto.ConvenioDTOs.CopiarTabela;
 import com.example.demo.dto.ConvenioDTOs.ItemTabela;
+import com.example.demo.dto.ConvenioDTOs.Reajuste;
 import com.example.demo.enums.NomeProcedimentoEnum;
 import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.model.ItemTabelaConvenio;
@@ -31,6 +32,15 @@ public class ConvenioService {
     @Autowired
     private ConvenioRepository convenioRepository;
 
+    @Autowired
+    private HistoricoTabelaService historicoTabelaService;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
+
+    public static final String MSG_TABELA_ALTERADA =
+            "Não foi possível salvar: a tabela foi alterada por outra pessoa. Atualize a página e tente novamente.";
+
     public Convenio criar(Convenio convenio) {
         FormatadorTexto.normalizar(convenio);
         String clinicaId = AuthContextHelper.currentClinicaId();
@@ -43,6 +53,8 @@ public class ConvenioService {
         convenio.setAtivo(true);
         convenio.setTabelaValores(null);
         convenio.setTabelaVigenteDesde(null);
+        convenio.setTabelaAlteradaPor(null);
+        convenio.setTabelaAlteradaEm(null);
         convenio.setCreatedAt(LocalDateTime.now());
         convenio.setUpdatedAt(LocalDateTime.now());
 
@@ -141,13 +153,125 @@ public class ConvenioService {
     public Convenio alterarTabela(String id, AlterarTabela pedido) {
         Convenio c = ativo(id, AuthContextHelper.currentClinicaId(), MSG_NAO_ENCONTRADO);
         LocalDate vigente = vigencia(pedido);
-        c.setTabelaValores(itensValidados(pedido));
-        c.setTabelaVigenteDesde(vigente);
-        c.setUpdatedAt(LocalDateTime.now());
-        return convenioRepository.save(c);
+        List<ItemTabelaConvenio> itens = itensValidados(pedido);
+        return gravarTabela(c, itens, vigente);
+    }
+
+    /** Grava a tabela com autor e data e guarda a versão anterior se a vigência avançou (seção 9.2). */
+    private Convenio gravarTabela(Convenio c, List<ItemTabelaConvenio> itens, LocalDate vigente) {
+        HistoricoTabelaService.Atual anterior = new HistoricoTabelaService.Atual(c.getTabelaValores(), c.getTabelaVigenteDesde(),
+                c.getTabelaAlteradaPor(), c.getTabelaAlteradaEm());
+        LocalDateTime agora = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        // Proteção otimista: só grava se ninguém gravou a tabela depois da leitura
+        org.springframework.data.mongodb.core.query.Update u = new org.springframework.data.mongodb.core.query.Update()
+                .set("tabelaValores", itens)
+                .set("tabelaAlteradaPor", AuthContextHelper.currentUser().getName())
+                .set("tabelaAlteradaEm", agora)
+                .set("updatedAt", agora);
+        if (vigente == null) {
+            u.unset("tabelaVigenteDesde");
+        } else {
+            u.set("tabelaVigenteDesde", vigente);
+        }
+        exigirSemConcorrencia(mongoTemplate.updateFirst(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("id").is(c.getId()).and("clinicaId").is(c.getClinicaId())
+                        .and("tabelaAlteradaEm").is(c.getTabelaAlteradaEm())), u, Convenio.class));
+        historicoTabelaService.arquivarSeNovaVigencia(c.getClinicaId(), c.getId(), anterior, vigente);
+        return convenioRepository.findByIdAndClinicaId(c.getId(), c.getClinicaId()).orElseThrow();
+    }
+
+    /** Nenhum documento casou a condição de versão: outra pessoa gravou a tabela antes (409). */
+    public static void exigirSemConcorrencia(com.mongodb.client.result.UpdateResult r) {
+        if (r.getMatchedCount() == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_TABELA_ALTERADA);
+        }
+    }
+
+    static final BigDecimal PERCENTUAL_MIN = BigDecimal.valueOf(-50);
+    static final BigDecimal PERCENTUAL_MAX = BigDecimal.valueOf(100);
+    public static final String MSG_PERCENTUAL = "Informe um percentual diferente de zero, entre -50% e 100%, com até 2 casas decimais.";
+    public static final String MSG_ESPECIALIDADE = "Selecione a especialidade.";
+    public static final String MSG_SEM_ESPECIALIDADE = "A tabela não tem procedimentos desta especialidade.";
+    public static final String MSG_TABELA_VAZIA = "A tabela não tem valores para reajustar.";
+    public static final String MSG_REAJUSTE_LIMITE = "O reajuste deixaria algum valor acima de R$ 100.000,00.";
+
+    /** Itens reajustados, quantos valores mudaram e a vigência resultante. */
+    public record ResultadoReajuste(List<ItemTabelaConvenio> itens, int alterados, LocalDate vigencia) {}
+
+    /** Reajuste percentual de todos os itens ou de uma especialidade, ao centavo (metade para cima). */
+    public static ResultadoReajuste reajustar(List<ItemTabelaConvenio> atuais, Reajuste pedido, LocalDate vigenteAtual) {
+        BigDecimal p = pedido == null ? null : pedido.percentual();
+        if (p == null || p.signum() == 0 || p.stripTrailingZeros().scale() > 2
+                || p.compareTo(PERCENTUAL_MIN) < 0 || p.compareTo(PERCENTUAL_MAX) > 0) {
+            throw new CampoInvalidoException("percentual", MSG_PERCENTUAL);
+        }
+        com.example.demo.enums.EspecialidadeEnum especialidade = null;
+        if (pedido.especialidade() != null && !pedido.especialidade().isBlank()) {
+            try {
+                especialidade = com.example.demo.enums.EspecialidadeEnum.valueOf(pedido.especialidade().trim());
+            } catch (IllegalArgumentException e) {
+                throw new CampoInvalidoException("especialidade", MSG_ESPECIALIDADE);
+            }
+        }
+        LocalDate vigencia = pedido.tabelaVigenteDesde() == null || pedido.tabelaVigenteDesde().isBlank()
+                ? vigenteAtual : data(pedido.tabelaVigenteDesde());
+        if (atuais == null || atuais.isEmpty()) {
+            throw new CampoInvalidoException("percentual", MSG_TABELA_VAZIA);
+        }
+        BigDecimal fator = BigDecimal.ONE.add(p.movePointLeft(2));
+        List<ItemTabelaConvenio> itens = new ArrayList<>();
+        int noEscopo = 0;
+        int alterados = 0;
+        for (ItemTabelaConvenio i : atuais) {
+            if (especialidade != null && i.getNomeProcedimento().getEspecialidade() != especialidade) {
+                itens.add(i);
+                continue;
+            }
+            noEscopo++;
+            long novo = Math.max(1, BigDecimal.valueOf(i.getValorCentavos()).multiply(fator)
+                    .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact());
+            if (novo > MAX_VALOR) {
+                throw new CampoInvalidoException("percentual", MSG_REAJUSTE_LIMITE);
+            }
+            if (novo != i.getValorCentavos()) {
+                alterados++;
+            }
+            itens.add(ItemTabelaConvenio.builder().nomeProcedimento(i.getNomeProcedimento()).valorCentavos(novo)
+                    .codigoTuss(i.getCodigoTuss()).build());
+        }
+        if (noEscopo == 0) {
+            throw new CampoInvalidoException("especialidade", MSG_SEM_ESPECIALIDADE);
+        }
+        return new ResultadoReajuste(itens, alterados, vigencia);
+    }
+
+    public com.example.demo.dto.ConvenioDTOs.ReajusteConvenio reajustarTabela(String id, Reajuste pedido) {
+        Convenio c = ativo(id, AuthContextHelper.currentClinicaId(), MSG_NAO_ENCONTRADO);
+        ResultadoReajuste r = reajustar(c.getTabelaValores(), pedido, c.getTabelaVigenteDesde());
+        if (Boolean.TRUE.equals(pedido.simular())) {
+            c.setTabelaValores(r.itens());
+            c.setTabelaVigenteDesde(r.vigencia());
+            return new com.example.demo.dto.ConvenioDTOs.ReajusteConvenio(r.alterados(), c);
+        }
+        return new com.example.demo.dto.ConvenioDTOs.ReajusteConvenio(r.alterados(), gravarTabela(c, r.itens(), r.vigencia()));
+    }
+
+    /** Também para convênio inativo, para consultar o histórico de um convênio encerrado. */
+    public List<com.example.demo.dto.ConvenioDTOs.ResumoVersao> historico(String id) {
+        Convenio c = daClinica(id);
+        return historicoTabelaService.listar(c.getClinicaId(), c.getId());
+    }
+
+    public com.example.demo.dto.ConvenioDTOs.DetalheVersao versao(String id, String versaoId) {
+        Convenio c = daClinica(id);
+        return historicoTabelaService.detalhe(c.getClinicaId(), c.getId(), versaoId);
     }
 
     /** Vigência da tabela do pedido (nula remove); formato inválido é erro em {@code tabelaVigenteDesde}. */
+    public static LocalDate vigencia(String texto) {
+        return data(texto);
+    }
+
     public static LocalDate vigencia(AlterarTabela pedido) {
         return data(pedido == null ? null : pedido.tabelaVigenteDesde());
     }
@@ -210,9 +334,14 @@ public class ConvenioService {
                         .valorCentavos(i.getValorCentavos()).codigoTuss(i.getCodigoTuss()).build());
             }
         }
-        destino.setTabelaValores(new ArrayList<>(itens.values()));
-        destino.setUpdatedAt(LocalDateTime.now());
-        return convenioRepository.save(destino);
+        LocalDate vigente = pedido.tabelaVigenteDesde() == null || pedido.tabelaVigenteDesde().isBlank()
+                ? destino.getTabelaVigenteDesde() : data(pedido.tabelaVigenteDesde());
+        return gravarTabela(destino, new ArrayList<>(itens.values()), vigente);
+    }
+
+    private Convenio daClinica(String id) {
+        return convenioRepository.findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_NAO_ENCONTRADO));
     }
 
     private Convenio ativo(String id, String clinicaId, String mensagem) {

@@ -175,6 +175,38 @@ Mesma estrutura e mesmas validações da tabela do convênio (seção 2), guarda
 - `GET /api/procedimentos/valor-sugerido` ganha `origem`: `CONVENIO` (valor da tabela do convênio), `PARTICULAR` (valor da tabela particular) ou nulo (sem valor sugerido). Sem convênio (paciente particular, convênio do paciente inexistente ou inativo) usa a tabela particular. Novo parâmetro opcional `particular=true`: ignora o convênio (paciente `MISTO` lançando como particular). Com convênio, procedimento fora da tabela dele não cai na particular (valor nulo).
 - Criação do procedimento sem convênio e sem `valor` (ausente ou nulo): o servidor usa o valor da tabela particular. `valor` informado sempre vale, inclusive `0`; retrato congelado, como no convênio.
 
+## 9. Reajuste em lote e histórico de vigências (fatia 3)
+
+Vale para a tabela de cada convênio e para a tabela particular, com as permissões de quem já edita cada uma (convênio: `CONVENIOS`; particular: `PROCEDIMENTOS` e proprietário ou sócio, 403 com a mensagem da seção 8).
+
+### 9.1 Reajuste: `POST /api/convenios/{id}/tabela-valores/reajuste` e `POST /api/clinica/tabela-valores-particular/reajuste`
+
+```json
+{ "percentual": 7.5, "especialidade": "ORTODONTIA", "tabelaVigenteDesde": "2027-07-01", "simular": false }
+```
+
+- `percentual`: de -50 a 100, diferente de zero, até 2 casas. Erro em `percentual`: "Informe um percentual diferente de zero, entre -50% e 100%, com até 2 casas decimais.".
+- `especialidade`: opcional (ausente: todos os itens). Valores de `EspecialidadeEnum`. Inválida: "Selecione a especialidade."; sem itens dela na tabela: "A tabela não tem procedimentos desta especialidade.". Tabela vazia: 400 em `percentual`, "A tabela não tem valores para reajustar.".
+- Novo valor: `valorCentavos × (1 + percentual/100)`, arredondado ao centavo (metade para cima), mínimo 1 centavo. Acima de R$ 100.000,00: 400 em `percentual`, "O reajuste deixaria algum valor acima de R$ 100.000,00.". Código TUSS não muda.
+- `tabelaVigenteDesde`: opcional; ausente mantém a vigência atual. Formato inválido: erro da seção 2.
+- `simular: true`: devolve o resultado sem gravar (para a prévia). A resposta traz também `itensAlterados` (quantos valores mudaram).
+- Resposta 200: convênio: o convênio completo mais `itensAlterados`; particular: a tabela (formato do `GET`) mais `itensAlterados`. Envelope: `{ "itensAlterados": 12, "convenio": {...} }` ou `{ "itensAlterados": 12, "tabela": {...} }`.
+
+### 9.2 Histórico de vigências
+
+- Ao gravar a tabela (`PUT`, cópia ou reajuste) com `tabelaVigenteDesde` **posterior** à vigência atual (ou havendo itens sem vigência), a versão anterior é guardada com `vigenteAte` = véspera da nova vigência. Mesma data, data anterior ou sem data: é correção da versão atual e não gera histórico. Tabela atual vazia não gera histórico.
+- A cópia (`POST .../copiar`) ganha `tabelaVigenteDesde` opcional: informado, muda a vigência do destino (ausente, continua como antes).
+- Ficam guardadas as últimas 24 versões de cada tabela; as mais antigas são removidas.
+- Autor: cada gravação registra quem alterou e quando (`tabelaAlteradaPor`, nome; `tabelaAlteradaEm`), que vêm no `GET` do convênio e da tabela particular e passam para a versão guardada. Tabela gravada antes desta fatia: autor nulo.
+- `GET /api/convenios/{id}/tabela-valores/historico` e `GET /api/clinica/tabela-valores-particular/historico` (permissões de leitura da tabela): lista da mais nova para a mais antiga, `[{ "id", "vigenteDesde", "vigenteAte", "quantidadeItens", "alteradaPor", "alteradaEm" }]`.
+- `GET .../historico/{versaoId}`: o mesmo resumo mais `itens` (formato da seção 1), só leitura. Versão de outra tabela ou clínica: 404 "Versão da tabela não encontrada.".
+- Procedimentos já lançados não mudam (retrato congelado); o valor sugerido vem sempre da tabela atual.
+- O histórico do convênio continua consultável depois que o convênio é desativado (reajuste e gravação, não: 404).
+
+### 9.3 Gravação simultânea
+
+`PUT`, cópia e reajuste (convênio e particular) só gravam se a tabela não foi gravada por outra pessoa depois da leitura (condição em `tabelaAlteradaEm`). Senão: 409 `{"mensagem": "Não foi possível salvar: a tabela foi alterada por outra pessoa. Atualize a página e tente novamente."}`, sem gravar nada nem gerar histórico.
+
 ## 6. Compatibilidade
 
 Nada é migrado. Convênio sem tabela responde `tabelaValores: []`; procedimento antigo tem `convenioId` nulo.

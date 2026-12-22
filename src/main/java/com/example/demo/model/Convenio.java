@@ -55,6 +55,13 @@ public class Convenio {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private LocalDate tabelaVigenteDesde;
 
+    /** Quem gravou a tabela atual (nome) e quando; nulos nas tabelas anteriores ao histórico. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String tabelaAlteradaPor;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private java.time.LocalDateTime tabelaAlteradaEm;
+
     public List<ItemTabelaConvenio> getTabelaValores() {
         return tabelaValores == null ? new ArrayList<>() : tabelaValores;
     }

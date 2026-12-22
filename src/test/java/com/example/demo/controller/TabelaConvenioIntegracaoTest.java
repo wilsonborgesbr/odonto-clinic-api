@@ -385,6 +385,131 @@ class TabelaConvenioIntegracaoTest extends AssinaturaTestBase {
 
     // ───────────── comissão ─────────────
 
+    // ───────────── fatia 3: reajuste e histórico ─────────────
+
+    private static final String MSG_PERCENTUAL = "Informe um percentual diferente de zero, entre -50% e 100%, com até 2 casas decimais.";
+
+    private MockHttpServletResponse reajuste(String url, User quem, String corpo) throws Exception {
+        return chamar(HttpMethod.POST, url + "/reajuste", quem, corpo);
+    }
+
+    @Test
+    void reajusteEHistorico_DoConvenio() throws Exception {
+        String url = "/api/convenios/" + sul + "/tabela-valores";
+        JsonNode t = ok(tabela(sul, dono, "{\"tabelaVigenteDesde\":\"2027-01-01\",\"itens\":[" + item("PROFILAXIA", "10000", null) + ","
+                + item("EXTRACAO_SIMPLES", "12345", null) + "," + item("APARELHO_METALICO", "99999", "X1") + "]}"));
+        assertEquals(dono.getName(), t.get("tabelaAlteradaPor").asString());
+        assertFalse(t.get("tabelaAlteradaEm").isNull());
+        assertEquals(0, ok(chamar(HttpMethod.GET, url + "/historico", dono, null)).size());
+        Paciente conveniado = paciente(Paciente.TipoPaciente.CONVENIO, sul);
+        String lancado = criarProcedimento(conveniado, "").get("id").asString();
+
+        for (String p : new String[] {"0", "100.01", "-50.01", "1.234", "null"}) {
+            campo(reajuste(url, dono, "{\"percentual\":" + p + "}"), "percentual", MSG_PERCENTUAL);
+        }
+        campo(reajuste(url, dono, "{\"percentual\":5,\"especialidade\":\"XYZ\"}"), "especialidade", "Selecione a especialidade.");
+        campo(reajuste(url, dono, "{\"percentual\":5,\"especialidade\":\"PERIODONTIA\"}"), "especialidade",
+                "A tabela não tem procedimentos desta especialidade.");
+        campo(reajuste(url, dono, "{\"percentual\":5,\"tabelaVigenteDesde\":\"01/07/2027\"}"), "tabelaVigenteDesde",
+                "Data inválida. Use o formato AAAA-MM-DD.");
+        String urlNorte = "/api/convenios/" + norte + "/tabela-valores";
+        campo(reajuste(urlNorte, dono, "{\"percentual\":5}"), "percentual", "A tabela não tem valores para reajustar.");
+        ok(tabela(norte, dono, "{\"itens\":[" + item("PROFILAXIA", "9090910", null) + "]}"));
+        campo(reajuste(urlNorte, dono, "{\"percentual\":10}"), "percentual", "O reajuste deixaria algum valor acima de R$ 100.000,00.");
+        ok(tabela(norte, dono, "{\"itens\":[" + item("PROFILAXIA", "9090909", null) + "]}"));
+        JsonNode limite = ok(reajuste(urlNorte, dono, "{\"percentual\":10}"));
+        assertEquals(10000000, valorDe(limite.get("convenio"), "PROFILAXIA"), "no limite exato passa");
+
+        // Prévia: só a especialidade, nada gravado
+        JsonNode previa = ok(reajuste(url, dono, "{\"percentual\":10,\"especialidade\":\"CIRURGIA\",\"simular\":true}"));
+        assertEquals(1, previa.get("itensAlterados").asInt());
+        assertEquals(13580, valorDe(previa.get("convenio"), "EXTRACAO_SIMPLES"), "12345 x 1,10 = 13579,5: metade para cima");
+        assertEquals(10000, valorDe(previa.get("convenio"), "PROFILAXIA"));
+        assertEquals(12345, valorDe(ok(chamar(HttpMethod.GET, "/api/convenios/" + sul, dono, null)), "EXTRACAO_SIMPLES"));
+
+        // Reajuste com nova vigência guarda a versão anterior
+        JsonNode r = ok(reajuste(url, dono, "{\"percentual\":-7.5,\"tabelaVigenteDesde\":\"2027-07-01\"}"));
+        assertEquals(3, r.get("itensAlterados").asInt());
+        JsonNode novo = r.get("convenio");
+        assertEquals(9250, valorDe(novo, "PROFILAXIA"));
+        assertEquals(11419, valorDe(novo, "EXTRACAO_SIMPLES"));
+        assertEquals(92499, valorDe(novo, "APARELHO_METALICO"));
+        assertEquals("X1", novo.get("tabelaValores").get(2).get("codigoTuss").asString(), "código TUSS não muda");
+        assertEquals("2027-07-01", novo.get("tabelaVigenteDesde").asString());
+        assertEquals(100.0, mongoTemplate.findById(lancado, Procedimento.class).getValor(), "procedimento lançado não muda");
+        JsonNode hist = ok(chamar(HttpMethod.GET, url + "/historico", dono, null));
+        assertEquals(1, hist.size());
+        assertEquals("2027-01-01", hist.get(0).get("vigenteDesde").asString());
+        assertEquals("2027-06-30", hist.get(0).get("vigenteAte").asString());
+        assertEquals(3, hist.get(0).get("quantidadeItens").asInt());
+        assertEquals(dono.getName(), hist.get(0).get("alteradaPor").asString());
+        JsonNode detalhe = ok(chamar(HttpMethod.GET, url + "/historico/" + hist.get(0).get("id").asString(), dono, null));
+        assertEquals(10000, detalhe.get("itens").get(0).get("valorCentavos").asLong());
+
+        // Mesma data ou data anterior: correção, sem histórico
+        String corpo = "{\"tabelaVigenteDesde\":\"%s\",\"itens\":[" + item("PROFILAXIA", "9300", null) + "]}";
+        ok(tabela(sul, dono, corpo.formatted("2027-07-01")));
+        ok(tabela(sul, dono, corpo.formatted("2027-03-01")));
+        ok(reajuste(url, dono, "{\"percentual\":1}"));
+        assertEquals(1, ok(chamar(HttpMethod.GET, url + "/historico", dono, null)).size());
+
+        // Cópia com nova vigência também guarda
+        ok(copiar(sul, "{\"convenioOrigemId\":\"" + norte + "\",\"modo\":\"SOBRESCREVER\",\"tabelaVigenteDesde\":\"2028-01-01\"}"));
+        hist = ok(chamar(HttpMethod.GET, url + "/historico", dono, null));
+        assertEquals(2, hist.size());
+        assertEquals("2027-03-01", hist.get(0).get("vigenteDesde").asString(), "mais nova primeiro");
+        assertEquals("2027-12-31", hist.get(0).get("vigenteAte").asString());
+
+        // Versão de outra tabela ou inexistente: 404
+        MockHttpServletResponse alheia = chamar(HttpMethod.GET, urlNorte + "/historico/" + hist.get(0).get("id").asString(), dono, null);
+        assertEquals(404, alheia.getStatus());
+        assertEquals("Versão da tabela não encontrada.", json(alheia).get("mensagem").asString());
+        assertEquals(404, chamar(HttpMethod.GET, url + "/historico/inexistente", dono, null).getStatus());
+
+        // Guarda só as últimas 24
+        for (int i = 1; i <= 25; i++) {
+            ok(tabela(sul, dono, corpo.formatted(LocalDate.of(2030, 1, 1).plusDays(i))));
+        }
+        hist = ok(chamar(HttpMethod.GET, url + "/historico", dono, null));
+        assertEquals(24, hist.size());
+        assertEquals(LocalDate.of(2030, 1, 25).toString(), hist.get(0).get("vigenteDesde").asString());
+    }
+
+    @Test
+    void reajusteEHistorico_DaTabelaParticular() throws Exception {
+        ok(chamar(HttpMethod.PUT, PARTICULAR, dono, "{\"tabelaVigenteDesde\":\"2027-01-01\",\"itens\":[" + item("PROFILAXIA", "15000", null) + ","
+                + item("APARELHO_METALICO", "200000", null) + "]}"));
+        MockHttpServletResponse negado = reajuste(PARTICULAR, recepcao, "{\"percentual\":10}");
+        assertEquals(403, negado.getStatus());
+        assertEquals("Somente o proprietário ou sócio pode alterar a tabela de preços particular.", json(negado).get("mensagem").asString());
+
+        JsonNode previa = ok(reajuste(PARTICULAR, dono, "{\"percentual\":10,\"especialidade\":\"ORTODONTIA\",\"simular\":true}"));
+        assertEquals(1, previa.get("itensAlterados").asInt());
+        assertEquals(220000, previa.get("tabela").get("itens").get(1).get("valorCentavos").asLong());
+        assertEquals(200000, ok(chamar(HttpMethod.GET, PARTICULAR, recepcao, null)).get("itens").get(1).get("valorCentavos").asLong());
+
+        JsonNode r = ok(reajuste(PARTICULAR, dono, "{\"percentual\":10,\"tabelaVigenteDesde\":\"2027-02-01\"}"));
+        assertEquals(2, r.get("itensAlterados").asInt());
+        assertEquals(16500, r.get("tabela").get("itens").get(0).get("valorCentavos").asLong());
+        assertEquals("2027-02-01", r.get("tabela").get("tabelaVigenteDesde").asString());
+        assertEquals(dono.getName(), r.get("tabela").get("tabelaAlteradaPor").asString());
+
+        JsonNode hist = ok(chamar(HttpMethod.GET, PARTICULAR + "/historico", recepcao, null));
+        assertEquals(1, hist.size());
+        assertEquals("2027-01-31", hist.get(0).get("vigenteAte").asString());
+        String versao = hist.get(0).get("id").asString();
+        assertEquals(15000, ok(chamar(HttpMethod.GET, PARTICULAR + "/historico/" + versao, recepcao, null)).get("itens").get(0)
+                .get("valorCentavos").asLong());
+        assertEquals(0, ok(chamar(HttpMethod.GET, "/api/convenios/" + sul + "/tabela-valores/historico", dono, null)).size(),
+                "histórico particular não se mistura com o do convênio");
+
+        Clinica outra = clinica();
+        ativa(outra, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + outra.getId(), HOJE.plusDays(10));
+        User donoOutra = usuario(outra, RoleEnum.PROPRIETARIO);
+        assertEquals(0, ok(chamar(HttpMethod.GET, PARTICULAR + "/historico", donoOutra, null)).size());
+        assertEquals(404, chamar(HttpMethod.GET, PARTICULAR + "/historico/" + versao, donoOutra, null).getStatus());
+    }
+
     @Test
     void comissao_ProduzidoPercentualSobreOValorDoConvenio() throws Exception {
         ok(chamar(HttpMethod.PUT, "/api/relatorios/comissoes/configuracao", dono, "{\"baseComissao\":\"PRODUZIDO\"}"));

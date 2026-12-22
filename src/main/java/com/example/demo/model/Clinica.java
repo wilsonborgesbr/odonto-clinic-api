@@ -54,6 +54,10 @@ public class Clinica {
 
     @com.fasterxml.jackson.annotation.JsonIgnore
     private java.time.LocalDate tabelaParticularVigenteDesde;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String tabelaParticularAlteradaPor;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private LocalDateTime tabelaParticularAlteradaEm;
 
     /** PF (dentista autônomo) ou PJ. Nulo nas contas antigas: vale PJ se houver CNPJ, senão PF ({@link #tipoPessoaEfetivo()}). */
     private com.example.demo.enums.TipoPessoaEnum tipoPessoa;

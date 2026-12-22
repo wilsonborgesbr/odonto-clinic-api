@@ -61,6 +61,22 @@ public class ConvenioController {
         return ResponseEntity.ok(convenioService.copiarTabela(id, pedido));
     }
 
+    @PostMapping("/{id}/tabela-valores/reajuste")
+    public ResponseEntity<ConvenioDTOs.ReajusteConvenio> reajustarTabela(@PathVariable String id,
+                                                                         @RequestBody(required = false) ConvenioDTOs.Reajuste pedido) {
+        return ResponseEntity.ok(convenioService.reajustarTabela(id, pedido));
+    }
+
+    @GetMapping("/{id}/tabela-valores/historico")
+    public ResponseEntity<java.util.List<ConvenioDTOs.ResumoVersao>> historico(@PathVariable String id) {
+        return ResponseEntity.ok(convenioService.historico(id));
+    }
+
+    @GetMapping("/{id}/tabela-valores/historico/{versaoId}")
+    public ResponseEntity<ConvenioDTOs.DetalheVersao> versao(@PathVariable String id, @PathVariable String versaoId) {
+        return ResponseEntity.ok(convenioService.versao(id, versaoId));
+    }
+
     @PatchMapping("/{id}/reativar")
     public ResponseEntity<Convenio> reativar(@PathVariable String id) {
         Convenio convenio = convenioService.reativar(id);
