@@ -66,7 +66,7 @@ class LoginServiceTest {
         // Sem Conta para o e-mail: o fluxo é o anterior; a versão de sessão é a do próprio vínculo
         lenient().when(tokenService.versaoSessaoDe(any())).thenAnswer(inv -> ((User) inv.getArgument(0)).versaoSessaoEfetiva());
         lenient().when(contaService.opcoes(any())).thenAnswer(inv -> ((List<Clinica>) inv.getArgument(0)).stream()
-                .map(c -> new SelecaoClinicaDTO.ClinicaOpcao(c.getId(), c.getCodigo(), c.getNome(), null))
+                .map(c -> new SelecaoClinicaDTO.ClinicaOpcao(c.getId(), c.getNome(), null))
                 .sorted(java.util.Comparator.comparing(SelecaoClinicaDTO.ClinicaOpcao::nome, String.CASE_INSENSITIVE_ORDER))
                 .toList());
     }
@@ -101,7 +101,7 @@ class LoginServiceTest {
         u.setEmailConfirmado(false);
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(u));
         when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica("c1", "tainah", "Tainah", true)));
-        when(tokenService.generateToken(u, "tainah", "Tainah")).thenReturn("jwt");
+        when(tokenService.generateToken(u, "Tainah")).thenReturn("jwt");
 
         AuthResponseDTO r = (AuthResponseDTO) service.login(dto("codigo-de-outra-clinica", "ana@x.com", "segredo123"), IP);
 
@@ -117,7 +117,7 @@ class LoginServiceTest {
         User u = user("u1", "c1", "ana@x.com");
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(u));
         when(clinicaRepository.findAllById(List.of("c1"))).thenReturn(List.of(clinica("c1", "tainah", "Tainah", true)));
-        when(tokenService.generateToken(u, "tainah", "Tainah")).thenReturn("jwt");
+        when(tokenService.generateToken(u, "Tainah")).thenReturn("jwt");
 
         LoginResponse r = service.login(dto(null, "Ana@X.com", "segredo123"), IP);
 
@@ -129,7 +129,7 @@ class LoginServiceTest {
         User u = user("u1", "c1", "ana@x.com");
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(u));
         when(clinicaRepository.findAllById(List.of("c1"))).thenReturn(List.of(clinica("c1", "tainah", "Tainah", true)));
-        when(tokenService.generateToken(u, "tainah", "Tainah")).thenReturn("jwt");
+        when(tokenService.generateToken(u, "Tainah")).thenReturn("jwt");
 
         assertInstanceOf(AuthResponseDTO.class, service.login(dto("   ", "ana@x.com", "segredo123"), IP));
         verify(clinicaRepository, never()).findByCodigo(any());
@@ -181,9 +181,9 @@ class LoginServiceTest {
         assertEquals("SELECAO_CLINICA", r.status());
         assertEquals("ticket-assinado", r.ticket());
         assertEquals(List.of(
-                new SelecaoClinicaDTO.ClinicaOpcao("c1", "alfa", "alfa Odonto", null),
-                new SelecaoClinicaDTO.ClinicaOpcao("c2", "zeta", "Zeta Odonto", null)), r.clinicas());
-        verify(tokenService, never()).generateToken(any(), any(), any());
+                new SelecaoClinicaDTO.ClinicaOpcao("c1", "alfa Odonto", null),
+                new SelecaoClinicaDTO.ClinicaOpcao("c2", "Zeta Odonto", null)), r.clinicas());
+        verify(tokenService, never()).generateToken(any(), any());
     }
 
     @Test
@@ -194,7 +194,7 @@ class LoginServiceTest {
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(outraSenha, certa));
         when(clinicaRepository.findAllById(any())).thenReturn(List.of(
                 clinica("c1", "alfa", "Alfa", true), clinica("c2", "zeta", "Zeta", true)));
-        when(tokenService.generateToken(certa, "alfa", "Alfa")).thenReturn("jwt-alfa");
+        when(tokenService.generateToken(certa, "Alfa")).thenReturn("jwt-alfa");
 
         LoginResponse r = service.login(dto(null, "ana@x.com", "segredo123"), IP);
 
@@ -235,7 +235,7 @@ class LoginServiceTest {
         when(userLookupService.buscarContasPorEmail("outro@x.com")).thenReturn(List.of());
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(u));
         when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica("c1", "tainah", "Tainah", true)));
-        when(tokenService.generateToken(any(), any(), any())).thenReturn("jwt");
+        when(tokenService.generateToken(any(), any())).thenReturn("jwt");
         for (int i = 0; i < LoginService.MAX_FALHAS_POR_EMAIL; i++) {
             String ip = "10.2.2." + i;
             falha(HttpStatus.UNAUTHORIZED, () -> service.login(dto(null, "outro@x.com", "errada"), ip));
@@ -249,7 +249,7 @@ class LoginServiceTest {
         User u = user("u1", "c1", "ana@x.com");
         when(userLookupService.buscarContasPorEmail("ana@x.com")).thenReturn(List.of(u));
         when(clinicaRepository.findAllById(any())).thenReturn(List.of(clinica("c1", "tainah", "Tainah", true)));
-        when(tokenService.generateToken(any(), any(), any())).thenReturn("jwt");
+        when(tokenService.generateToken(any(), any())).thenReturn("jwt");
         for (int rodada = 0; rodada < 3; rodada++) {
             for (int i = 0; i < LoginService.MAX_FALHAS_POR_EMAIL - 1; i++) {
                 String ip = "10.3." + rodada + "." + i;
@@ -281,7 +281,7 @@ class LoginServiceTest {
         when(tokenService.validarTicketComVersoes("ticket")).thenReturn(versoes("u1", "u2"));
         when(userRepository.findAllById(List.of("u1", "u2"))).thenReturn(List.of(u1, u2));
         when(clinicaRepository.findById("c2")).thenReturn(Optional.of(clinica("c2", "zeta", "Zeta", true)));
-        when(tokenService.generateToken(u2, "zeta", "Zeta")).thenReturn("jwt-zeta");
+        when(tokenService.generateToken(u2, "Zeta")).thenReturn("jwt-zeta");
 
         AuthResponseDTO r = service.selecionarClinica("ticket", "c2", IP);
 
@@ -305,7 +305,7 @@ class LoginServiceTest {
 
         falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ticket", "c1", IP));
 
-        verify(tokenService, never()).generateToken(any(), any(), any());
+        verify(tokenService, never()).generateToken(any(), any());
     }
 
     @Test
@@ -324,7 +324,7 @@ class LoginServiceTest {
 
         falha(HttpStatus.UNAUTHORIZED, () -> service.selecionarClinica("ticket", "c-de-outra-pessoa", IP));
 
-        verify(tokenService, never()).generateToken(any(), any(), any());
+        verify(tokenService, never()).generateToken(any(), any());
     }
 
     @Test

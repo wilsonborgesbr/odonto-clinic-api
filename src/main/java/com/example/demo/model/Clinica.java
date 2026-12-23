@@ -33,14 +33,13 @@ public class Clinica {
     private String id;
 
     /**
-     * Código curto usado no login — ex.: "odontosocorro", "clinicasorriso-copacabana".
-     * É o identificador visível pro usuário na tela de login (equivalente ao "Clínica ID"
-     * do iClinic). Único no sistema.
+     * Identificador interno e único da clínica (ex.: "clinica-sorriso"), gerado a partir do nome no cadastro.
+     * Só do backend: não aparece para o usuário, nem no token nem nas respostas (docs/contrato-conta-unica.md).
      */
-    @NotBlank(message = "Código da clínica é obrigatório")
+    @NotBlank(message = "Dados da clínica inválidos.")
     @Pattern(
         regexp = "^[a-z0-9](?:[a-z0-9-]{2,38}[a-z0-9])$",
-        message = "Código deve ter 4–40 caracteres, minúsculas, números e hífens"
+        message = "Dados da clínica inválidos."
     )
     @Indexed(unique = true)
     private String codigo;

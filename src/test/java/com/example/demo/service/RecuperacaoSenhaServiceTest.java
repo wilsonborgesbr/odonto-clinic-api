@@ -113,11 +113,11 @@ class RecuperacaoSenhaServiceTest {
         ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
         verify(emailService).enviar(eq("ana@x.com"), assunto.capture(), html.capture(), texto.capture(), eq("reset-senha"));
         assertEquals("Redefinir sua senha no Bokka", assunto.getValue());
-        assertTrue(texto.getValue().contains("\nhttps://bokka.com.br/redefinir-senha?token=" + TOKEN + "&c=tainah\n"));
+        assertTrue(texto.getValue().contains("\nhttps://bokka.com.br/redefinir-senha?token=" + TOKEN + "\n"));
         assertTrue(texto.getValue().contains("Ana Souza"));
         assertTrue(texto.getValue().contains("30 minutos"));
         assertFalse(texto.getValue().contains("${"));
-        assertTrue(html.getValue().contains("https://bokka.com.br/redefinir-senha?token=" + TOKEN + "&amp;c=tainah"));
+        assertTrue(html.getValue().contains("https://bokka.com.br/redefinir-senha?token=" + TOKEN + "\""));
         assertTrue(html.getValue().contains("Ana Souza"));
         assertTrue(html.getValue().contains("30 minutos"));
         assertFalse(html.getValue().contains("${"));
@@ -251,7 +251,7 @@ class RecuperacaoSenhaServiceTest {
 
         ValidarTokenResponseDTO r = service.validarToken(validar(TOKEN, "reset_senha"));
 
-        assertEquals(new ValidarTokenResponseDTO(true, "Ana Souza", "Consultório Tainah", "tainah"), r);
+        assertEquals(new ValidarTokenResponseDTO(true, "Ana Souza", "Consultório Tainah"), r);
     }
 
     @Test
@@ -323,9 +323,9 @@ class RecuperacaoSenhaServiceTest {
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
         verify(emailService).enviar(eq("ana@x.com"), eq("Sua senha foi alterada - Bokka"), html.capture(), texto.capture(), eq("senha-alterada"));
-        assertTrue(texto.getValue().contains("\nhttps://bokka.com.br/recuperar-senha?c=tainah\n"));
+        assertTrue(texto.getValue().contains("\nhttps://bokka.com.br/recuperar-senha\n"));
         assertFalse(texto.getValue().contains("NovaSenha!9"));
-        assertTrue(html.getValue().contains("https://bokka.com.br/recuperar-senha?c=tainah"));
+        assertTrue(html.getValue().contains("https://bokka.com.br/recuperar-senha\""));
         assertTrue(html.getValue().matches("(?s).*\\d{2}/\\d{2}/\\d{4} às \\d{2}:\\d{2}.*"));
         assertFalse(html.getValue().contains("NovaSenha!9"));
     }

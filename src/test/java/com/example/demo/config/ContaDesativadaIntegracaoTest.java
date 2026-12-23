@@ -64,7 +64,7 @@ class ContaDesativadaIntegracaoTest {
         salvarClinica("c1", true);
         user = userRepository.save(User.builder().name("U").email("u@teste.com").password("x").clinicaId("c1")
                 .role(RoleEnum.PROPRIETARIO).ativo(true).build());
-        token = tokenService.generateToken(user, "c1", "Clínica");
+        token = tokenService.generateToken(user, "Clínica");
         assertEquals(200, me().statusCode());
     }
 
@@ -129,11 +129,11 @@ class ContaDesativadaIntegracaoTest {
     @Test
     void clinicaDesativada_DerrubaTodosOsUsuariosDelaNaHoraEVoltaAoReativar() throws Exception {
         User outro = funcionario(RoleEnum.RECEPCIONISTA);
-        String tokenDoOutro = tokenService.generateToken(outro, "c1", "Clínica");
+        String tokenDoOutro = tokenService.generateToken(outro, "Clínica");
         salvarClinica("c2", true);
         User deOutraClinica = userRepository.save(User.builder().name("X").email("u@teste.com").password("x").clinicaId("c2")
                 .role(RoleEnum.PROPRIETARIO).ativo(true).build());
-        String tokenDeOutraClinica = tokenService.generateToken(deOutraClinica, "c2", "Outra");
+        String tokenDeOutraClinica = tokenService.generateToken(deOutraClinica, "Outra");
 
         salvarClinica("c1", false);
         negadoComoSessaoInvalida();
@@ -155,7 +155,7 @@ class ContaDesativadaIntegracaoTest {
     @Test
     void removidoPelaTelaDeUsuarios_PerdeOAcessoNaRequisicaoSeguinte() throws Exception {
         User f = funcionario(RoleEnum.RECEPCIONISTA);
-        String tokenDoFuncionario = tokenService.generateToken(f, "c1", "Clínica");
+        String tokenDoFuncionario = tokenService.generateToken(f, "Clínica");
         assertEquals(200, chamar("GET", "/api/agendamentos", tokenDoFuncionario, null).statusCode());
 
         assertEquals(204, chamar("DELETE", "/api/usuarios/" + f.getId(), token, null).statusCode());
@@ -166,7 +166,7 @@ class ContaDesativadaIntegracaoTest {
     @Test
     void cargoTrocadoPelaTelaDeUsuarios_ValeNaRequisicaoSeguinte() throws Exception {
         User f = funcionario(RoleEnum.RECEPCIONISTA);
-        String tokenDoFuncionario = tokenService.generateToken(f, "c1", "Clínica");
+        String tokenDoFuncionario = tokenService.generateToken(f, "Clínica");
         assertEquals(200, chamar("GET", "/api/agendamentos", tokenDoFuncionario, null).statusCode());
 
         HttpResponse<String> r = chamar("PUT", "/api/usuarios/" + f.getId(), token,

@@ -216,7 +216,7 @@ class CodigoRecuperacaoIntegracaoTest {
         assertTrue(json.get("valido").asBoolean());
         assertEquals(c.nome(), json.get("nomeUsuario").asString());
         assertTrue(json.get("clinicaNome").isNull(), "a senha é da conta, vale para todas as clínicas");
-        assertTrue(json.get("clinicaCodigo").isNull());
+        assertFalse(json.has("clinicaCodigo"));
         String ticket = json.get("ticket").asString();
         assertTrue(ticket.matches("[A-Za-z0-9_-]{43}"));
         assertNotEquals(email.token(), ticket);

@@ -130,7 +130,7 @@ class VinculoEntreClinicasIntegracaoTest {
         }
         User user = userRepository.save(User.builder().name("U").email(UUID.randomUUID() + "@teste.com").password("x")
                 .clinicaId(A).role(RoleEnum.PROPRIETARIO).ativo(true).build());
-        token = tokenService.generateToken(user, A, "Clínica A");
+        token = tokenService.generateToken(user, "Clínica A");
         deA = registros(A, null);
         outroDeA = registros(A, deA.get(Paciente.class));
         deB = registros(B, null);

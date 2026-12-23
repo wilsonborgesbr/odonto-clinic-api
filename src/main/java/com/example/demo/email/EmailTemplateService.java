@@ -69,7 +69,7 @@ public class EmailTemplateService {
         return uri.encode().build(parametros).toString();
     }
 
-    /** Igual ao anterior, com parâmetros na ordem dada: {@code linkFrontend("/x", "token", t, "c", codigo)}. */
+    /** Igual ao anterior, com parâmetros na ordem dada: {@code linkFrontend("/x", "token", t)}. */
     public String linkFrontend(String caminho, String... paresNomeValor) {
         if (paresNomeValor.length % 2 != 0) {
             throw new IllegalArgumentException("Parâmetros do link devem vir em pares nome/valor.");

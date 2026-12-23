@@ -264,7 +264,7 @@ class AuthFluxosIntegracaoTest {
         assertTrue(validacao.get("valido").asBoolean());
         assertEquals("Dono " + codigo, validacao.get("nomeUsuario").asString());
         assertTrue(validacao.get("clinicaNome").isNull(), "a senha é da conta, não de uma clínica");
-        assertTrue(validacao.get("clinicaCodigo").isNull());
+        assertFalse(validacao.has("clinicaCodigo"), "o código da clínica não sai do backend");
 
         MvcResult fraca = postJson("/auth/redefinir-senha", "{\"token\":\"" + token + "\",\"novaSenha\":\"123\"}", "10.20.0.1", null);
         assertEquals(400, fraca.getResponse().getStatus());
@@ -413,7 +413,7 @@ class AuthFluxosIntegracaoTest {
         assertFalse(selecao.has("token"));
         String ticket = selecao.get("ticket").asString();
         JsonNode escolhida = selecao.get("clinicas").get(1);
-        assertEquals("multi-b-" + id, escolhida.get("codigo").asString());
+        assertFalse(escolhida.has("codigo"), "o código da clínica não sai do backend");
         assertNotNull(escolhida.get("id"));
         assertEquals("Clínica multi-b-" + id, escolhida.get("nome").asString());
 
@@ -421,7 +421,7 @@ class AuthFluxosIntegracaoTest {
                 "{\"ticket\":\"" + ticket + "\",\"clinicaId\":\"" + escolhida.get("id").asString() + "\"}", "10.30.3.2", null);
         assertEquals(200, sel.getResponse().getStatus());
         String jwt = corpo(sel).get("token").asString();
-        assertEquals("multi-b-" + id, com.auth0.jwt.JWT.decode(jwt).getClaim("clinicaCodigo").asString());
+        assertTrue(com.auth0.jwt.JWT.decode(jwt).getClaim("clinicaCodigo").isMissing(), "o token não leva o código");
         assertEquals("Clínica multi-b-" + id, com.auth0.jwt.JWT.decode(jwt).getClaim("clinicaNome").asString(), "selecionar-clinica");
         assertEquals(200, mvc.perform(get("/api/usuarios/me").header("Authorization", "Bearer " + jwt)).andReturn().getResponse().getStatus());
     }

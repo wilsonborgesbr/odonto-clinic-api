@@ -71,13 +71,12 @@ public class ConfirmacaoEmailService {
         String nome = dono.getName();
         String email = dono.getEmail();
         String nomeClinica = clinica.getNome();
-        String codigo = clinica.getCodigo();
         // Quem não é dono não criou clínica: recebe o texto neutro, sem as boas-vindas da clínica nova
         String template = dono.getRole() == RoleEnum.PROPRIETARIO ? "confirmar-email-dono" : "confirmar-email-conta";
         String assunto = ASSUNTO;
         dispatcher.executar("confirmar-email-dono", () -> {
             var emitido = authTokenService.emitir(userId, clinicaId, TipoTokenAuthEnum.CONFIRMAR_EMAIL_DONO, VALIDADE, ip);
-            String link = templateService.linkFrontend("/confirmar-email", "token", emitido.token(), "c", codigo);
+            String link = templateService.linkFrontend("/confirmar-email", "token", emitido.token());
             Map<String, String> variaveis = Map.of(
                     "nome", nome == null ? "" : nome,
                     "nomeClinica", nomeClinica == null ? "" : nomeClinica,

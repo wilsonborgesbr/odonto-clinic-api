@@ -14,6 +14,7 @@ import com.example.demo.dto.RegisterClinicaRequestDTO;
 import com.example.demo.dto.SelecionarClinicaRequestDTO;
 import com.example.demo.dto.UpdateProfileDTO;
 import com.example.demo.dto.ValidarCodigoRecuperacaoDTO;
+import com.example.demo.util.CodigoClinica;
 import com.example.demo.dto.ValidarCodigoResponseDTO;
 import com.example.demo.dto.ValidarTokenRequestDTO;
 import com.example.demo.dto.ValidarTokenResponseDTO;
@@ -91,7 +92,8 @@ public class AuthController {
     private RateLimitService rateLimitService;
 
     static final int MAX_CONSULTAS_CODIGO_POR_IP = 30;
-    static final String MSG_CODIGO_EM_USO = "Código de clínica já em uso.";
+    // O código da clínica não aparece para o usuário: só chega aqui quem envia o campo antigo (clientes antigos)
+    static final String MSG_CODIGO_EM_USO = "Não foi possível concluir o cadastro com estes dados. Atualize a página e tente novamente.";
     static final String MSG_LIMITE_CONSULTA_CODIGO = "Muitas consultas seguidas. Aguarde um minuto e tente novamente.";
     private static final Duration JANELA_CONSULTA_CODIGO = Duration.ofMinutes(1);
     // Cada cadastro cria clínica e usuário e manda e-mail: o limite por e-mail impede inundar a caixa de alguém
@@ -100,6 +102,8 @@ public class AuthController {
     static final int MAX_CADASTROS_POR_EMAIL = 3;
     static final String MSG_SENHA_DA_CONTA =
             "Este e-mail já tem conta no Bokka. Informe a senha da sua conta ou use Esqueci minha senha.";
+    static final int MAX_TENTATIVAS_CODIGO = 5;
+    static final String MSG_CODIGO_INDISPONIVEL = "Não foi possível concluir o cadastro agora. Tente novamente.";
     static final String MSG_CADASTRO_SIMULTANEO = "Outro cadastro com este e-mail está em andamento. Tente novamente.";
     static final String MSG_LIMITE_CADASTRO = "Muitas tentativas de cadastro em pouco tempo. Tente novamente mais tarde.";
     private static final Duration JANELA_CADASTRO = Duration.ofHours(1);
@@ -111,9 +115,9 @@ public class AuthController {
     private static final Pattern CODIGO_CLINICA = Pattern.compile(RegisterClinicaRequestDTO.REGEX_CODIGO);
 
     /**
-     * Login: (clinicaCodigo + email + senha). O código da clínica identifica o tenant; o email é único dentro
-     * dela. Sem código, a senha precisa casar antes de qualquer informação sobre clínicas ser devolvida:
-     * 200 com o token, ou 200 {status: SELECAO_CLINICA} quando a mesma senha casa em mais de uma clínica.
+     * Login por e-mail e senha (conta única, docs/contrato-conta-unica.md, seção 3). A senha precisa casar antes de
+     * qualquer informação sobre clínicas ser devolvida: 200 com o token, ou 200 {status: SELECAO_CLINICA} com 2 ou mais
+     * clínicas. O {@code clinicaCodigo} de clientes antigos é aceito e ignorado.
      */
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequestDTO data, HttpServletRequest request) {
@@ -279,7 +283,8 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, MSG_LIMITE_CADASTRO);
         }
         LimiteSenha.exigir("adminPassword", data.getAdminPassword());
-        String codigo = data.getClinicaCodigo().toLowerCase();
+        // Código informado (clientes antigos) segue a regra de antes; sem ele, o sistema gera a partir do nome
+        String codigoInformado = data.getClinicaCodigo() == null ? null : data.getClinicaCodigo().toLowerCase();
 
         // Conta única (docs/contrato-conta-unica.md, seção 6): e-mail que já tem conta só cadastra clínica com a senha
         // da conta, com o limite de tentativas do login. Nada é criado antes de a senha conferir.
@@ -291,7 +296,7 @@ public class AuthController {
                     MSG_SENHA_DA_CONTA);
         }
 
-        if (clinicaRepository.existsByCodigo(codigo)) {
+        if (codigoInformado != null && clinicaRepository.existsByCodigo(codigoInformado)) {
             throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
         }
 
@@ -307,7 +312,6 @@ public class AuthController {
         }
 
         Clinica clinica = Clinica.builder()
-                .codigo(codigo)
                 .nome(data.getClinicaNome())
                 .cnpj(data.getCnpj())
                 .telefone(data.getTelefone())
@@ -319,13 +323,7 @@ public class AuthController {
                 .build();
         FormatadorTexto.normalizar(clinica);
         clinica.setTipoPessoa(clinica.getCnpj() != null ? com.example.demo.enums.TipoPessoaEnum.PJ : com.example.demo.enums.TipoPessoaEnum.PF);
-        Clinica salva;
-        try {
-            salva = clinicaRepository.save(clinica);
-        } catch (DuplicateKeyException e) {
-            descartarContaNova(contaNova, conta);
-            throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
-        }
+        Clinica salva = salvarComCodigo(clinica, codigoInformado, contaNova, conta);
         // Sem assinatura a clínica seria tratada como cortesia: se o teste grátis não grava, o cadastro não fica
         try {
             assinaturaService.iniciarTrial(salva.getId());
@@ -357,7 +355,7 @@ public class AuthController {
             confirmacaoEmailService.enviarConfirmacao(salvo, salva, request.getRemoteAddr());
         }
 
-        String token = tokenService.generateToken(salvo, salva.getCodigo(), salva.getNome());
+        String token = tokenService.generateToken(salvo, salva.getNome());
         return ResponseEntity.status(HttpStatus.CREATED).body(AuthResponseDTO.de(token, salvo));
     }
 
@@ -398,9 +396,33 @@ public class AuthController {
     }
 
     /**
-     * Atualiza nome e/ou e-mail do próprio usuário logado.
-     * Novo token é emitido para refletir claims atualizadas.
+     * Grava a clínica. Com código informado, duplicidade é 400 como antes. Sem ele, o código sai do nome e, se já existir
+     * (na checagem ou na corrida, pelo índice único), ganha um sufixo curto e tenta de novo.
      */
+    private Clinica salvarComCodigo(Clinica clinica, String codigoInformado, boolean contaNova,
+                                    com.example.demo.model.Conta conta) {
+        String base = codigoInformado == null ? CodigoClinica.base(clinica.getNome()) : null;
+        String codigo = codigoInformado != null ? codigoInformado
+                : clinicaRepository.existsByCodigo(base) ? CodigoClinica.comSufixo(base) : base;
+        for (int tentativa = 1; ; tentativa++) {
+            clinica.setId(null);
+            clinica.setCodigo(codigo);
+            try {
+                return clinicaRepository.save(clinica);
+            } catch (DuplicateKeyException e) {
+                if (codigoInformado != null) {
+                    descartarContaNova(contaNova, conta);
+                    throw new CampoInvalidoException("clinicaCodigo", MSG_CODIGO_EM_USO);
+                }
+                if (tentativa >= MAX_TENTATIVAS_CODIGO) {
+                    descartarContaNova(contaNova, conta);
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_CODIGO_INDISPONIVEL);
+                }
+                codigo = CodigoClinica.comSufixo(base);
+            }
+        }
+    }
+
     /** Cadastro que não chegou ao fim: a conta criada para ele não fica sem vínculo nenhum. */
     private void descartarContaNova(boolean contaNova, com.example.demo.model.Conta conta) {
         if (contaNova && conta != null) {
@@ -408,6 +430,10 @@ public class AuthController {
         }
     }
 
+    /**
+     * Atualiza nome e/ou e-mail do próprio usuário logado.
+     * Novo token é emitido para refletir claims atualizadas.
+     */
     @PutMapping("/profile")
     public ResponseEntity<AuthResponseDTO> updateProfile(@RequestBody @Valid UpdateProfileDTO data,
                                                          HttpServletRequest request) {
@@ -462,7 +488,7 @@ public class AuthController {
             recuperacaoSenhaService.enviarAlertaEmailAlterado(emailAntigo, currentUser.getName(), novoEmail);
         }
 
-        String newToken = tokenService.generateToken(currentUser, clinica.getCodigo(), clinica.getNome());
+        String newToken = tokenService.generateToken(currentUser, clinica.getNome());
         return ResponseEntity.ok(AuthResponseDTO.de(newToken, currentUser));
     }
 }

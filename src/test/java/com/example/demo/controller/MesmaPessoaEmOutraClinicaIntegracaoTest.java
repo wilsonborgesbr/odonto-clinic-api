@@ -298,7 +298,7 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
     void controle_CodigoDaClinicaEGlobal() throws Exception {
         var r = registrar("clinica-a", EMAIL + "." + UUID.randomUUID(), "senhaNaB1");
         assertEquals(400, r.getStatus());
-        assertEquals("Código de clínica já em uso.", JSON.readTree(r.getContentAsString()).get("mensagem").get("clinicaCodigo").asString());
+        assertEquals("Não foi possível concluir o cadastro com estes dados. Atualize a página e tente novamente.", JSON.readTree(r.getContentAsString()).get("mensagem").get("clinicaCodigo").asString());
     }
 
     /** Diagnóstico: um índice único antigo, só por CPF, esquecido no banco, seria uma barreira entre clínicas. */

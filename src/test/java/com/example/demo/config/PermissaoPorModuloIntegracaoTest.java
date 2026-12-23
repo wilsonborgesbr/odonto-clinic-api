@@ -238,7 +238,7 @@ class PermissaoPorModuloIntegracaoTest {
     private String token(RoleEnum role, Set<PermissaoEnum> permissoes) {
         User user = userRepository.save(User.builder().name("U").email(UUID.randomUUID() + "@teste.com").password("x")
                 .clinicaId("clinica-a").role(role).permissoes(permissoes).ativo(true).build());
-        return tokenService.generateToken(user, "clinica-a", "Clínica A");
+        return tokenService.generateToken(user, "Clínica A");
     }
 
     private HttpResponse<String> chamar(String metodo, String url, String token) throws Exception {

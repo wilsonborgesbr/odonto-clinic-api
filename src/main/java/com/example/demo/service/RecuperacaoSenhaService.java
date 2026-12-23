@@ -152,7 +152,7 @@ public class RecuperacaoSenhaService {
                 AuthToken consumido = authTokenService.consumirPorCodigo(chave, TipoTokenAuthEnum.RESET_SENHA, dto.getCodigo())
                         .orElseThrow(this::codigoInvalido);
                 var ticket = authTokenService.emitir(chave, consumido.getClinicaId(), TipoTokenAuthEnum.RESET_SENHA, VALIDADE_TICKET, ip);
-                return new ValidarCodigoResponseDTO(true, ticket.token(), nomeDaConta(conta.get()), null, null);
+                return new ValidarCodigoResponseDTO(true, ticket.token(), nomeDaConta(conta.get()), null);
             }
             List<Alvo> alvos = localizarContas(email, null);
             if (alvos.size() != 1) {
@@ -166,7 +166,7 @@ public class RecuperacaoSenhaService {
             var ticket = authTokenService.emitir(alvo.user().getId(), consumido.getClinicaId(),
                     TipoTokenAuthEnum.RESET_SENHA, VALIDADE_TICKET, ip);
             return new ValidarCodigoResponseDTO(true, ticket.token(), alvo.user().getName(),
-                    alvo.clinica().getNome(), alvo.clinica().getCodigo());
+                    alvo.clinica().getNome());
         } finally {
             aguardarPisoDeTempo(inicio);
         }
@@ -188,7 +188,7 @@ public class RecuperacaoSenhaService {
         AuthToken token = authTokenService.validar(dto.getToken(), tipo);
         if (tipo == TipoTokenAuthEnum.RESET_SENHA && token.getUserId().startsWith(PREFIXO_CONTA)) {
             Conta conta = contaRepository.findById(token.getUserId().substring(PREFIXO_CONTA.length())).orElseThrow(this::invalido);
-            return new ValidarTokenResponseDTO(true, nomeDaConta(conta), null, null, null);
+            return new ValidarTokenResponseDTO(true, nomeDaConta(conta), null);
         }
         boolean convite = tipo == TipoTokenAuthEnum.ATIVACAO_CONTA;
         User user = userRepository.findById(token.getUserId())
@@ -198,7 +198,7 @@ public class RecuperacaoSenhaService {
         Boolean contaExistente = convite
                 ? contaDoEmail(FormatadorTexto.email(user.getEmail())).filter(Conta::aceitaLoginPorSenha).isPresent()
                 : null;
-        return new ValidarTokenResponseDTO(true, user.getName(), clinica.getNome(), clinica.getCodigo(),
+        return new ValidarTokenResponseDTO(true, user.getName(), clinica.getNome(),
                 convite ? nomeConvidante(token, user) : null, contaExistente);
     }
 
@@ -250,7 +250,7 @@ public class RecuperacaoSenhaService {
             Clinica clinica = clinicaAtiva(user);
             enviarAlertaConta(conta, nomeDaConta(conta));
             return new com.example.demo.dto.ClinicaDTOs.SenhaAlterada("Senha alterada com sucesso.",
-                    tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()));
+                    tokenService.generateToken(user, clinica.getNome()));
         }
         // Só a senha e a data: não regrava o usuário inteiro lido no começo
         mongoTemplate.updateFirst(
@@ -267,7 +267,7 @@ public class RecuperacaoSenhaService {
         Clinica clinica = clinicaAtiva(atualizado);
         enviarAlerta(atualizado, clinica);
         return new com.example.demo.dto.ClinicaDTOs.SenhaAlterada("Senha alterada com sucesso.",
-                tokenService.generateToken(atualizado, clinica.getCodigo(), clinica.getNome()));
+                tokenService.generateToken(atualizado, clinica.getNome()));
     }
 
     /**
@@ -457,14 +457,13 @@ public class RecuperacaoSenhaService {
     private void enviarReset(Alvo alvo, String ip) {
         String userId = alvo.user().getId();
         String clinicaId = alvo.clinica().getId();
-        String codigo = alvo.clinica().getCodigo();
         String nome = alvo.user().getName();
         String nomeClinica = alvo.clinica().getNome();
         String destino = alvo.user().getEmail();
         dispatcher.executar("reset-senha", () -> {
             var emitido = authTokenService.emitirComCodigo(userId, clinicaId, TipoTokenAuthEnum.RESET_SENHA,
                     VALIDADE, VALIDADE_CODIGO, ip);
-            String link = templateService.linkFrontend("/redefinir-senha", "token", emitido.token(), "c", codigo);
+            String link = templateService.linkFrontend("/redefinir-senha", "token", emitido.token());
             Map<String, String> variaveis = Map.of(
                     "nome", vazioSeNulo(nome),
                     "nomeClinica", vazioSeNulo(nomeClinica),
@@ -483,10 +482,9 @@ public class RecuperacaoSenhaService {
         String nome = vazioSeNulo(user.getName());
         String nomeClinica = vazioSeNulo(clinica.getNome());
         String destino = user.getEmail();
-        String codigo = clinica.getCodigo();
         String dataHora = DATA_HORA.format(java.time.ZonedDateTime.now(FusoBrasil.ZONA));
         dispatcher.executar("senha-alterada-alerta", () -> {
-            String link = templateService.linkFrontend("/recuperar-senha", "c", codigo);
+            String link = templateService.linkFrontend("/recuperar-senha");
             Map<String, String> variaveis = Map.of(
                     "nome", nome,
                     "nomeClinica", nomeClinica,

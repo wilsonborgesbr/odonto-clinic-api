@@ -10,7 +10,7 @@ public final class ClinicaDTOs {
 
     private ClinicaDTOs() {}
 
-    public record DadosClinica(String codigo, TipoPessoaEnum tipoPessoa, String nome, String razaoSocial, String cnpj, String cpf,
+    public record DadosClinica(TipoPessoaEnum tipoPessoa, String nome, String razaoSocial, String cnpj, String cpf,
                                String telefone, String emailContato, Endereco endereco) {}
 
     /** {@code tipoPessoa} chega como texto, para o erro dizer o campo. */

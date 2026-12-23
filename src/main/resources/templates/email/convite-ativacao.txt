@@ -4,8 +4,6 @@ Olá, ${nome}!
 
 ${nomeConvidante} convidou você para acessar o sistema da clínica ${nomeClinica}.
 
-Código da clínica para entrar: ${codigoClinica}
-
 Para definir a sua senha e ativar a conta, abra este link:
 
 ${link}

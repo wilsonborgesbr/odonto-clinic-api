@@ -56,7 +56,7 @@ class TokenServiceTicketTest {
     @Test
     void tokenDeAcesso_NaoServeComoTicket() {
         TokenService s = servico();
-        String acesso = s.generateToken(User.builder().id("u1").clinicaId("c1").email("a@x.com").name("A").build(), "tainah", "Tainah");
+        String acesso = s.generateToken(User.builder().id("u1").clinicaId("c1").email("a@x.com").name("A").build(), "Tainah");
 
         assertThrows(JWTVerificationException.class, () -> s.validarTicketSelecaoClinica(acesso));
     }

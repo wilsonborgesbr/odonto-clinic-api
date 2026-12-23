@@ -28,10 +28,10 @@ class TokenServiceClaimsTest {
     }
 
     @Test
-    void jwtDeAcessoTrazOCodigoEONomeDaClinica() {
-        DecodedJWT jwt = JWT.decode(servico().generateToken(usuario(), "tainah", "Clínica Odontológica Tainah"));
+    void jwtDeAcessoTrazONomeDaClinicaENaoOCodigo() {
+        DecodedJWT jwt = JWT.decode(servico().generateToken(usuario(), "Clínica Odontológica Tainah"));
 
-        assertEquals("tainah", jwt.getClaim("clinicaCodigo").asString());
+        assertTrue(jwt.getClaim("clinicaCodigo").isMissing(), "o código da clínica fica só no backend");
         assertEquals("Clínica Odontológica Tainah", jwt.getClaim("clinicaNome").asString());
         assertEquals("c1", jwt.getClaim("clinicaId").asString());
     }
@@ -39,7 +39,7 @@ class TokenServiceClaimsTest {
     @Test
     void nomeComAcentoEEspacosViajaIntactoEOTokenContinuaValido() {
         TokenService s = servico();
-        String token = s.generateToken(usuario(), "x", "Sorriso & Saúde — Dra. Ação");
+        String token = s.generateToken(usuario(), "Sorriso & Saúde — Dra. Ação");
 
         assertEquals("Sorriso & Saúde — Dra. Ação", JWT.decode(token).getClaim("clinicaNome").asString());
         assertEquals("a@x.com", s.validateToken(token));
@@ -47,18 +47,17 @@ class TokenServiceClaimsTest {
 
     @Test
     void clinicaSemNomeNaoQuebraAEmissao() {
-        String token = servico().generateToken(usuario(), "tainah", null);
+        String token = servico().generateToken(usuario(), null);
 
         assertTrue(JWT.decode(token).getClaim("clinicaNome").isNull() || JWT.decode(token).getClaim("clinicaNome").isMissing());
-        assertEquals("tainah", JWT.decode(token).getClaim("clinicaCodigo").asString());
     }
 
     @Test
     void conjuntoDeClaimsNaoTemNadaSensivel_SoIdentificacaoPermissaoEExibicao() {
-        DecodedJWT jwt = JWT.decode(servico().generateToken(usuario(), "tainah", "Tainah"));
+        DecodedJWT jwt = JWT.decode(servico().generateToken(usuario(), "Tainah"));
 
         Set<String> claims = new TreeSet<>(jwt.getClaims().keySet());
-        assertEquals(new TreeSet<>(Set.of("iss", "sub", "exp", "name", "userId", "clinicaId", "clinicaCodigo", "clinicaNome",
+        assertEquals(new TreeSet<>(Set.of("iss", "sub", "exp", "name", "userId", "clinicaId", "clinicaNome",
                 "role", "permissoes", "versaoSessao", "contaId")), claims);
         assertFalse(jwt.getToken().isEmpty());
         assertFalse(new String(java.util.Base64.getUrlDecoder().decode(jwt.getPayload())).contains("hash-bcrypt-secreto"));

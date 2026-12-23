@@ -106,7 +106,7 @@ class CadastroSimultaneoIntegracaoTest {
     private MockHttpServletResponse chamar(HttpMethod metodo, String url, User ator, Object corpo) throws Exception {
         var req = request(metodo, url).contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(corpo));
         if (ator != null) {
-            req.header("Authorization", "Bearer " + tokenService.generateToken(ator, "cod", "C"));
+            req.header("Authorization", "Bearer " + tokenService.generateToken(ator, "C"));
         }
         MockHttpServletResponse r = mvc.perform(req).andReturn().getResponse();
         r.setCharacterEncoding("UTF-8");
@@ -170,7 +170,7 @@ class CadastroSimultaneoIntegracaoTest {
         doReturn(false).when(clinicaRepository).existsByCodigo(anyString());
         String codigo = clinicaRepository.findById(clinicaId).orElseThrow().getCodigo();
         String email = UUID.randomUUID() + "@teste.com";
-        limpoNoCampo("clinicaCodigo", "Código de clínica já em uso.", chamar(HttpMethod.POST, "/auth/register-clinica", null, Map.of("clinicaCodigo", codigo,
+        limpoNoCampo("clinicaCodigo", "Não foi possível concluir o cadastro com estes dados. Atualize a página e tente novamente.", chamar(HttpMethod.POST, "/auth/register-clinica", null, Map.of("clinicaCodigo", codigo,
                 "clinicaNome", "X", "adminNome", "X", "adminEmail", email, "adminPassword", "senha123")), email, codigo);
         assertTrue(userRepository.findByEmail(email).isEmpty());
     }

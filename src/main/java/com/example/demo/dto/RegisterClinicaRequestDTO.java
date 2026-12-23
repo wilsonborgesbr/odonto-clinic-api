@@ -17,9 +17,9 @@ import lombok.Data;
 public class RegisterClinicaRequestDTO {
 
     public static final String REGEX_CODIGO = "^[a-z0-9](?:[a-z0-9-]{2,38}[a-z0-9])$";
-    public static final String MSG_CODIGO = "Código deve ter 4–40 caracteres, minúsculas, números e hífens";
+    public static final String MSG_CODIGO = "Dados de cadastro inválidos. Atualize a página e tente novamente.";
 
-    @NotBlank(message = "Código da clínica é obrigatório")
+    /** Opcional: sem ele, o código é gerado a partir do nome (docs/contrato-conta-unica.md, seção 6). */
     @Pattern(regexp = REGEX_CODIGO, message = MSG_CODIGO)
     private String clinicaCodigo;
 
@@ -48,4 +48,9 @@ public class RegisterClinicaRequestDTO {
     @NotBlank(message = "Senha do proprietário é obrigatória")
     @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
     private String adminPassword;
+
+    /** Campo vazio (formulário antigo sem preencher) conta como ausente. */
+    public void setClinicaCodigo(String clinicaCodigo) {
+        this.clinicaCodigo = clinicaCodigo == null || clinicaCodigo.isBlank() ? null : clinicaCodigo;
+    }
 }

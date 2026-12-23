@@ -59,7 +59,7 @@ public class ContaService {
         List<User> vinculos = logado.getContaId() == null ? List.of(logado) : vinculosAtivos(logado.getContaId());
         List<Clinica> clinicas = clinicaRepository.findAllById(vinculos.stream().map(User::getClinicaId).toList());
         return opcoes(clinicas).stream()
-                .map(o -> new com.example.demo.dto.MinhaClinicaDTO(o.id(), o.codigo(), o.nome(), o.logotipoAtualizadoEm(),
+                .map(o -> new com.example.demo.dto.MinhaClinicaDTO(o.id(), o.nome(), o.logotipoAtualizadoEm(),
                         o.id().equals(logado.getClinicaId())))
                 .toList();
     }
@@ -72,7 +72,7 @@ public class ContaService {
                 .filter(l -> l.getAtualizadoEm() != null)
                 .collect(Collectors.toMap(LogoClinica::getClinicaId, LogoClinica::getAtualizadoEm));
         return clinicas.stream()
-                .map(c -> new ClinicaOpcao(c.getId(), c.getCodigo(), c.getNome(), versoes.get(c.getId())))
+                .map(c -> new ClinicaOpcao(c.getId(), c.getNome(), versoes.get(c.getId())))
                 .sorted(Comparator.comparing(ClinicaOpcao::nome, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }

@@ -77,7 +77,7 @@ class PromocaoASocioIntegracaoTest {
 
     private MockHttpServletResponse chamar(HttpMethod metodo, String url, User ator, String corpo) throws Exception {
         return mvc.perform(request(metodo, url).contentType(MediaType.APPLICATION_JSON).content(corpo)
-                        .header("Authorization", "Bearer " + tokenService.generateToken(ator, "codigo-c1", "c1")))
+                        .header("Authorization", "Bearer " + tokenService.generateToken(ator, "c1")))
                 .andReturn().getResponse();
     }
 

@@ -100,7 +100,7 @@ class CriacaoIgnoraIdIntegracaoTest {
         mongo.save(com.example.demo.model.Clinica.builder().id(CLINICA).codigo(CLINICA).nome("Clínica A").ativo(true).build());
         User user = userRepository.save(User.builder().name("U").email(UUID.randomUUID() + "@teste.com").password("x")
                 .clinicaId(CLINICA).role(RoleEnum.PROPRIETARIO).ativo(true).build());
-        token = tokenService.generateToken(user, CLINICA, "Clínica A");
+        token = tokenService.generateToken(user, "Clínica A");
         pacienteId = inserir(Paciente.class, CLINICA, "Paciente");
         dentistaId = inserir(Dentista.class, CLINICA, "Dentista");
     }

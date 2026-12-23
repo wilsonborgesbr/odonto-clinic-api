@@ -115,8 +115,7 @@ public class ConviteUsuarioService {
                 "nome", vazioSeNulo(convidado.getName()),
                 "nomeConvidante", vazioSeNulo(convidante.getName()),
                 "nomeClinica", nomeClinica,
-                "codigoClinica", vazioSeNulo(clinica.getCodigo()),
-                "link", templateService.linkFrontend("/ativar-conta", "token", emitido.token(), "c", vazioSeNulo(clinica.getCodigo())),
+                "link", templateService.linkFrontend("/ativar-conta", "token", emitido.token()),
                 "validade", TEXTO_VALIDADE);
         String assunto = "Convite para acessar " + nomeClinica.replaceAll("[\\r\\n]+", " ") + " no Bokka";
         dispatcher.executar("convite-ativacao", () -> emailService.enviar(destino, assunto,
@@ -214,7 +213,7 @@ public class ConviteUsuarioService {
             throw invalido();
         }
         contaService.atualizarSemVinculoAtivo(conta.getId());
-        return AuthResponseDTO.de(tokenService.generateToken(ativado, clinica.getCodigo(), clinica.getNome()), ativado);
+        return AuthResponseDTO.de(tokenService.generateToken(ativado, clinica.getNome()), ativado);
     }
 
     private ResponseStatusException invalido() {

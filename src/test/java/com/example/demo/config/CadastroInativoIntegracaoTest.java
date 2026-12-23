@@ -92,7 +92,7 @@ class CadastroInativoIntegracaoTest {
         }
         User dono = userRepository.save(User.builder().name("Dono").email("dono@teste.com").password(HASH).clinicaId("c1")
                 .role(RoleEnum.PROPRIETARIO).ativo(true).build());
-        tokenDoDono = tokenService.generateToken(dono, "codigo-c1", "c1");
+        tokenDoDono = tokenService.generateToken(dono, "c1");
         for (String fluxo : List.of("login", "validar-codigo", "selecao")) {
             rateLimitService.esquecer(fluxo + ":email:" + EMAIL);
             rateLimitService.esquecer(fluxo + ":ip:127.0.0.1");
@@ -127,7 +127,7 @@ class CadastroInativoIntegracaoTest {
     }
 
     private String token(User user) {
-        return tokenService.generateToken(user, "codigo-c1", "c1");
+        return tokenService.generateToken(user, "c1");
     }
 
     private HttpResponse<String> chamar(String metodo, String url, String token, String corpo) throws Exception {

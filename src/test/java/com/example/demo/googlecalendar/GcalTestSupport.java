@@ -85,7 +85,7 @@ class GcalTestSupport {
                 .name("Usuário " + id).email("u-" + id + "@teste.com").password("x").clinicaId(c.id())
                 .role(role).permissoes(permissoes).dentistaId(dentistaId).ativo(true)
                 .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build());
-        return new Usuario(salvo.getId(), tokenService.generateToken(salvo, c.codigo(), c.nome()));
+        return new Usuario(salvo.getId(), tokenService.generateToken(salvo, c.nome()));
     }
 
     String criarDentista(Clinica c, String nome, boolean ativo) {

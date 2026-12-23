@@ -60,7 +60,7 @@ class UrlCodificadaIntegracaoTest extends AssinaturaTestBase {
     private HttpResponse<String> abrir(String caminho, User ator) throws Exception {
         Clinica c = clinicaRepository.findById(ator.getClinicaId()).orElseThrow();
         return HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + caminho))
-                .header("Authorization", "Bearer " + tokenService.generateToken(ator, c.getCodigo(), c.getNome())).build(),
+                .header("Authorization", "Bearer " + tokenService.generateToken(ator, c.getNome())).build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 

@@ -46,7 +46,7 @@ public class DadosClinicaService {
         }
         TipoPessoaEnum tipo = c.tipoPessoaEfetivo();
         boolean pf = tipo == TipoPessoaEnum.PF;
-        return new DadosClinica(c.getCodigo(), tipo, c.getNome(), pf ? null : c.getRazaoSocial(), pf ? null : c.getCnpj(),
+        return new DadosClinica(tipo, c.getNome(), pf ? null : c.getRazaoSocial(), pf ? null : c.getCnpj(),
                 pf ? c.getCpf() : null, c.getTelefone(), c.getEmailContato(), c.getEndereco());
     }
 

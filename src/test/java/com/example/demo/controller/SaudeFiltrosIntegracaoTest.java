@@ -78,7 +78,7 @@ class SaudeFiltrosIntegracaoTest extends AssinaturaTestBase {
 
         assertEquals(402, get("/api/pacientes", dona).getStatus(), "clínica de fato bloqueada");
         up(get(SaudeController.CAMINHO, dona));
-        String token = "Bearer " + tokenService.generateToken(dona, c.getCodigo(), c.getNome());
+        String token = "Bearer " + tokenService.generateToken(dona, c.getNome());
         up(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .get(java.net.URI.create("/api/public/%73aude")).header("Authorization", token)).andReturn().getResponse());
     }
@@ -88,7 +88,7 @@ class SaudeFiltrosIntegracaoTest extends AssinaturaTestBase {
         Clinica c = clinica();
         ativa(c, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + c.getId(), HOJE.plusDays(20));
         User dona = usuario(c, RoleEnum.PROPRIETARIO);
-        String token = "Bearer " + tokenService.generateToken(dona, c.getCodigo(), c.getNome());
+        String token = "Bearer " + tokenService.generateToken(dona, c.getNome());
 
         DataAccessResourceFailureException fora = new DataAccessResourceFailureException("Mongo fora");
         doThrow(fora).when(userLookupService).buscarPorEmail(anyString(), anyString());

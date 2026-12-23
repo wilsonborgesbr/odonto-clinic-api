@@ -60,7 +60,7 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
     }
 
     private int chamarSemAtor(User u) throws Exception {
-        return me(tokenService.generateToken(u, pro.getCodigo(), pro.getNome()));
+        return me(tokenService.generateToken(u, pro.getNome()));
     }
 
     private JsonNode ok(MockHttpServletResponse r) throws Exception {
@@ -79,7 +79,7 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
         pro.setRazaoSocial("Antiga Ltda.");
         clinicaRepository.save(pro);
         JsonNode lido = ok(chamar(HttpMethod.GET, DADOS, recepcao, null));
-        assertEquals(pro.getCodigo(), lido.get("codigo").asString());
+        assertFalse(lido.has("codigo"), "o código da clínica não sai do backend");
         assertEquals(pro.getNome(), lido.get("nome").asString());
         assertEquals("PF", lido.get("tipoPessoa").asString(), "conta antiga sem CNPJ vale PF");
 
@@ -119,7 +119,7 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
         assertEquals("11.222.333/0001-81", salvo.get("cnpj").asString());
         assertEquals("PJ", salvo.get("tipoPessoa").asString());
         assertTrue(salvo.get("cpf").isNull(), "PJ limpa o CPF enviado");
-        assertEquals(pro.getCodigo(), salvo.get("codigo").asString());
+        assertFalse(salvo.has("codigo"));
         assertTrue(salvo.get("razaoSocial").isNull(), "vazio remove");
         assertEquals("Avenida Paulista", salvo.get("endereco").get("logradouro").asString());
         Clinica gravada = clinicaRepository.findById(pro.getId()).orElseThrow();
@@ -170,7 +170,7 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
                 com.example.demo.util.LimiteSenha.MENSAGEM);
         assertTrue(encoder.matches("senhaAntiga1", userRepository.findById(dono.getId()).orElseThrow().getPassword()), "com erro, nada muda");
 
-        String sessaoAntiga = tokenService.generateToken(dono, pro.getCodigo(), pro.getNome());
+        String sessaoAntiga = tokenService.generateToken(dono, pro.getNome());
         String semVersao = com.auth0.jwt.JWT.create().withIssuer("auth-api").withSubject(dono.getEmail())
                 .withClaim("userId", dono.getId()).withClaim("clinicaId", pro.getId())
                 .withExpiresAt(java.time.Instant.now().plusSeconds(600)).sign(com.auth0.jwt.algorithms.Algorithm.HMAC256(segredo));

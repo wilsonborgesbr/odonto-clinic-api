@@ -122,7 +122,7 @@ class ValidarCodigoRecuperacaoTest {
         assertEquals(TICKET, r.ticket());
         assertEquals("Ana Souza", r.nomeUsuario());
         assertEquals("Consultório Tainah", r.clinicaNome());
-        assertEquals("tainah", r.clinicaCodigo());
+        assertFalse(r.toString().contains("tainah"), "o código da clínica não sai do backend");
         verify(authTokenService, never()).simularConferencia(any());
     }
 
@@ -288,7 +288,7 @@ class ValidarCodigoRecuperacaoTest {
         assertEquals(1, html.getValue().split("<img", -1).length - 1, "só o ícone K2 do cabeçalho");
         assertTrue(html.getValue().contains("src=\"https://app.bokka.com.br/email/bokka-k2-96.png\""));
         assertFalse(html.getValue().contains("text-transform:uppercase"));
-        assertTrue(html.getValue().contains("https://bokka.com.br/redefinir-senha?token=TOKEN&amp;c=tainah"), "o link continua no e-mail");
+        assertTrue(html.getValue().contains("https://bokka.com.br/redefinir-senha?token=TOKEN\""), "o link continua no e-mail");
     }
 
     @ParameterizedTest

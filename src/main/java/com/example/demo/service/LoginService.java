@@ -107,7 +107,7 @@ public class LoginService {
         if (vinculos.size() == 1) {
             User user = vinculos.get(0);
             Clinica clinica = clinicas.get(user.getClinicaId());
-            return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
+            return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getNome()), user);
         }
         return SelecaoClinicaDTO.de(tokenService.generateTicketSelecaoClinicaDe(vinculos),
                 contaService.opcoes(vinculos.stream().map(u -> clinicas.get(u.getClinicaId())).toList()));
@@ -152,7 +152,7 @@ public class LoginService {
         if (casaram.size() == 1) {
             User user = casaram.get(0);
             Clinica clinica = clinicasAtivas.get(user.getClinicaId());
-            return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
+            return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getNome()), user);
         }
 
         List<ClinicaOpcao> opcoes = contaService.opcoes(casaram.stream().map(u -> clinicasAtivas.get(u.getClinicaId())).toList());
@@ -188,7 +188,7 @@ public class LoginService {
             rateLimitService.registrar(chaveIp, JANELA);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, MSG_TICKET);
         }
-        return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome()), user);
+        return AuthResponseDTO.de(tokenService.generateToken(user, clinica.getNome()), user);
     }
 
     static final String MSG_CLINICA_NAO_ENCONTRADA = "Clínica não encontrada.";
@@ -200,7 +200,7 @@ public class LoginService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_CLINICA_NAO_ENCONTRADA));
         Clinica clinica = clinicaRepository.findById(destino.getClinicaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_CLINICA_NAO_ENCONTRADA));
-        return AuthResponseDTO.de(tokenService.generateToken(destino, clinica.getCodigo(), clinica.getNome()), destino);
+        return AuthResponseDTO.de(tokenService.generateToken(destino, clinica.getNome()), destino);
     }
 
     /** O ticket da tela de escolha ainda vale e inclui um vínculo ativo nesta clínica (para mostrar o logotipo). */

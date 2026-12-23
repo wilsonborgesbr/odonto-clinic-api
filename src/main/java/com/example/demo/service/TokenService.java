@@ -36,13 +36,14 @@ public class TokenService {
     /**
      * Gera JWT com todas as claims necessárias pro RBAC:
      * - sub (email), name
-     * - clinicaId, clinicaCodigo (identifica o tenant) e clinicaNome (nome comercial, só para exibição)
+     * - clinicaId (identifica o tenant) e clinicaNome (nome comercial, só para exibição). O código da clínica não vai
+     *   no token: é só do backend (tokens antigos com a claim clinicaCodigo seguem aceitos, a claim é ignorada)
      * - role
      * - permissoes (array — o frontend usa direto pra montar sidebar)
      * - contaId e versaoSessao: com conta única, a versão é a da Conta (trocar a senha derruba todas as clínicas);
      *   sem contaId (legado), a do próprio vínculo
      */
-    public String generateToken(User user, String clinicaCodigo, String clinicaNome) {
+    public String generateToken(User user, String clinicaNome) {
         int versaoSessao = versaoSessaoDe(user);
         try {
             Algorithm algorithm = Algorithm.HMAC256(secret);
@@ -56,7 +57,6 @@ public class TokenService {
                     .withClaim("name", user.getName())
                     .withClaim("userId", user.getId())
                     .withClaim("clinicaId", user.getClinicaId())
-                    .withClaim("clinicaCodigo", clinicaCodigo)
                     .withClaim("clinicaNome", clinicaNome)
                     .withClaim("role", user.getRole() != null ? user.getRole().name() : null)
                     .withClaim("permissoes", perms)

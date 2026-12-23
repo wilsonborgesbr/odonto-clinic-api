@@ -52,7 +52,7 @@ class ContaUnicaSessaoIntegracaoTest extends AssinaturaTestBase {
     }
 
     private String token(User user, Clinica clinica) {
-        return tokenService.generateToken(user, clinica.getCodigo(), clinica.getNome());
+        return tokenService.generateToken(user, clinica.getNome());
     }
 
     private MockHttpServletResponse me(String token) throws Exception {

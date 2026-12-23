@@ -220,6 +220,11 @@ function executar() {
     db.users.updateMany({ _id: { $in: ids }, contaId: null }, { $set: set });
   }
 
+  // Pré-requisito do índice único de clinicas.codigo (criado na subida do backend): nenhum código repetido
+  const codigosRepetidos = db.clinicas.aggregate([{ $group: { _id: '$codigo', total: { $sum: 1 } } },
+    { $match: { total: { $gt: 1 } } }, { $sort: { _id: 1 } }]).toArray();
+  print(`Códigos de clínica repetidos (impedem o índice) ${codigosRepetidos.length}`
+    + (codigosRepetidos.length ? ': ' + codigosRepetidos.slice(0, 20).map((c) => `${c._id} (${c.total})`).join(', ') : ''));
   print(`E-mails analisados: ${r.emails} (vínculos sem e-mail: ${semEmail})`);
   print(`Contas a criar: ${r.UNICO + r.MESMA_SENHA + r.BLOQUEADA}`);
   print(`  - 1 clínica, hash copiado ................ ${r.UNICO}`);

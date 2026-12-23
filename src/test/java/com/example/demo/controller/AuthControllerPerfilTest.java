@@ -64,7 +64,7 @@ class AuthControllerPerfilTest {
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
         Clinica clinica = Clinica.builder().id("c1").codigo("tainah").nome("Tainah").ativo(true).build();
         lenient().when(clinicaRepository.findById("c1")).thenReturn(Optional.of(clinica));
-        lenient().when(tokenService.generateToken(any(), any(), any())).thenReturn("jwt");
+        lenient().when(tokenService.generateToken(any(), any())).thenReturn("jwt");
         return user;
     }
 

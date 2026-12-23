@@ -138,7 +138,7 @@ class EmailUsuarioTest {
             c.setId("conta9");
             return c;
         });
-        when(tokenService.generateToken(any(User.class), any(), any())).thenReturn("jwt");
+        when(tokenService.generateToken(any(User.class), any())).thenReturn("jwt");
         RegisterClinicaRequestDTO dto = new RegisterClinicaRequestDTO();
         dto.setClinicaCodigo("nova-clinica");
         dto.setClinicaNome("Nova");

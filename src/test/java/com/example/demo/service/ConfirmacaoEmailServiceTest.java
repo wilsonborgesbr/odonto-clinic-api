@@ -100,9 +100,10 @@ class ConfirmacaoEmailServiceTest {
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
         verify(emailService).enviar(eq("dono@x.com"), eq("Confirme seu e-mail - Bokka"), html.capture(), texto.capture(), eq("confirmar-email"));
-        assertTrue(texto.getValue().contains("\nhttps://bokka.com.br/confirmar-email?token=" + TOKEN + "&c=tainah\n"));
+        assertTrue(texto.getValue().contains("\nhttps://bokka.com.br/confirmar-email?token=" + TOKEN + "\n"));
         assertTrue(texto.getValue().contains("48 horas"));
-        assertTrue(html.getValue().contains("https://bokka.com.br/confirmar-email?token=" + TOKEN + "&amp;c=tainah"));
+        assertTrue(html.getValue().contains("https://bokka.com.br/confirmar-email?token=" + TOKEN + "\""));
+        assertFalse(html.getValue().contains("tainah\"") || html.getValue().contains("c=tainah"), "link novo sem o código da clínica");
         assertTrue(html.getValue().contains("Dra. Tainah"));
         assertTrue(html.getValue().contains("Consultório Tainah"));
         assertTrue(html.getValue().contains("48 horas"));

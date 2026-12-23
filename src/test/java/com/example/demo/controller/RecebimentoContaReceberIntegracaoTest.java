@@ -187,7 +187,7 @@ class RecebimentoContaReceberIntegracaoTest extends AssinaturaTestBase {
     private MockHttpServletResponse receberPeloContratoAntigo(ContaReceber conta, String valor) throws Exception {
         Clinica c = clinicaRepository.findById(dono.getClinicaId()).orElseThrow();
         MockHttpServletResponse r = mvc.perform(request(HttpMethod.PATCH, CONTAS + conta.getId() + "/pagamento?valor=" + valor)
-                .header("Authorization", "Bearer " + tokenService.generateToken(dono, c.getCodigo(), c.getNome())))
+                .header("Authorization", "Bearer " + tokenService.generateToken(dono, c.getNome())))
                 .andReturn().getResponse();
         r.setCharacterEncoding("UTF-8");
         return r;

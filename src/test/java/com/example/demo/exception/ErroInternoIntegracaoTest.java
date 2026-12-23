@@ -86,7 +86,7 @@ class ErroInternoIntegracaoTest {
         String clinica = clinicaRepository.save(Clinica.builder().codigo("c-" + UUID.randomUUID()).nome("C").ativo(true).build()).getId();
         dono = userRepository.save(User.builder().name("Dono").email(UUID.randomUUID() + "@teste.com").password("x")
                 .clinicaId(clinica).role(RoleEnum.PROPRIETARIO).ativo(true).build());
-        token = tokenService.generateToken(dono, "c", "C");
+        token = tokenService.generateToken(dono, "C");
     }
 
     private MockHttpServletResponse chamar(HttpMethod metodo, String url, String corpo, boolean autenticado) throws Exception {
@@ -164,7 +164,7 @@ class ErroInternoIntegracaoTest {
         assertTrue(campos.get("mensagem").has("nomeCompleto"));
         User recepcao = userRepository.save(User.builder().name("R").email(UUID.randomUUID() + "@teste.com").password("x")
                 .clinicaId(dono.getClinicaId()).role(RoleEnum.RECEPCIONISTA).ativo(true).build());
-        token = tokenService.generateToken(recepcao, "c", "C");
+        token = tokenService.generateToken(recepcao, "C");
         erro(403, "Sem permissão para gerenciar usuários.", chamar(HttpMethod.GET, "/api/usuarios", null, true));
         erro(403, "Sem permissão para acessar este recurso.", chamar(HttpMethod.GET, "/api/estoque", null, true));
     }

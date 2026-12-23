@@ -139,7 +139,7 @@ class ConviteUsuarioIntegracaoTest {
             req.content(JSON.writeValueAsString(corpo));
         }
         if (ator != null) {
-            req.header("Authorization", "Bearer " + tokenService.generateToken(ator, codigo, "Clínica Sorriso"));
+            req.header("Authorization", "Bearer " + tokenService.generateToken(ator, "Clínica Sorriso"));
         }
         if (url.startsWith("/auth/")) {
             // IP próprio por chamada: as rotas públicas de token têm limite por IP, e aqui o assunto é o convite
@@ -178,7 +178,9 @@ class ConviteUsuarioIntegracaoTest {
         verify(emailService, timeout(5000).times(n)).enviar(eq(email), any(), any(), texto.capture(), eq("convite-ativacao"));
         String t = texto.getAllValues().get(n - 1);
         int i = t.indexOf(LINK) + LINK.length();
-        return t.substring(i, t.indexOf("&c=" + codigo, i));
+        String token = t.substring(i).split("\\s", 2)[0];
+        assertFalse(token.contains("&c="), "link novo não leva o código da clínica");
+        return token;
     }
 
     private MockHttpServletResponse validar(String token) throws Exception {
@@ -235,7 +237,7 @@ class ConviteUsuarioIntegracaoTest {
             assertTrue(j.get("valido").asBoolean());
             assertEquals("Maria", j.get("nomeUsuario").asString());
             assertEquals("Clínica Sorriso", j.get("clinicaNome").asString());
-            assertEquals(codigo, j.get("clinicaCodigo").asString());
+            assertFalse(j.has("clinicaCodigo"));
             assertEquals(dono.getName(), j.get("nomeConvidante").asString());
         }
 
@@ -271,7 +273,8 @@ class ConviteUsuarioIntegracaoTest {
         verify(emailService, timeout(5000)).enviar(eq(email), assunto.capture(), html.capture(), texto.capture(), eq("convite-ativacao"));
         assertEquals("Convite para acessar Clínica Sorriso no Bokka", assunto.getValue());
         for (String corpo : List.of(html.getValue(), texto.getValue())) {
-            for (String esperado : List.of("Maria", dono.getName(), "Clínica Sorriso", codigo, "72 horas")) {
+            assertFalse(corpo.contains(codigo), "o e-mail não mostra o código da clínica");
+            for (String esperado : List.of("Maria", dono.getName(), "Clínica Sorriso", "72 horas")) {
                 assertTrue(corpo.contains(esperado), esperado);
             }
         }

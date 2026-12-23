@@ -107,7 +107,7 @@ class ContaUnicaFluxosIntegracaoTest extends AssinaturaTestBase {
 
     private String token(User u) {
         Clinica x = clinicaRepository.findById(u.getClinicaId()).orElseThrow();
-        return tokenService.generateToken(userRepository.findById(u.getId()).orElseThrow(), x.getCodigo(), x.getNome());
+        return tokenService.generateToken(userRepository.findById(u.getId()).orElseThrow(), x.getNome());
     }
 
     private MockHttpServletResponse com(HttpMethod metodo, String url, String token, Object corpo) throws Exception {

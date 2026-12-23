@@ -91,7 +91,7 @@ class AgendamentoPermissaoIntegracaoTest {
     }
 
     private String token(User user) {
-        return tokenService.generateToken(user, "clinica-a", "Clínica A");
+        return tokenService.generateToken(user, "Clínica A");
     }
 
     private String token(RoleEnum role) {

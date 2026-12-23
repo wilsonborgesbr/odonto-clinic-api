@@ -134,7 +134,7 @@ abstract class AssinaturaTestBase {
         }
         if (ator != null) {
             Clinica c = clinicaRepository.findById(ator.getClinicaId()).orElseThrow();
-            req.header("Authorization", "Bearer " + tokenService.generateToken(ator, c.getCodigo(), c.getNome()));
+            req.header("Authorization", "Bearer " + tokenService.generateToken(ator, c.getNome()));
         }
         MockHttpServletResponse r = mvc.perform(req).andReturn().getResponse();
         r.setCharacterEncoding("UTF-8");

@@ -16,7 +16,7 @@ Um e-mail e uma senha para todas as clínicas da pessoa. O login pede só e-mail
 
 ## 2. JWT e sessão
 
-- O token de acesso ganha a claim `contaId` (nula no modelo anterior). As demais (`userId`, `clinicaId`, `clinicaCodigo`, `clinicaNome`, `role`, `permissoes`, `versaoSessao`) seguem iguais.
+- O token de acesso ganha a claim `contaId` (nula no modelo anterior). As demais (`userId`, `clinicaId`, `clinicaNome`, `role`, `permissoes`, `versaoSessao`) seguem iguais. A claim `clinicaCodigo` deixou de ser emitida (23/12, código só no backend); tokens antigos que a trazem seguem aceitos, e o backend nunca a leu.
 - `versaoSessao` é a da Conta quando há `contaId`. Trocar ou redefinir a senha sobe a versão da Conta e derruba as sessões de **todas** as clínicas.
 - A cada requisição o vínculo é buscado pelo `userId` e pela `clinicaId` do token (nunca pelo e-mail, que pode mudar). Exige: vínculo existente e ativo, clínica ativa, `contaId` do token igual ao do vínculo e versão igual à da Conta. Se a conta ou a versão não conferem, a resposta é 401 "Sessão encerrada. Entre novamente.". Vincular uma conta (migração ou confirmação) exige novo login.
 
@@ -26,14 +26,14 @@ Um e-mail e uma senha para todas as clínicas da pessoa. O login pede só e-mail
 
 - E-mail com Conta: a senha é conferida na Conta. Senha errada, conta inexistente ou `senhaBloqueada` dão a mesma resposta: 401 "Credenciais inválidas.", com o mesmo custo de BCrypt.
 - Senha certa e 1 vínculo ativo: 200 `{ token, emailConfirmado }`.
-- Senha certa e 2 ou mais vínculos ativos: 200 `{ status: "SELECAO_CLINICA", ticket, clinicas: [{ id, codigo, nome, logotipoAtualizadoEm }] }`, ordenadas por nome. O ticket vale 5 minutos e cai se a senha mudar.
+- Senha certa e 2 ou mais vínculos ativos: 200 `{ status: "SELECAO_CLINICA", ticket, clinicas: [{ id, nome, logotipoAtualizadoEm }] }`, ordenadas por nome. O ticket vale 5 minutos e cai se a senha mudar.
 - Senha certa e nenhum vínculo ativo: 403 "Você não tem acesso ativo a nenhuma clínica.". A pessoa pode criar a própria clínica com a mesma conta (seção 6).
 - Convite pendente não muda a resposta: sem a senha certa, 401 "Credenciais inválidas."; com a senha certa e sem vínculo ativo, 403 acima. O convite chega pelo link do e-mail.
 - E-mail sem Conta (antes da migração): fluxo atual sem código.
 
 `POST /auth/login/selecionar-clinica` `{ ticket, clinicaId }`: sem mudança de formato.
 
-`GET /auth/minhas-clinicas` (logado): `[{ id, codigo, nome, logotipoAtualizadoEm, atual }]`, só vínculos ativos em clínicas ativas. No modelo anterior, só a clínica atual.
+`GET /auth/minhas-clinicas` (logado): `[{ id, nome, logotipoAtualizadoEm, atual }]`, só vínculos ativos em clínicas ativas. No modelo anterior, só a clínica atual.
 
 `POST /auth/trocar-clinica` `{ clinicaId }` (logado): 200 `{ token, emailConfirmado }` com o token da outra clínica, sem pedir senha. Se a clínica não for da mesma conta, o vínculo estiver inativo, a clínica estiver inativa ou não houver Conta: 404 "Clínica não encontrada.". O frontend limpa o cache e o estado da clínica anterior.
 
@@ -63,7 +63,7 @@ Afeta só o **vínculo** daquela clínica. A Conta continua existindo, com a mes
   - com conta: `senha` é a senha atual da conta (400 em `senha` "Senha incorreta." se errada) e vincula sem trocá-la;
   - conta com `senhaBloqueada`: `novaSenha` define a senha da conta, desbloqueia e encerra outras sessões.
   - Resposta: 200 `{ token, emailConfirmado }` na clínica do convite.
-- Links antigos com `?c=` continuam valendo (o código é ignorado).
+- Links antigos com `?c=` continuam valendo (o código é ignorado); os novos não levam mais `?c=` (seção 6).
 
 ## 6. Cadastro público de clínica (`POST /auth/register-clinica`)
 
@@ -75,9 +75,24 @@ Revisado após a análise do Arquiteto: nada é criado antes de a posse da conta
 - Concessão consciente: esta resposta revela que o e-mail tem conta, a quem tenta cadastrar com ele. É o preço de não criar clínica sem provar a posse; o limite do login torna a enumeração lenta.
 - O vínculo "sem conta à espera de confirmação" deixou de existir (o e-mail `confirmar-vinculo-conta` foi removido).
 
+Código da clínica (decisão do Wilson, 23/12): o campo sai do formulário e o sistema gera o código.
+
+- `clinicaCodigo` passou a ser **opcional**. Ausente, nulo ou em branco: o código é gerado a partir de `clinicaNome`, em minúsculas, sem acento, com letras e números separados por hífen, cortado em 40 caracteres (ex.: "Clínica Sorriso & Cia." vira `clinica-sorriso-cia`). Nome com menos de 4 caracteres úteis ganha sufixo (`oi-k3m9`); nome sem letras nem números vira `clinica`.
+- O índice único `codigo` de `clinicas` é criado na subida da aplicação (o auto-index está desligado). Com códigos repetidos no banco, a aplicação sobe sem o índice e registra no log, como erro, os códigos repetidos; o dry-run do script de migração conta esses códigos para conferir antes do deploy.
+- Se o código gerado já existe, ganha um sufixo curto aleatório (`sorriso-7q2x`). A unicidade é garantida pelo índice único: duplicidade na gravação (cadastros simultâneos) gera outro sufixo e tenta de novo, até 5 vezes; esgotado (improvável), 409 "Não foi possível concluir o cadastro agora. Tente novamente.", sem deixar conta nova sobrando.
+- Informado (clientes antigos): mesmas regras de antes, com mensagens neutras em `clinicaCodigo`: formato inválido, 400 "Dados de cadastro inválidos. Atualize a página e tente novamente."; já em uso (inclusive na corrida), 400 "Não foi possível concluir o cadastro com estes dados. Atualize a página e tente novamente.".
+- A resposta não muda: 201 `{ token, emailConfirmado }`.
+
+Código da clínica só no backend (decisão do Wilson, 23/12): o código continua existindo (campo, índice único, uso interno) e não muda depois de criado, mas não sai do backend nem aparece para o usuário.
+
+- Não vai no token (claim `clinicaCodigo` removida) nem nas respostas: saiu de `clinicas[]` da seleção, de `GET /auth/minhas-clinicas`, de `POST /auth/validar-token` (convite, confirmação, redefinição), de `POST /auth/validar-codigo-recuperacao` e dos dados da clínica em Configurações (leitura e resposta da gravação).
+- E-mails: o convite não mostra mais "Código da clínica para entrar". Nenhum modelo de e-mail exibe o código; o backend não gera PDF (recibos, relatórios e orçamentos são do frontend).
+- Links novos dos e-mails não levam `?c=`: `/ativar-conta?token=`, `/confirmar-email?token=`, `/redefinir-senha?token=`, `/manter-conta?token=` e `/recuperar-senha` (alerta de senha alterada). O token de cada link basta: ele guarda o vínculo (`userId`, que pertence a uma clínica) ou a conta (`conta:<id>`). Links antigos com `?c=` continuam valendo: o parâmetro é só do frontend e o backend nunca o recebe.
+- Entradas antigas seguem aceitas e ignoradas: `clinicaCodigo` no login e na recuperação de senha; `GET /auth/clinica-disponivel` continua respondendo para formulários antigos, com mensagem neutra.
+
 ## 7. Senha, e-mail e foto
 
-- `POST /auth/recuperar-senha` `{ email }` (código ignorado): com Conta, um único e-mail com link e código de 6 dígitos. A redefinição vale para todas as clínicas, desbloqueia `senhaBloqueada` e encerra todas as sessões. Funciona também sem vínculo ativo. A resposta neutra não muda. O e-mail e o link não levam mais o código nem o nome da clínica. Para tokens da conta, `validar-token` e `validar-codigo-recuperacao` devolvem `clinicaNome` e `clinicaCodigo` nulos (o nome da pessoa continua). Antes da migração, o vínculo sem Conta segue o fluxo anterior.
+- `POST /auth/recuperar-senha` `{ email }` (código ignorado): com Conta, um único e-mail com link e código de 6 dígitos. A redefinição vale para todas as clínicas, desbloqueia `senhaBloqueada` e encerra todas as sessões. Funciona também sem vínculo ativo. A resposta neutra não muda. O e-mail e o link não levam mais o código nem o nome da clínica. Para tokens da conta, `validar-token` e `validar-codigo-recuperacao` devolvem `clinicaNome` nulo (o nome da pessoa continua; o campo `clinicaCodigo` saiu das respostas, seção 6). Antes da migração, o vínculo sem Conta segue o fluxo anterior.
 - `PUT /api/usuarios/me/senha`: confere e troca a senha da Conta e devolve o novo token da clínica atual. As sessões das outras clínicas caem.
 - `PUT /auth/profile` `{ name, email, senhaAtual }`: trocar o e-mail exige `senhaAtual` (400 em `senhaAtual`; 5 erros em 15 minutos por conta, 429), conferida antes de dizer se o endereço está livre. A troca vale para a Conta e para todos os vínculos, pede a confirmação do novo endereço (`emailConfirmado` false e e-mail de confirmação), avisa o endereço antigo ("O e-mail da sua conta foi alterado - Bokka", com o novo mascarado), encerra as sessões de todas as clínicas e devolve o token novo. Um e-mail usado por outra conta é recusado. Só o nome não pede senha.
 - `POST /auth/reenviar-confirmacao` (logado): vale para o titular de qualquer Conta com e-mail pendente, não só o dono. Limite de 3 pedidos em 15 minutos, somado em todas as clínicas da conta, e 10 por IP (429). Só age sobre o e-mail da própria sessão; e-mail já confirmado responde "Seu e-mail já está confirmado.". Quem não é dono recebe o e-mail neutro `confirmar-email-conta`, sem as boas-vindas de clínica nova. Vínculo sem conta (modelo anterior) segue só para o dono.
