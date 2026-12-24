@@ -60,6 +60,8 @@ public class Clinica {
 
     /** PF (dentista autônomo) ou PJ. Nulo nas contas antigas: vale PJ se houver CNPJ, senão PF ({@link #tipoPessoaEfetivo()}). */
     private com.example.demo.enums.TipoPessoaEnum tipoPessoa;
+    /** Como chamar o estabelecimento, escolha só de PJ. Nulo: PJ vale CLINICA ({@link #denominacaoEfetiva()}). */
+    private com.example.demo.enums.DenominacaoEnum denominacao;
     /** CPF do titular, só em PF. */
     private String cpf;
     private String razaoSocial;
@@ -88,5 +90,13 @@ public class Clinica {
             return tipoPessoa;
         }
         return cnpj != null && !cnpj.isBlank() ? com.example.demo.enums.TipoPessoaEnum.PJ : com.example.demo.enums.TipoPessoaEnum.PF;
+    }
+
+    /** PF é sempre consultório; PJ usa a escolha gravada e, sem escolha, clínica. */
+    public com.example.demo.enums.DenominacaoEnum denominacaoEfetiva() {
+        if (tipoPessoaEfetivo() == com.example.demo.enums.TipoPessoaEnum.PF) {
+            return com.example.demo.enums.DenominacaoEnum.CONSULTORIO;
+        }
+        return denominacao != null ? denominacao : com.example.demo.enums.DenominacaoEnum.CLINICA;
     }
 }

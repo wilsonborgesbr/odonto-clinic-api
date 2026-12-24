@@ -59,11 +59,15 @@ class PacienteServiceTest {
     @Mock
     private VinculoClinicaValidator vinculos;
 
+    @Mock
+    private DenominacaoService denominacaoService;
+
     @InjectMocks
     private PacienteService pacienteService;
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(denominacaoService.atual()).thenReturn(com.example.demo.enums.DenominacaoEnum.CLINICA);
         TenantTestSupport.loginTestUser();
         lenient().when(mongoTemplate.find(any(Query.class), eq(Paciente.class))).thenReturn(List.of());
     }

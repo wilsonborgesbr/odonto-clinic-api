@@ -23,16 +23,21 @@ public class LogoClinicaService {
     public static final String MSG_TAMANHO = "O logotipo deve ter no máximo 500 KB.";
     static final String MSG_SEM_ARQUIVO = "Selecione o arquivo do logotipo.";
     static final String MSG_FORMATO = "Formato não aceito. Envie uma imagem PNG ou JPEG.";
-    static final String MSG_SO_DONO = "Somente o proprietário ou sócio pode alterar o logotipo da clínica.";
     static final String MSG_NAO_CADASTRADO = "Logotipo não cadastrado.";
 
 
     public record Resumo(String tipo, long tamanhoBytes, LocalDateTime atualizadoEm) {}
 
     private final MongoTemplate mongoTemplate;
+    private final DenominacaoService denominacaoService;
 
-    public LogoClinicaService(MongoTemplate mongoTemplate) {
+    public LogoClinicaService(MongoTemplate mongoTemplate, DenominacaoService denominacaoService) {
         this.mongoTemplate = mongoTemplate;
+        this.denominacaoService = denominacaoService;
+    }
+
+    static String msgSoDono(com.example.demo.enums.DenominacaoEnum termo) {
+        return "Somente o proprietário ou sócio pode alterar o logotipo " + termo.da() + ".";
     }
 
     public LogoClinica buscar() {
@@ -75,10 +80,10 @@ public class LogoClinicaService {
         mongoTemplate.remove(Query.query(Criteria.where("_id").is(AuthContextHelper.currentClinicaId())), LogoClinica.class);
     }
 
-    private static void exigirDono() {
+    private void exigirDono() {
         User quem = AuthContextHelper.currentUser();
         if (!quem.temAcessoTotal()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MSG_SO_DONO);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, msgSoDono(denominacaoService.daClinica(quem.getClinicaId())));
         }
     }
 

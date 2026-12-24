@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.ClinicaDTOs.AlterarDados;
 import com.example.demo.dto.ClinicaDTOs.DadosClinica;
+import com.example.demo.enums.DenominacaoEnum;
 import com.example.demo.enums.TipoPessoaEnum;
 import com.example.demo.exception.CampoInvalidoException;
 import com.example.demo.model.Clinica;
@@ -25,12 +26,8 @@ public class DadosClinicaService {
 
     static final int MAX_NOME = 120;
     static final int MAX_RAZAO = 150;
-    static final String MSG_SO_DONO = "Somente o proprietário ou sócio pode alterar os dados da clínica.";
     static final String MSG_TIPO = "Selecione pessoa física ou pessoa jurídica.";
-    static final String MSG_NOME = "Informe o nome da clínica.";
-    static final String MSG_NOME_LONGO = "O nome da clínica deve ter no máximo 120 caracteres.";
-    static final String MSG_NOME_PF = "Informe o nome do consultório.";
-    static final String MSG_NOME_LONGO_PF = "O nome do consultório deve ter no máximo 120 caracteres.";
+    static final String MSG_DENOMINACAO = "Selecione clínica ou consultório.";
     static final String MSG_RAZAO_LONGA = "A razão social deve ter no máximo 150 caracteres.";
 
     private final MongoTemplate mongoTemplate;
@@ -46,15 +43,17 @@ public class DadosClinicaService {
         }
         TipoPessoaEnum tipo = c.tipoPessoaEfetivo();
         boolean pf = tipo == TipoPessoaEnum.PF;
-        return new DadosClinica(tipo, c.getNome(), pf ? null : c.getRazaoSocial(), pf ? null : c.getCnpj(),
+        return new DadosClinica(tipo, c.denominacaoEfetiva(), c.getNome(), pf ? null : c.getRazaoSocial(), pf ? null : c.getCnpj(),
                 pf ? c.getCpf() : null, c.getTelefone(), c.getEmailContato(), c.getEndereco());
     }
 
     public DadosClinica alterar(AlterarDados pedido) {
+        Clinica atual = mongoTemplate.findById(AuthContextHelper.currentClinicaId(), Clinica.class);
         if (!AuthContextHelper.currentUser().temAcessoTotal()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MSG_SO_DONO);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    msgSoDono(atual == null ? DenominacaoEnum.CLINICA : atual.denominacaoEfetiva()));
         }
-        AlterarDados p = pedido == null ? new AlterarDados(null, null, null, null, null, null, null, null) : pedido;
+        AlterarDados p = pedido == null ? new AlterarDados(null, null, null, null, null, null, null, null, null) : pedido;
         TipoPessoaEnum tipo;
         try {
             tipo = p.tipoPessoa() == null ? null : TipoPessoaEnum.valueOf(p.tipoPessoa().trim());
@@ -64,13 +63,23 @@ public class DadosClinicaService {
         if (tipo == null) {
             throw new CampoInvalidoException("tipoPessoa", MSG_TIPO);
         }
+        DenominacaoEnum denominacao;
+        try {
+            denominacao = DenominacaoEnum.doPedido(p.denominacao());
+        } catch (IllegalArgumentException e) {
+            throw new CampoInvalidoException("denominacao", MSG_DENOMINACAO);
+        }
         boolean pf = tipo == TipoPessoaEnum.PF;
+        // O termo que valerá depois de salvar: PJ sem o campo (tela antiga) mantém a escolha gravada
+        DenominacaoEnum termo = pf ? DenominacaoEnum.CONSULTORIO
+                : denominacao != null ? denominacao
+                : atual != null && atual.getDenominacao() != null ? atual.getDenominacao() : DenominacaoEnum.CLINICA;
         String nome = texto(p.nome());
         if (nome == null) {
-            throw new CampoInvalidoException("nome", pf ? MSG_NOME_PF : MSG_NOME);
+            throw new CampoInvalidoException("nome", "Informe o nome " + termo.da() + ".");
         }
         if (nome.length() > MAX_NOME) {
-            throw new CampoInvalidoException("nome", pf ? MSG_NOME_LONGO_PF : MSG_NOME_LONGO);
+            throw new CampoInvalidoException("nome", "O nome " + termo.da() + " deve ter no máximo " + MAX_NOME + " caracteres.");
         }
         // PF guarda só o CPF; PJ, razão social e CNPJ. O que não é do tipo é limpo, mesmo se enviado
         String razao = pf ? null : texto(p.razaoSocial());
@@ -85,6 +94,11 @@ public class DadosClinicaService {
         FormatadorTexto.normalizar(endereco);
 
         Update u = new Update().set("nome", nome).set("tipoPessoa", tipo).set("updatedAt", LocalDateTime.now());
+        if (pf) {
+            u.unset("denominacao");
+        } else if (denominacao != null) {
+            u.set("denominacao", denominacao);
+        }
         definir(u, "cpf", cpf);
         definir(u, "razaoSocial", razao);
         definir(u, "cnpj", cnpj);
@@ -93,6 +107,10 @@ public class DadosClinicaService {
         definir(u, "endereco", endereco);
         mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(AuthContextHelper.currentClinicaId())), u, Clinica.class);
         return consultar();
+    }
+
+    static String msgSoDono(DenominacaoEnum d) {
+        return "Somente o proprietário ou sócio pode alterar os dados " + d.da() + ".";
     }
 
     /** As validações de formato do cadastro dão erro geral; aqui o erro vai para o campo. */

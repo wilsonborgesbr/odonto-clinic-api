@@ -2,7 +2,7 @@ Bem-vindo(a) ao Bokka!
 
 Olá, ${nome}!
 
-A clínica ${nomeClinica} já está criada. Falta só um passo: confirmar que este e-mail é seu. Assim você garante o acesso à conta e consegue recuperar a senha quando precisar.
+${localArtigo} ${nomeClinica} já está ${localCriado}. Falta só um passo: confirmar que este e-mail é seu. Assim você garante o acesso à conta e consegue recuperar a senha quando precisar.
 
 Você pode continuar usando o sistema normalmente enquanto isso.
 

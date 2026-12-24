@@ -50,8 +50,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @EnabledIf("com.example.demo.controller.AssinaturaTestBase#mongoLocalDisponivel")
 class AsaasWebhookIntegracaoTest extends AssinaturaTestBase {
 
-    private static final String SUSPENSA = "O acesso da clínica está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
-    private static final String CANCELADA = "A assinatura desta clínica está cancelada. Assine um plano para reativar o acesso.";
+    private static final String SUSPENSA = "O acesso do consultório está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
+    private static final String CANCELADA = "A assinatura deste consultório está cancelada. Assine um plano para reativar o acesso.";
 
     @Autowired AsaasProperties asaasProperties;
     @Autowired GoogleCalendarConexaoRepository conexaoRepository;

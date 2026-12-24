@@ -40,7 +40,7 @@ import static org.mockito.Mockito.doThrow;
 @EnabledIf("com.example.demo.controller.AssinaturaTestBase#mongoLocalDisponivel")
 class AsaasWebhookFalhaDeBancoTest extends AssinaturaTestBase {
 
-    private static final String SUSPENSA = "O acesso da clínica está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
+    private static final String SUSPENSA = "O acesso do consultório está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
 
     @MockitoSpyBean MongoTemplate mongoEspiao;
 

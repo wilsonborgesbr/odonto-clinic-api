@@ -74,7 +74,7 @@ class AsaasFiscalIntegracaoTest extends AssinaturaTestBase {
     private static final String FISCAL = "/api/financeiro/asaas/fiscal";
     private static final String SERVICOS = "/api/financeiro/asaas/fiscal/servicos";
     private static final String MSG_SO_GESTOR = "Somente o proprietário ou sócio pode configurar a emissão de notas fiscais.";
-    private static final String MSG_CONECTE = "Conecte a conta Asaas da clínica para configurar a emissão de notas fiscais.";
+    private static final String MSG_CONECTE = "Conecte a conta Asaas do consultório para configurar a emissão de notas fiscais.";
     private static final String MSG_PLANO = "A emissão de notas fiscais pelo Asaas faz parte do plano Pro. Mude de plano para usar este recurso.";
     private static final InformacoesFiscais CONFIGURADA = new InformacoesFiscais("ME_EPP", true, true, true);
 
@@ -225,7 +225,7 @@ class AsaasFiscalIntegracaoTest extends AssinaturaTestBase {
 
         assertFalse(j.get("dadosFiscaisConfigurados").asBoolean());
         assertFalse(j.get("aptaParaEmitir").asBoolean());
-        assertTrue(j.get("aviso").asString().startsWith("Os dados fiscais da clínica ainda não foram configurados no Asaas."));
+        assertTrue(j.get("aviso").asString().startsWith("Os dados fiscais do consultório ainda não foram configurados no Asaas."));
     }
 
     @Test

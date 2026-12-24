@@ -1,6 +1,8 @@
 package com.example.demo.asaasfinanceiro;
 
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Acesso;
+import com.example.demo.enums.DenominacaoEnum;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Impostos;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.NotaFiscal;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.NovaNotaFiscal;
@@ -86,8 +88,10 @@ public class NotaFiscalAsaasService {
     static final String MSG_ASAAS_RECUSOU = "O Asaas recusou a nota fiscal.";
     static final String MSG_SEM_PERMISSAO = "A chave de API conectada não tem permissão para emitir notas fiscais. Crie "
             + "no Asaas uma chave com permissão para notas fiscais e reconecte a conta.";
-    static final String MSG_CLIENTE_DA_CLINICA = "O cliente deste paciente foi cadastrado pela clínica direto no Asaas, e o "
-            + "Bokka não altera esse cadastro. Confira o CPF e o endereço completo do cliente no painel do Asaas.";
+    static String msgClienteDaClinica(DenominacaoEnum termo) {
+        return "O cliente deste paciente foi cadastrado " + termo.pela()
+                + " direto no Asaas, e o Bokka não altera esse cadastro. Confira o CPF e o endereço completo do cliente no painel do Asaas.";
+    }
     static final String MSG_DESCRICAO_CLINICA = "A descrição da nota não pode citar procedimento, dente, face ou "
             + "diagnóstico. Use um texto administrativo, como \"" + TextoFiscal.DESCRICAO_PADRAO + "\".";
     static final String MSG_DESCRICAO_DOCUMENTO = "A descrição da nota não pode conter número de documento.";
@@ -102,8 +106,10 @@ public class NotaFiscalAsaasService {
     static final String MSG_TAMANHO = "O tamanho da página deve ficar entre 1 e 100.";
     static final String AVISO_EM_PROCESSAMENTO = "A nota foi enviada ao Asaas e aguarda a prefeitura. Clique em Atualizar "
             + "situação em alguns minutos.";
-    static final String AVISO_CLIENTE_DA_CLINICA = "O cadastro deste cliente no Asaas é da clínica e não foi alterado pelo "
-            + "Bokka. Se a prefeitura recusar a nota, complete o endereço do cliente no painel do Asaas.";
+    static String avisoClienteDaClinica(DenominacaoEnum termo) {
+        return "O cadastro deste cliente no Asaas é " + termo.da() + " e não foi alterado pelo "
+                + "Bokka. Se a prefeitura recusar a nota, complete o endereço do cliente no painel do Asaas.";
+    }
     static final String ALERTA_ESTORNO = "O pagamento desta conta foi estornado depois da emissão da nota. Avalie se a "
             + "nota deve ser cancelada.";
     static final String ALERTA_CHARGEBACK = "O pagamento desta conta foi contestado no cartão (chargeback) depois da "
@@ -125,6 +131,7 @@ public class NotaFiscalAsaasService {
     private final VersaoFinanceiroService versoes;
     private final MongoTemplate mongoTemplate;
     private final ConfiguracaoFiscalAsaasService configuracaoFiscal;
+    private final DenominacaoService denominacaoService;
     private Clock relogio = Clock.systemUTC();
 
     public NotaFiscalAsaasService(AsaasNotaFiscalRepository notas, AsaasCobrancaPacienteRepository cobrancas,
@@ -132,8 +139,9 @@ public class NotaFiscalAsaasService {
                                   PacienteRepository pacientes, ConexaoAsaasFinanceiroService conexoes,
                                   ClienteAsaasPaciente clientes, AsaasClinicaClient client, SaldoAsaasService saldoAsaas,
                                   VersaoFinanceiroService versoes, MongoTemplate mongoTemplate,
-                                  ConfiguracaoFiscalAsaasService configuracaoFiscal) {
+                                  ConfiguracaoFiscalAsaasService configuracaoFiscal, DenominacaoService denominacaoService) {
         this.notas = notas;
+        this.denominacaoService = denominacaoService;
         this.cobrancas = cobrancas;
         this.configuracoes = configuracoes;
         this.contas = contas;
@@ -266,7 +274,7 @@ public class NotaFiscalAsaasService {
             log.info("Nota fiscal Asaas {} agendada na clínica {} para a conta a receber {}.", criada.id(), clinicaId, conta.getId());
             salva = autorizar(salva, acesso);
             versoes.mudou(clinicaId);
-            return resposta(salva, config, endereco == SituacaoEndereco.CLIENTE_DA_CLINICA ? AVISO_CLIENTE_DA_CLINICA : null);
+            return resposta(salva, config, endereco == SituacaoEndereco.CLIENTE_DA_CLINICA ? avisoClienteDaClinica(denominacaoService.daClinica(clinicaId)) : null);
         } catch (AsaasClinicaApiException e) {
             desfazerReserva(reserva, !procurado || (postEnviado && e.indisponivel()));
             if (e.indisponivel() || e.chaveRecusada()) {
@@ -278,7 +286,7 @@ public class NotaFiscalAsaasService {
             log.warn("Asaas recusou a nota fiscal da conta {} na clínica {} (HTTP {}).", conta.getId(), clinicaId, e.status());
             String mensagem = mensagemRecusa(e);
             if (endereco == SituacaoEndereco.CLIENTE_DA_CLINICA) {
-                mensagem = mensagem + " " + MSG_CLIENTE_DA_CLINICA;
+                mensagem = mensagem + " " + msgClienteDaClinica(denominacaoService.daClinica(clinicaId));
             }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
         } catch (RuntimeException e) {

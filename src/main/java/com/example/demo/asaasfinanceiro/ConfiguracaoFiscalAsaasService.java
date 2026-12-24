@@ -1,6 +1,8 @@
 package com.example.demo.asaasfinanceiro;
 
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Acesso;
+import com.example.demo.enums.DenominacaoEnum;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.InformacoesFiscais;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.OpcoesMunicipais;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.PaginaServicos;
@@ -48,13 +50,17 @@ public class ConfiguracaoFiscalAsaasService {
     private static final Logger log = LoggerFactory.getLogger(ConfiguracaoFiscalAsaasService.class);
 
     static final String MSG_SO_GESTOR = "Somente o proprietário ou sócio pode configurar a emissão de notas fiscais.";
-    static final String MSG_CONECTE = "Conecte a conta Asaas da clínica para configurar a emissão de notas fiscais.";
+    static String msgConecte(DenominacaoEnum termo) {
+        return "Conecte a conta Asaas " + termo.da() + " para configurar a emissão de notas fiscais.";
+    }
     static final String MSG_ASAAS_FORA = "O Asaas não respondeu. Tente novamente em alguns minutos.";
     static final String MSG_SEM_PERMISSAO_FISCAL = "A chave de API conectada não tem permissão para consultar as informações "
             + "fiscais no Asaas. Gere uma chave com acesso às notas fiscais e conecte a conta novamente.";
-    static final String AVISO_DADOS_FISCAIS_PENDENTES = "Os dados fiscais da clínica ainda não foram configurados no Asaas. "
+    static String avisoDadosFiscaisPendentes(DenominacaoEnum termo) {
+        return "Os dados fiscais " + termo.da() + " ainda não foram configurados no Asaas. "
             + "Cadastre a inscrição municipal, o regime tributário e o certificado digital no painel do Asaas, na área de "
             + "notas fiscais, e depois clique em Verificar novamente.";
+    }
     static final String AVISO_CREDENCIAL = "A credencial da prefeitura (certificado digital, token ou usuário e senha) ainda não "
             + "foi enviada ao Asaas. Envie a credencial no painel do Asaas, na área de notas fiscais, e depois clique em Verificar novamente.";
     static final String AVISO_PESSOA_FISICA = "A emissão de notas fiscais exige uma conta Asaas de pessoa jurídica (CNPJ). "
@@ -74,10 +80,15 @@ public class ConfiguracaoFiscalAsaasService {
     static final String MSG_PAGINA = "Página inválida.";
     static final String MSG_TAMANHO = "O tamanho da página deve ficar entre 1 e 100.";
     static final int MAX_PAGINA = 10_000;
-    static final String AVISO_EMISSAO_INDISPONIVEL = "A emissão de notas fiscais ainda não está liberada para a clínica. "
-            + "Peça ao proprietário ou sócio para concluir a configuração fiscal.";
-    static final String AVISO_EMISSAO_SEM_RESPOSTA = "Não foi possível confirmar no Asaas se a clínica está apta a emitir "
-            + "notas fiscais. Tente novamente em alguns minutos.";
+    static String avisoEmissaoIndisponivel(DenominacaoEnum termo) {
+        return "A emissão de notas fiscais ainda não está liberada para " + termo.a() + ". "
+                + "Peça ao proprietário ou sócio para concluir a configuração fiscal.";
+    }
+
+    static String avisoEmissaoSemResposta(DenominacaoEnum termo) {
+        return "Não foi possível confirmar no Asaas se " + termo.a() + " está " + termo.apta()
+                + " a emitir notas fiscais. Tente novamente em alguns minutos.";
+    }
     /** Aptidão confirmada (sim ou não) vale por este tempo; sem resposta do Asaas, só por {@link #APTIDAO_SEM_RESPOSTA}. */
     static final java.time.Duration APTIDAO_VALIDA = java.time.Duration.ofMinutes(5);
     static final java.time.Duration APTIDAO_SEM_RESPOSTA = java.time.Duration.ofSeconds(30);
@@ -97,6 +108,7 @@ public class ConfiguracaoFiscalAsaasService {
     private final AsaasClinicaClient client;
     private final AsaasFinanceiroProperties props;
     private final Executor executor;
+    private final DenominacaoService denominacaoService;
     /** Uma consulta por clínica de cada vez: as linhas da tabela que pedem juntas esperam a mesma resposta. */
     private final java.util.concurrent.ConcurrentHashMap<String, CompletableFuture<Aptidao>> aptidoes =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -112,8 +124,10 @@ public class ConfiguracaoFiscalAsaasService {
 
     public ConfiguracaoFiscalAsaasService(AsaasConfiguracaoFiscalRepository repository, ConexaoAsaasFinanceiroService conexoes,
                                           AsaasClinicaClient client, AsaasFinanceiroProperties props,
-                                          @Qualifier(ASAAS_FINANCEIRO_CONSULTA_EXECUTOR) Executor executor) {
+                                          @Qualifier(ASAAS_FINANCEIRO_CONSULTA_EXECUTOR) Executor executor,
+                                          DenominacaoService denominacaoService) {
         this.repository = repository;
+        this.denominacaoService = denominacaoService;
         this.conexoes = conexoes;
         this.client = client;
         this.props = props;
@@ -127,7 +141,7 @@ public class ConfiguracaoFiscalAsaasService {
         exigirGestor(user);
         SituacaoFiscalResponse s = situacaoDaClinica(user.getClinicaId());
         // O Verificar novamente do gestor também atualiza o que os demais usuários veem
-        aptidoes.put(user.getClinicaId(), CompletableFuture.completedFuture(aptidao(s)));
+        aptidoes.put(user.getClinicaId(), CompletableFuture.completedFuture(aptidao(s, denominacaoService.daClinica(user.getClinicaId()))));
         return s;
     }
 
@@ -142,17 +156,20 @@ public class ConfiguracaoFiscalAsaasService {
         CompletableFuture<Aptidao> vigente = aptidoes.compute(clinicaId, (k, atual) ->
                 atual != null && (!atual.isDone() || (!atual.isCompletedExceptionally() && atual.join().valida())) ? atual : nova);
         if (vigente == nova) {
+            // Tudo que lê o banco fica dentro do try: a consulta pendente já está no cache e precisa sempre concluir
+            DenominacaoEnum termo = DenominacaoEnum.CLINICA;
             try {
-                nova.complete(aptidao(situacaoDaClinica(clinicaId)));
+                termo = denominacaoService.daClinica(clinicaId);
+                nova.complete(aptidao(situacaoDaClinica(clinicaId), termo));
             } catch (RuntimeException e) {
                 log.warn("Não foi possível avaliar a aptidão fiscal da clínica {}: {}", clinicaId, e.getClass().getSimpleName());
-                nova.complete(new Aptidao(null, AVISO_EMISSAO_SEM_RESPOSTA, System.nanoTime() + APTIDAO_SEM_RESPOSTA.toNanos()));
+                nova.complete(new Aptidao(null, avisoEmissaoSemResposta(termo), System.nanoTime() + APTIDAO_SEM_RESPOSTA.toNanos()));
             }
         }
         try {
             return vigente.join();
         } catch (RuntimeException e) {
-            return new Aptidao(null, AVISO_EMISSAO_SEM_RESPOSTA, 0);
+            return new Aptidao(null, avisoEmissaoSemResposta(DenominacaoEnum.CLINICA), 0);
         }
     }
 
@@ -168,7 +185,7 @@ public class ConfiguracaoFiscalAsaasService {
         invalidarAptidao(evento.clinicaId());
     }
 
-    private static Aptidao aptidao(SituacaoFiscalResponse s) {
+    private static Aptidao aptidao(SituacaoFiscalResponse s, DenominacaoEnum termo) {
         if (s.aptaParaEmitir()) {
             return new Aptidao(true, null, System.nanoTime() + APTIDAO_VALIDA.toNanos());
         }
@@ -176,9 +193,9 @@ public class ConfiguracaoFiscalAsaasService {
             return new Aptidao(false, AVISO_PESSOA_FISICA, System.nanoTime() + APTIDAO_VALIDA.toNanos());
         }
         if (MSG_ASAAS_FORA.equals(s.aviso())) {
-            return new Aptidao(null, AVISO_EMISSAO_SEM_RESPOSTA, System.nanoTime() + APTIDAO_SEM_RESPOSTA.toNanos());
+            return new Aptidao(null, avisoEmissaoSemResposta(termo), System.nanoTime() + APTIDAO_SEM_RESPOSTA.toNanos());
         }
-        return new Aptidao(false, AVISO_EMISSAO_INDISPONIVEL, System.nanoTime() + APTIDAO_VALIDA.toNanos());
+        return new Aptidao(false, avisoEmissaoIndisponivel(termo), System.nanoTime() + APTIDAO_VALIDA.toNanos());
     }
 
     private SituacaoFiscalResponse situacaoDaClinica(String clinicaId) {
@@ -230,7 +247,7 @@ public class ConfiguracaoFiscalAsaasService {
         } else if (Boolean.FALSE.equals(integrado)) {
             aviso = AVISO_MUNICIPIO;
         } else if (Boolean.FALSE.equals(configurados)) {
-            aviso = AVISO_DADOS_FISCAIS_PENDENTES;
+            aviso = avisoDadosFiscaisPendentes(denominacaoService.daClinica(clinicaId));
         } else if (semCredencial) {
             aviso = AVISO_CREDENCIAL;
         } else if (configurados == null || integrado == null) {
@@ -382,7 +399,8 @@ public class ConfiguracaoFiscalAsaasService {
 
     /** "Sem conexão" da cobrança vira a orientação da nota fiscal; os demais motivos (chave recusada) seguem iguais. */
     private static String motivoSemConexao(ResponseStatusException e) {
-        return ConexaoAsaasFinanceiroService.MSG_SEM_CONEXAO.equals(e.getReason()) ? MSG_CONECTE : e.getReason();
+        DenominacaoEnum termo = ConexaoAsaasFinanceiroService.termoSemConexao(e.getReason());
+        return termo != null ? msgConecte(termo) : e.getReason();
     }
 
     private static String vazioComoNulo(String v) {

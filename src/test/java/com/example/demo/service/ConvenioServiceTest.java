@@ -25,6 +25,9 @@ class ConvenioServiceTest {
     @Mock
     private ConvenioRepository convenioRepository;
 
+    @Mock
+    private DenominacaoService denominacaoService;
+
     @InjectMocks
     private ConvenioService convenioService;
 
@@ -32,6 +35,7 @@ class ConvenioServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(denominacaoService.atual()).thenReturn(com.example.demo.enums.DenominacaoEnum.CLINICA);
         TenantTestSupport.loginTestUser();
         convenio = Convenio.builder()
                 .id("conv-123")

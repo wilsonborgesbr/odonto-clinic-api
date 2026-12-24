@@ -1,6 +1,8 @@
 package com.example.demo.asaasfinanceiro;
 
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.Acesso;
+import com.example.demo.enums.DenominacaoEnum;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.OpcoesMunicipais;
 import com.example.demo.asaasfinanceiro.AsaasClinicaClient.StatusConta;
 import com.example.demo.dto.AsaasFinanceiroDTOs.StatusResponse;
@@ -52,7 +54,6 @@ public class ConexaoAsaasFinanceiroService {
 
     private static final Logger log = LoggerFactory.getLogger(ConexaoAsaasFinanceiroService.class);
 
-    static final String MSG_SO_GESTOR = "Somente o proprietário ou sócio pode gerenciar a conta Asaas da clínica.";
     static final String MSG_NAO_CONFIGURADO = "A integração com o Asaas está indisponível no momento. Tente novamente mais tarde.";
     static final String MSG_ASAAS_FORA = "O Asaas não respondeu. Tente novamente em alguns minutos.";
     static final String MSG_JA_CONECTADA = "Já existe uma conta Asaas conectada. Desconecte a conta atual antes de conectar outra.";
@@ -94,13 +95,16 @@ public class ConexaoAsaasFinanceiroService {
     private final AsaasFinanceiroProperties props;
     private final RateLimitService rateLimitService;
     private final Executor executor;
+    private final DenominacaoService denominacaoService;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public ConexaoAsaasFinanceiroService(AsaasFinanceiroConexaoRepository repository, MongoTemplate mongoTemplate,
                                          AsaasClinicaClient client, CriptografiaAsaasFinanceiro cripto,
                                          AsaasFinanceiroProperties props, RateLimitService rateLimitService,
-                                         @Qualifier(ASAAS_FINANCEIRO_CONSULTA_EXECUTOR) Executor executor) {
+                                         @Qualifier(ASAAS_FINANCEIRO_CONSULTA_EXECUTOR) Executor executor,
+                                         DenominacaoService denominacaoService) {
         this.repository = repository;
+        this.denominacaoService = denominacaoService;
         this.mongoTemplate = mongoTemplate;
         this.client = client;
         this.cripto = cripto;
@@ -330,7 +334,23 @@ public class ConexaoAsaasFinanceiroService {
 
     // ───────────── uso da conexão pelas cobranças ─────────────
 
-    static final String MSG_SEM_CONEXAO = "Conecte a conta Asaas da clínica antes de gerar cobranças pelo Asaas.";
+    static String msgSemConexao(DenominacaoEnum termo) {
+        return "Conecte a conta Asaas " + termo.da() + " antes de gerar cobranças pelo Asaas.";
+    }
+
+    /** O termo da mensagem de "sem conexão", ou nulo se o motivo for outro (chave recusada, servidor sem chave). */
+    static DenominacaoEnum termoSemConexao(String motivo) {
+        for (DenominacaoEnum termo : DenominacaoEnum.values()) {
+            if (msgSemConexao(termo).equals(motivo)) {
+                return termo;
+            }
+        }
+        return null;
+    }
+
+    static String msgSoGestor(DenominacaoEnum termo) {
+        return "Somente o proprietário ou sócio pode gerenciar a conta Asaas " + termo.da() + ".";
+    }
 
     /** Chave decifrada da conexão ativa. O toString não mostra a chave. */
     public record ConexaoAtiva(Acesso acesso, LocalDateTime conectadoEm) {
@@ -347,7 +367,7 @@ public class ConexaoAsaasFinanceiroService {
     public ConexaoAtiva conexaoAtiva(String clinicaId) {
         AsaasFinanceiroConexao c = repository.findByClinicaId(clinicaId).orElse(null);
         if (c == null || !c.conectada()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_SEM_CONEXAO);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, msgSemConexao(denominacaoService.daClinica(clinicaId)));
         }
         if (c.getSyncStatus() == SyncStatusAsaasEnum.ERRO_AUTH) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, AVISO_CHAVE_RECUSADA);
@@ -530,9 +550,9 @@ public class ConexaoAsaasFinanceiroService {
                 + (ambiente == AmbienteAsaasEnum.PRODUCAO ? "produção" : "sandbox (testes)") + ".";
     }
 
-    private static void exigirGestor(User user) {
+    private void exigirGestor(User user) {
         if (!user.temAcessoTotal()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MSG_SO_GESTOR);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, msgSoGestor(denominacaoService.daClinica(user.getClinicaId())));
         }
     }
 

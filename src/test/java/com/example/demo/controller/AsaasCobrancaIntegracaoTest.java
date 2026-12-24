@@ -451,7 +451,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
         ativa(sem, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_sem", HOJE.plusDays(20));
         User donoSem = usuario(sem, RoleEnum.PROPRIETARIO);
         erro(gerar(donoSem, conta(paciente(sem, b -> {}), 50.0, 0.0).getId(), "PIX"), 409,
-                "Conecte a conta Asaas da clínica antes de gerar cobranças pelo Asaas.");
+                "Conecte a conta Asaas do consultório antes de gerar cobranças pelo Asaas.");
 
         AsaasFinanceiroConexao c = conexaoRepository.findByClinicaId(clinica.getId()).orElseThrow();
         c.setSyncStatus(SyncStatusAsaasEnum.ERRO_AUTH);

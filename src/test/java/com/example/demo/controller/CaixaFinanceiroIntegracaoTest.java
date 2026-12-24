@@ -359,7 +359,7 @@ class CaixaFinanceiroIntegracaoTest extends AssinaturaTestBase {
         assertTrue(saldo(usuario(clinica, RoleEnum.SOCIO)).get("disponivel").asBoolean());
 
         MockHttpServletResponse financeiro = get(SALDO, usuario(clinica, RoleEnum.FINANCEIRO));
-        erro(financeiro, 403, "Somente o proprietário ou sócio pode ver o saldo da conta Asaas da clínica.");
+        erro(financeiro, 403, "Somente o proprietário ou sócio pode ver o saldo da conta Asaas do consultório.");
         assertEquals(403, get(SALDO, usuario(clinica, RoleEnum.ADMINISTRADOR)).getStatus());
         assertEquals(403, get(SALDO, null).getStatus(), "sem login");
 

@@ -107,6 +107,23 @@ class ConfirmacaoEmailServiceTest {
         assertTrue(html.getValue().contains("Dra. Tainah"));
         assertTrue(html.getValue().contains("Consultório Tainah"));
         assertTrue(html.getValue().contains("48 horas"));
+        assertTrue(texto.getValue().contains("O consultório Consultório Tainah já está criado."), "clínica PF: consultório");
+    }
+
+    @Test
+    void enviarConfirmacao_PjSemEscolhaFalaClinica() {
+        tokenSeraEmitido();
+        clinica.setTipoPessoa(com.example.demo.enums.TipoPessoaEnum.PJ);
+        clinica.setNome("Odonto Sul");
+
+        service.enviarConfirmacao(dono, clinica, IP);
+
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+        verify(emailService).enviar(eq("dono@x.com"), any(), html.capture(), texto.capture(), eq("confirmar-email"));
+        assertTrue(texto.getValue().contains("A clínica Odonto Sul já está criada."), texto.getValue());
+        assertTrue(html.getValue().contains("A clínica <strong"));
+        assertFalse(texto.getValue().contains("consultório"));
     }
 
     @Test

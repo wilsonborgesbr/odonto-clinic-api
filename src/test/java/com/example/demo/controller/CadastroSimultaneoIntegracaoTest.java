@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class CadastroSimultaneoIntegracaoTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final String EM_USO = "E-mail já cadastrado nesta clínica.";
+    private static final String EM_USO = "E-mail já cadastrado neste consultório.";
 
     static boolean mongoLocalDisponivel() {
         try (java.net.Socket socket = new java.net.Socket()) {

@@ -2,7 +2,7 @@ Sua senha foi alterada
 
 Olá, ${nome}!
 
-A senha do seu usuário na clínica ${nomeClinica} foi alterada com sucesso em ${dataHora}.
+A senha do seu usuário ${noLocal} ${nomeClinica} foi alterada com sucesso em ${dataHora}.
 
 Se foi você, não precisa fazer nada. Seus acessos continuam funcionando com a nova senha.
 

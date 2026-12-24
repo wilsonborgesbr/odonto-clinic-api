@@ -14,6 +14,7 @@ import com.example.demo.googlecalendar.ConexaoGoogleService;
 import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthContextHelper;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.service.ConviteUsuarioService;
 import com.example.demo.service.PlanoLimiteService;
 import com.example.demo.service.UserLookupService;
@@ -50,6 +51,9 @@ import java.util.Set;
 @RequestMapping("/api/usuarios")
 @Tag(name = "Usuários", description = "CRUD de usuários da clínica + RBAC")
 public class UsuarioController {
+
+    @Autowired
+    private DenominacaoService denominacaoService;
 
     @Autowired
     private UserRepository userRepository;
@@ -196,7 +200,7 @@ public class UsuarioController {
 
         String email = FormatadorTexto.email(dto.getEmail());
         if (userLookupService.emailEmUso(email, clinicaId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado " + denominacaoService.atual().nesta() + ".");
         }
         if (dto.getRole() == RoleEnum.PROPRIETARIO) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -266,7 +270,7 @@ public class UsuarioController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível remover o papel de proprietário.");
         }
         if (!editandoProprietario && dto.getRole() == RoleEnum.PROPRIETARIO) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Só existe um proprietário por clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Só existe um proprietário por " + denominacaoService.atual().termo() + ".");
         }
         exigirDonoParaAlterarSocio(currentUser, user);
         exigirDonoParaPromoverASocio(currentUser, user.getRole(), dto.getRole());
@@ -280,7 +284,7 @@ public class UsuarioController {
             throw new CampoInvalidoException("email", MSG_EMAIL_DE_TERCEIRO);
         }
         if (!user.getEmail().equalsIgnoreCase(email) && userLookupService.emailEmUso(email, clinicaId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado " + denominacaoService.atual().nesta() + ".");
         }
 
         Set<PermissaoEnum> permissoesAntes = user.permissoesEfetivas();
@@ -356,7 +360,7 @@ public class UsuarioController {
         try {
             return userRepository.save(user);
         } catch (DuplicateKeyException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado " + denominacaoService.atual().nesta() + ".");
         }
     }
 

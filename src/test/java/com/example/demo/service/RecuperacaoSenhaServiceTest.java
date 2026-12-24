@@ -328,6 +328,30 @@ class RecuperacaoSenhaServiceTest {
         assertTrue(html.getValue().contains("https://bokka.com.br/recuperar-senha\""));
         assertTrue(html.getValue().matches("(?s).*\\d{2}/\\d{2}/\\d{4} às \\d{2}:\\d{2}.*"));
         assertFalse(html.getValue().contains("NovaSenha!9"));
+        assertTrue(texto.getValue().contains("A senha do seu usuário no consultório Consultório Tainah foi alterada"), "clínica PF: consultório");
+    }
+
+    @Test
+    void emailsDoLocal_SeguemOTermoDaClinica() {
+        // PJ sem escolha: clínica
+        clinica.setTipoPessoa(com.example.demo.enums.TipoPessoaEnum.PJ);
+        clinica.setNome("Odonto Sul");
+        contaExiste();
+        service.solicitar(pedido("ana@x.com", null), IP);
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+        verify(emailService).enviar(eq("ana@x.com"), any(), html.capture(), texto.capture(), eq("reset-senha"));
+        assertTrue(texto.getValue().contains("a senha do seu usuário na clínica Odonto Sul."), texto.getValue());
+        assertTrue(html.getValue().contains("do seu usuário na clínica <strong"));
+
+        // PJ que escolheu consultório
+        clinica.setDenominacao(com.example.demo.enums.DenominacaoEnum.CONSULTORIO);
+        clearInvocations(emailService);
+        service.solicitar(pedido("ana@x.com", null), IP);
+        verify(emailService).enviar(eq("ana@x.com"), any(), html.capture(), texto.capture(), eq("reset-senha"));
+        assertTrue(texto.getValue().contains("a senha do seu usuário no consultório Odonto Sul."), texto.getValue());
+        assertTrue(html.getValue().contains("do seu usuário no consultório <strong"));
+        assertFalse(texto.getValue().contains("clínica"));
     }
 
     @Test

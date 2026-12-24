@@ -165,10 +165,10 @@ class AsaasFinanceiroIntegracaoTest extends AssinaturaTestBase {
         assertEquals(200, conectar(usuario(clinica, RoleEnum.SOCIO), CHAVE_ASAAS).getStatus());
         for (RoleEnum role : List.of(RoleEnum.ADMINISTRADOR, RoleEnum.DENTISTA, RoleEnum.FINANCEIRO, RoleEnum.RECEPCIONISTA)) {
             User outro = usuario(clinica, role);
-            erro(conectar(outro, CHAVE_ASAAS), 403, "Somente o proprietário ou sócio pode gerenciar a conta Asaas da clínica.");
-            erro(get(STATUS, outro), 403, "Somente o proprietário ou sócio pode gerenciar a conta Asaas da clínica.");
+            erro(conectar(outro, CHAVE_ASAAS), 403, "Somente o proprietário ou sócio pode gerenciar a conta Asaas do consultório.");
+            erro(get(STATUS, outro), 403, "Somente o proprietário ou sócio pode gerenciar a conta Asaas do consultório.");
             erro(chamar(HttpMethod.POST, DESCONECTAR, outro, null), 403,
-                    "Somente o proprietário ou sócio pode gerenciar a conta Asaas da clínica.");
+                    "Somente o proprietário ou sócio pode gerenciar a conta Asaas do consultório.");
         }
         assertTrue(json(get(STATUS, dono)).get("conectado").asBoolean(), "ninguém sem cargo desconectou");
         int semLogin = chamar(HttpMethod.GET, STATUS, null, null).getStatus();

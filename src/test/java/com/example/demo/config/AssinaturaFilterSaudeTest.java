@@ -34,7 +34,7 @@ class AssinaturaFilterSaudeTest {
         AssinaturaService assinaturas = mock(AssinaturaService.class);
         PlanoLimiteService planos = mock(PlanoLimiteService.class);
         AssinaturaFilter filtro = new AssinaturaFilter(assinaturas, planos, mock(RelogioAssinatura.class),
-                mock(HandlerExceptionResolver.class));
+                mock(HandlerExceptionResolver.class), mock(com.example.demo.service.DenominacaoService.class));
         User user = User.builder().id("u1").clinicaId("c1").email("a@b.com").role(RoleEnum.PROPRIETARIO).ativo(true).build();
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));

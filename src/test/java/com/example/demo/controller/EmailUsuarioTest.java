@@ -61,6 +61,9 @@ class EmailUsuarioTest {
     @Mock
     private com.example.demo.service.ContaService contaService;
 
+    @Mock
+    private com.example.demo.service.DenominacaoService denominacaoService;
+
     @InjectMocks
     private UsuarioController usuarioController;
     @InjectMocks
@@ -68,6 +71,7 @@ class EmailUsuarioTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(denominacaoService.atual()).thenReturn(com.example.demo.enums.DenominacaoEnum.CLINICA);
         TenantTestSupport.loginTestUser();
     }
 

@@ -36,6 +36,9 @@ class FuncionarioServiceTest {
     @Mock
     private VinculoClinicaValidator vinculos;
 
+    @Mock
+    private DenominacaoService denominacaoService;
+
     @InjectMocks
     private FuncionarioService funcionarioService;
 
@@ -44,6 +47,7 @@ class FuncionarioServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(denominacaoService.atual()).thenReturn(com.example.demo.enums.DenominacaoEnum.CLINICA);
         TenantTestSupport.loginTestUser();
     }
 

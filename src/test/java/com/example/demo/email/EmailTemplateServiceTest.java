@@ -2,7 +2,9 @@ package com.example.demo.email;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.example.demo.enums.DenominacaoEnum;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,7 +26,53 @@ class EmailTemplateServiceTest {
         v.put("dataHora", "22/10/2026 às 10:15");
         v.put("nomeConvidante", "Dra. Tainah");
         v.put("codigoClinica", "tainah");
+        termo(v, DenominacaoEnum.CLINICA);
         return v;
+    }
+
+    /** As frases do local, como os serviços montam a partir de {@code Clinica.denominacaoEfetiva()}. */
+    private static void termo(Map<String, String> v, DenominacaoEnum d) {
+        v.put("localArtigo", d.aMaiusculo());
+        v.put("localCriado", d.criada());
+        v.put("doLocal", d.da());
+        v.put("aoLocal", d.ao());
+        v.put("esteLocal", d.esta());
+        v.put("umLocal", d.uma());
+        v.put("noLocal", d.na());
+    }
+
+    @ParameterizedTest
+    @EnumSource(DenominacaoEnum.class)
+    void emailsDoLocal_FrasesProntasNosDoisTermos(DenominacaoEnum d) {
+        Map<String, String> v = variaveis();
+        v.put("nomeClinica", "Sorriso");
+        termo(v, d);
+        boolean clinica = d == DenominacaoEnum.CLINICA;
+        Map<String, String[]> esperado = Map.of(
+                "confirmar-email-dono", new String[]{clinica ? "A clínica Sorriso já está criada." : "O consultório Sorriso já está criado."},
+                "convite-ativacao", new String[]{
+                        "acessar o sistema " + (clinica ? "da clínica" : "do consultório") + " Sorriso.",
+                        "peça um novo convite " + (clinica ? "à clínica." : "ao consultório."),
+                        "Não conhece " + (clinica ? "esta clínica?" : "este consultório?"),
+                        "porque " + (clinica ? "uma clínica" : "um consultório") + " criou um acesso"},
+                "reset-senha", new String[]{"do seu usuário " + (clinica ? "na clínica" : "no consultório") + " Sorriso."},
+                "senha-alterada-alerta", new String[]{"do seu usuário " + (clinica ? "na clínica" : "no consultório") + " Sorriso foi alterada"});
+        String[] proibidos = {"a consultório", "A consultório", "da consultório", "na consultório", "à consultório", "esta consultório",
+                "uma consultório", "consultório Sorriso já está criada", "o clínica", "O clínica", "do clínica", "no clínica", "ao clínica",
+                "este clínica", "um clínica", "clínica Sorriso já está criado"};
+        esperado.forEach((template, frases) -> {
+            String texto = service.renderizarTexto(template, v);
+            String html = service.renderizar(template, v).replaceAll("<[^>]+>", "");
+            for (String frase : frases) {
+                assertTrue(texto.contains(frase), template + " (texto) sem: " + frase);
+                assertTrue(html.contains(frase), template + " (html) sem: " + frase);
+            }
+            for (String errado : proibidos) {
+                assertFalse(texto.contains(errado) || html.contains(errado), template + " com concordância errada: " + errado);
+            }
+            assertFalse((clinica ? texto + html : (texto + html).replace("Clínica", "")).contains(clinica ? "consultório" : "clínica"),
+                    template + " misturou os termos");
+        });
     }
 
     @ParameterizedTest

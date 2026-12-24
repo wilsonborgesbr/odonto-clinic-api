@@ -71,6 +71,7 @@ public class ConfirmacaoEmailService {
         String nome = dono.getName();
         String email = dono.getEmail();
         String nomeClinica = clinica.getNome();
+        var termo = clinica.denominacaoEfetiva();
         // Quem não é dono não criou clínica: recebe o texto neutro, sem as boas-vindas da clínica nova
         String template = dono.getRole() == RoleEnum.PROPRIETARIO ? "confirmar-email-dono" : "confirmar-email-conta";
         String assunto = ASSUNTO;
@@ -80,6 +81,8 @@ public class ConfirmacaoEmailService {
             Map<String, String> variaveis = Map.of(
                     "nome", nome == null ? "" : nome,
                     "nomeClinica", nomeClinica == null ? "" : nomeClinica,
+                    "localArtigo", termo.aMaiusculo(),
+                    "localCriado", termo.criada(),
                     "link", link,
                     "validade", TEXTO_VALIDADE);
             emailService.enviar(email, assunto,

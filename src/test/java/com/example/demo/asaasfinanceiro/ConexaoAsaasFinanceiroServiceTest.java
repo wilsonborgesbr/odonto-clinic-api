@@ -29,7 +29,8 @@ class ConexaoAsaasFinanceiroServiceTest {
         RateLimitService rateLimit = mock(RateLimitService.class);
         CriptografiaAsaasFinanceiro cripto = new CriptografiaAsaasFinanceiro(Base64.getEncoder().encodeToString(new byte[32]));
         ConexaoAsaasFinanceiroService service = new ConexaoAsaasFinanceiroService(repository, mock(MongoTemplate.class),
-                client, cripto, new AsaasFinanceiroProperties(AmbienteAsaasEnum.PRODUCAO, "  ", 2000), rateLimit, Runnable::run);
+                client, cripto, new AsaasFinanceiroProperties(AmbienteAsaasEnum.PRODUCAO, "  ", 2000), rateLimit, Runnable::run,
+                mock(com.example.demo.service.DenominacaoService.class));
         User dono = User.builder().id("u1").clinicaId("c1").role(RoleEnum.PROPRIETARIO).build();
 
         ResponseStatusException e = assertThrows(ResponseStatusException.class,

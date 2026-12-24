@@ -21,6 +21,9 @@ import java.time.LocalDateTime;
 public class FuncionarioService {
 
     @Autowired
+    private DenominacaoService denominacaoService;
+
+    @Autowired
     private ContaService contaService;
 
     @Autowired
@@ -51,7 +54,7 @@ public class FuncionarioService {
     }
 
     private ResponseStatusException cpfDuplicado() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF já cadastrado nesta clínica.");
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF já cadastrado " + denominacaoService.atual().nesta() + ".");
     }
 
     private Funcionario salvar(Funcionario funcionario) {

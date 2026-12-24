@@ -81,7 +81,7 @@ class LogoClinicaIntegracaoTest extends AssinaturaTestBase {
 
         MockHttpServletResponse negado = enviar(recepcao, PNG, "logo.png", "image/png");
         assertEquals(403, negado.getStatus());
-        assertEquals("Somente o proprietário ou sócio pode alterar o logotipo da clínica.", json(negado).get("mensagem").asString());
+        assertEquals("Somente o proprietário ou sócio pode alterar o logotipo do consultório.", json(negado).get("mensagem").asString());
 
         // Tipo pelo conteúdo: JPEG com nome e tipo de PNG vira image/jpeg; o limite exato passa
         var ok = json(enviar(dono, Arrays.copyOf(PNG, 500 * 1024), "logo.png", "image/png"));

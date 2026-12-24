@@ -53,7 +53,7 @@ class AssinaturaFluxoIntegracaoTest extends AssinaturaTestBase {
 
     private static final String SO_GESTOR = "Somente o proprietário ou sócio pode gerenciar a assinatura.";
     private static final String TRIAL_EXPIRADO = "Seu período de teste terminou. Escolha um plano para continuar usando o Bokka.";
-    private static final String CANCELADA = "A assinatura desta clínica está cancelada. Assine um plano para reativar o acesso.";
+    private static final String CANCELADA = "A assinatura deste consultório está cancelada. Assine um plano para reativar o acesso.";
     private static final String INDISPONIVEL = "O serviço de pagamento está indisponível no momento. Tente novamente em alguns minutos.";
 
     @Autowired AssinaturaInicializacao inicializacao;
@@ -434,7 +434,7 @@ class AssinaturaFluxoIntegracaoTest extends AssinaturaTestBase {
         Clinica c = clinica();
         ativa(c, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + c.getId(), HOJE.plusDays(10));
         erro(chamar(HttpMethod.POST, "/api/assinatura/assinar", usuario(c, RoleEnum.PROPRIETARIO),
-                pedido(PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL)), 400, "A clínica já está no plano Pro (mensal).");
+                pedido(PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL)), 400, "O consultório já está no plano Pro (mensal).");
         assertTrue(assinaturasCriadas(c).isEmpty());
     }
 

@@ -307,7 +307,7 @@ class DadosPagamentoIntegracaoTest extends AssinaturaTestBase {
         assinaturaRepository.save(a);
         AsaasCobranca c = cobranca(clinica, AsaasCobranca.OVERDUE);
         erro(get("/api/pacientes", dono), 402,
-                "O acesso da clínica está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.");
+                "O acesso do consultório está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.");
         assertEquals(200, pagamentoDa(c.getAsaasPaymentId(), dono).getStatus());
     }
 

@@ -21,6 +21,9 @@ import java.time.LocalDateTime;
 public class DentistaService {
 
     @Autowired
+    private DenominacaoService denominacaoService;
+
+    @Autowired
     private ContaService contaService;
 
     @Autowired
@@ -50,11 +53,11 @@ public class DentistaService {
     private void validarDuplicidade(Dentista novo, Dentista existente, String clinicaId) {
         if (valorNovoEmUso(novo.getCro(), existente == null ? null : existente.getCro())
                 && dentistaRepository.findByCroAndClinicaId(novo.getCro(), clinicaId).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CRO já cadastrado nesta clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CRO já cadastrado " + denominacaoService.atual().nesta() + ".");
         }
         if (valorNovoEmUso(novo.getCpf(), existente == null ? null : existente.getCpf())
                 && dentistaRepository.findByCpfAndClinicaId(novo.getCpf(), clinicaId).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF já cadastrado nesta clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF já cadastrado " + denominacaoService.atual().nesta() + ".");
         }
     }
 
@@ -68,7 +71,7 @@ public class DentistaService {
         } catch (DuplicateKeyException e) {
             boolean cpf = e.getMessage() != null && e.getMessage().contains("cpf");
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    (cpf ? "CPF" : "CRO") + " já cadastrado nesta clínica.");
+                    (cpf ? "CPF" : "CRO") + " já cadastrado " + denominacaoService.atual().nesta() + ".");
         }
     }
 

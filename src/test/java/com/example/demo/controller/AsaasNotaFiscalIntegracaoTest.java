@@ -898,9 +898,9 @@ class AsaasNotaFiscalIntegracaoTest extends AssinaturaTestBase {
 
     // ───────────── aptidão para quem emite ─────────────
 
-    private static final String AVISO_INDISPONIVEL = "A emissão de notas fiscais ainda não está liberada para a clínica. "
+    private static final String AVISO_INDISPONIVEL = "A emissão de notas fiscais ainda não está liberada para o consultório. "
             + "Peça ao proprietário ou sócio para concluir a configuração fiscal.";
-    private static final String AVISO_SEM_RESPOSTA = "Não foi possível confirmar no Asaas se a clínica está apta a emitir "
+    private static final String AVISO_SEM_RESPOSTA = "Não foi possível confirmar no Asaas se o consultório está apto a emitir "
             + "notas fiscais. Tente novamente em alguns minutos.";
 
     private void asaasApto() {

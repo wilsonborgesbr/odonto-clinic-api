@@ -29,6 +29,7 @@ import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthContextHelper;
 import com.example.demo.util.FormatadorTexto;
 import com.example.demo.util.LimiteSenha;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.service.AssinaturaService;
 import com.example.demo.service.AuthTokenService;
 import com.example.demo.service.ConfirmacaoEmailService;
@@ -57,6 +58,9 @@ import java.util.regex.Pattern;
 @RequestMapping("/auth")
 @Tag(name = "Autenticação", description = "Login multi-tenant, registro de clínica e perfil")
 public class AuthController {
+
+    @Autowired
+    private DenominacaoService denominacaoService;
 
     @Autowired
     private UserRepository userRepository;
@@ -451,7 +455,7 @@ public class AuthController {
                 recuperacaoSenhaService.conferirSenhaAtual(currentUser, data.getSenhaAtual());
             }
             if (emailMudou && userLookupService.emailEmUso(novoEmail, currentUser.getClinicaId())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado " + denominacaoService.daClinica(currentUser.getClinicaId()).nesta() + ".");
             }
             if (emailMudou && currentUser.getContaId() != null) {
                 exigirEmailLivreParaConta(novoEmail, currentUser.getContaId());
@@ -475,7 +479,7 @@ public class AuthController {
         try {
             userRepository.save(currentUser);
         } catch (DuplicateKeyException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado nesta clínica.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail já cadastrado " + denominacaoService.daClinica(currentUser.getClinicaId()).nesta() + ".");
         }
 
         Clinica clinica = clinicaRepository.findById(currentUser.getClinicaId())

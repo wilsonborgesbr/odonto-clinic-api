@@ -78,6 +78,9 @@ public class AssinaturaService {
     private static final String CARTAO = "CREDIT_CARD";
 
     @Autowired
+    private DenominacaoService denominacaoService;
+
+    @Autowired
     private AssinaturaRepository assinaturaRepository;
     @Autowired
     private AsaasCobrancaRepository cobrancaRepository;
@@ -256,7 +259,7 @@ public class AssinaturaService {
             }
             if (atual.statusEfetivo(hoje) == StatusAssinaturaEnum.ATIVA && atual.getPlano() == plano && atual.getCiclo() == ciclo) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "A clínica já está no plano " + plano.nome() + " (" + ciclo.rotulo().toLowerCase(Locale.ROOT) + ").");
+                        denominacaoService.daClinica(clinicaId).aMaiusculo() + " já está no plano " + plano.nome() + " (" + ciclo.rotulo().toLowerCase(Locale.ROOT) + ").");
             }
             planoLimiteService.validarMudancaDePlano(clinicaId, plano);
             if (!asaasClient.habilitado()) {

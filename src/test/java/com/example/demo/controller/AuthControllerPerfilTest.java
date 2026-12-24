@@ -49,6 +49,9 @@ class AuthControllerPerfilTest {
     @Mock
     private com.example.demo.service.RecuperacaoSenhaService recuperacaoSenhaService;
 
+    @Mock
+    private com.example.demo.service.DenominacaoService denominacaoService;
+
     @InjectMocks
     private AuthController controller;
 
@@ -129,10 +132,12 @@ class AuthControllerPerfilTest {
     void updateProfile_EmailJaUsadoNaoAlteraNada() {
         User dona = logar(RoleEnum.PROPRIETARIO, true);
         when(userLookupService.emailEmUso("outro@x.com", "c1")).thenReturn(true);
+        when(denominacaoService.daClinica("c1")).thenReturn(com.example.demo.enums.DenominacaoEnum.CONSULTORIO);
 
-        assertThrows(ResponseStatusException.class,
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
                 () -> controller.updateProfile(perfil("Dona", "outro@x.com"), new MockHttpServletRequest()));
 
+        assertEquals("E-mail já cadastrado neste consultório.", e.getReason());
         assertEquals(Boolean.TRUE, dona.getEmailConfirmado());
         verifyNoInteractions(confirmacaoEmailService);
     }

@@ -2,7 +2,7 @@ Redefinir sua senha no Bokka
 
 Olá, ${nome}!
 
-Recebemos uma solicitação para redefinir a senha do seu usuário na clínica ${nomeClinica}.
+Recebemos uma solicitação para redefinir a senha do seu usuário ${noLocal} ${nomeClinica}.
 
 Para criar uma nova senha, abra este link:
 

@@ -111,10 +111,15 @@ public class ConviteUsuarioService {
                 VALIDADE, ip, convidante.getId());
         String destino = convidado.getEmail();
         String nomeClinica = vazioSeNulo(clinica.getNome());
+        var termo = clinica.denominacaoEfetiva();
         Map<String, String> variaveis = Map.of(
                 "nome", vazioSeNulo(convidado.getName()),
                 "nomeConvidante", vazioSeNulo(convidante.getName()),
                 "nomeClinica", nomeClinica,
+                "doLocal", termo.da(),
+                "aoLocal", termo.ao(),
+                "esteLocal", termo.esta(),
+                "umLocal", termo.uma(),
                 "link", templateService.linkFrontend("/ativar-conta", "token", emitido.token()),
                 "validade", TEXTO_VALIDADE);
         String assunto = "Convite para acessar " + nomeClinica.replaceAll("[\\r\\n]+", " ") + " no Bokka";

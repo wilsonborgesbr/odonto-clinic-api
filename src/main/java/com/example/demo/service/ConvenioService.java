@@ -30,6 +30,9 @@ import java.util.List;
 public class ConvenioService {
 
     @Autowired
+    private DenominacaoService denominacaoService;
+
+    @Autowired
     private ConvenioRepository convenioRepository;
 
     @Autowired
@@ -67,7 +70,7 @@ public class ConvenioService {
     }
 
     private ResponseStatusException cnpjDuplicado() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "CNPJ já cadastrado nesta clínica.");
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "CNPJ já cadastrado " + denominacaoService.atual().nesta() + ".");
     }
 
     private Convenio salvar(Convenio convenio) {

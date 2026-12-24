@@ -39,11 +39,15 @@ class DentistaServiceTest {
     @Mock
     private PlanoLimiteService planoLimiteService;
 
+    @Mock
+    private DenominacaoService denominacaoService;
+
     @InjectMocks
     private DentistaService dentistaService;
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(denominacaoService.atual()).thenReturn(com.example.demo.enums.DenominacaoEnum.CLINICA);
         TenantTestSupport.loginTestUser();
     }
 
@@ -142,6 +146,19 @@ class DentistaServiceTest {
                 () -> dentistaService.criar(dentista("CRO-SE 12345", null)));
 
         assertEquals("CRO já cadastrado nesta clínica.", ex.getReason());
+    }
+
+    @Test
+    void criar_DuplicadoEmConsultorioFalaNesteConsultorio() {
+        when(denominacaoService.atual()).thenReturn(com.example.demo.enums.DenominacaoEnum.CONSULTORIO);
+        when(dentistaRepository.findByCroAndClinicaId(any(), any())).thenReturn(Optional.empty());
+        when(dentistaRepository.save(any(Dentista.class)))
+                .thenThrow(new DuplicateKeyException("E11000 index: clinica_cro_unique dup key"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> dentistaService.criar(dentista("CRO-SE 12345", null)));
+
+        assertEquals("CRO já cadastrado neste consultório.", ex.getReason());
     }
 
     @Test

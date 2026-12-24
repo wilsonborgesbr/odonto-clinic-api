@@ -286,10 +286,10 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
         ok(204, chamar(HttpMethod.DELETE, "/api/dentistas/" + dentistaA, donoA, null));
         Map<String, Object> outroCro = dadosDentista();
         outroCro.put("cro", "CRO-SP 99999");
-        assertTrue(chamar(HttpMethod.POST, "/api/dentistas", donoA, outroCro).getContentAsString().contains("CPF já cadastrado nesta clínica."));
+        assertTrue(chamar(HttpMethod.POST, "/api/dentistas", donoA, outroCro).getContentAsString().contains("CPF já cadastrado neste consultório."));
         Map<String, Object> outroCpf = dadosDentista();
         outroCpf.put("cpf", "111.444.777-35");
-        assertTrue(chamar(HttpMethod.POST, "/api/dentistas", donoA, outroCpf).getContentAsString().contains("CRO já cadastrado nesta clínica."));
+        assertTrue(chamar(HttpMethod.POST, "/api/dentistas", donoA, outroCpf).getContentAsString().contains("CRO já cadastrado neste consultório."));
         assertEquals(400, chamar(HttpMethod.POST, "/api/usuarios", donoA, Map.of("name", "X", "email", EMAIL, "role", "DENTISTA")).getStatus());
     }
 
@@ -311,6 +311,6 @@ class MesmaPessoaEmOutraClinicaIntegracaoTest {
 
         MockHttpServletResponse r = chamar(HttpMethod.POST, "/api/dentistas", donaB, dadosDentista());
         assertEquals(400, r.getStatus(), r.getContentAsString());
-        assertTrue(r.getContentAsString().contains("CPF já cadastrado nesta clínica."), r.getContentAsString());
+        assertTrue(r.getContentAsString().contains("CPF já cadastrado neste consultório."), r.getContentAsString());
     }
 }

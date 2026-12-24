@@ -88,7 +88,8 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
                 + "\"cidade\":\"São Paulo\",\"estado\":\"SP\"}}";
         MockHttpServletResponse negado = chamar(HttpMethod.PUT, DADOS, recepcao, valido);
         assertEquals(403, negado.getStatus());
-        assertEquals("Somente o proprietário ou sócio pode alterar os dados da clínica.", json(negado).get("mensagem").asString());
+        assertEquals("Somente o proprietário ou sócio pode alterar os dados do consultório.", json(negado).get("mensagem").asString(),
+                "a clínica ainda é PF: consultório");
 
         campo(chamar(HttpMethod.PUT, DADOS, dono, "{\"nome\":\"X\"}"), "tipoPessoa", "Selecione pessoa física ou pessoa jurídica.");
         campo(chamar(HttpMethod.PUT, DADOS, dono, "{\"tipoPessoa\":\"MEI\",\"nome\":\"X\"}"), "tipoPessoa", "Selecione pessoa física ou pessoa jurídica.");
@@ -153,6 +154,66 @@ class PerfilClinicaIntegracaoTest extends AssinaturaTestBase {
         Clinica outra = clinica();
         ativa(outra, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + outra.getId(), FusoBrasil.hoje().plusDays(10));
         assertEquals(outra.getNome(), ok(chamar(HttpMethod.GET, DADOS, usuario(outra, RoleEnum.PROPRIETARIO), null)).get("nome").asString());
+    }
+
+    private static final String PJ = "{\"tipoPessoa\":\"PJ\",\"nome\":\"Odonto Sul\"";
+
+    private String denominacao(User quem) throws Exception {
+        return ok(chamar(HttpMethod.GET, DADOS, quem, null)).get("denominacao").asString();
+    }
+
+    private com.example.demo.enums.DenominacaoEnum gravada() {
+        return clinicaRepository.findById(pro.getId()).orElseThrow().getDenominacao();
+    }
+
+    @Test
+    void denominacao_PfConsultorioPjEscolheTelaAntigaMantemInvalido400() throws Exception {
+        // PF: sempre consultório
+        assertEquals("CONSULTORIO", denominacao(recepcao));
+
+        // PJ sem valor: clínica, nada gravado
+        assertEquals("CLINICA", ok(chamar(HttpMethod.PUT, DADOS, dono, PJ + "}")).get("denominacao").asString());
+        assertNull(gravada());
+        assertEquals("Somente o proprietário ou sócio pode alterar os dados da clínica.",
+                json(chamar(HttpMethod.PUT, DADOS, recepcao, PJ + "}")).get("mensagem").asString());
+
+        // PJ escolhe consultório; recepção lê o termo e as mensagens seguem a escolha
+        assertEquals("CONSULTORIO", ok(chamar(HttpMethod.PUT, DADOS, socio, PJ + ",\"denominacao\":\"CONSULTORIO\"}")).get("denominacao").asString());
+        assertEquals(com.example.demo.enums.DenominacaoEnum.CONSULTORIO, gravada());
+        assertEquals("CONSULTORIO", denominacao(recepcao));
+        assertEquals("PJ", ok(chamar(HttpMethod.GET, DADOS, recepcao, null)).get("tipoPessoa").asString());
+        assertEquals("Somente o proprietário ou sócio pode alterar os dados do consultório.",
+                json(chamar(HttpMethod.PUT, DADOS, recepcao, PJ + "}")).get("mensagem").asString());
+        campo(chamar(HttpMethod.PUT, DADOS, dono, "{\"tipoPessoa\":\"PJ\",\"nome\":\" \"}"), "nome", "Informe o nome do consultório.");
+
+        // Tela antiga (sem o campo) e campo vazio: mantém a escolha gravada
+        assertEquals("CONSULTORIO", ok(chamar(HttpMethod.PUT, DADOS, dono, PJ + "}")).get("denominacao").asString());
+        assertEquals("CONSULTORIO", ok(chamar(HttpMethod.PUT, DADOS, dono, PJ + ",\"denominacao\":\"\"}")).get("denominacao").asString());
+        assertEquals("CONSULTORIO", ok(chamar(HttpMethod.PUT, DADOS, dono, PJ + ",\"denominacao\":null}")).get("denominacao").asString());
+        assertEquals(com.example.demo.enums.DenominacaoEnum.CONSULTORIO, gravada());
+
+        // Valor inválido: 400 no campo, nos dois tipos, e nada muda
+        campo(chamar(HttpMethod.PUT, DADOS, dono, "{\"tipoPessoa\":\"PJ\",\"nome\":\"Outro\",\"denominacao\":\"LOJA\"}"),
+                "denominacao", "Selecione clínica ou consultório.");
+        campo(chamar(HttpMethod.PUT, DADOS, dono, "{\"tipoPessoa\":\"PF\",\"nome\":\"Outro\",\"denominacao\":\"consultorio\"}"),
+                "denominacao", "Selecione clínica ou consultório.");
+        assertEquals("Odonto Sul", clinicaRepository.findById(pro.getId()).orElseThrow().getNome());
+        assertEquals(com.example.demo.enums.DenominacaoEnum.CONSULTORIO, gravada());
+
+        // PF apaga a escolha (mesmo se enviar clínica); de volta a PJ, começa em clínica
+        assertEquals("CONSULTORIO", ok(chamar(HttpMethod.PUT, DADOS, dono,
+                "{\"tipoPessoa\":\"PF\",\"nome\":\"Consultório Dra. Ana\",\"denominacao\":\"CLINICA\"}")).get("denominacao").asString());
+        assertNull(gravada());
+        assertEquals("CLINICA", ok(chamar(HttpMethod.PUT, DADOS, dono, PJ + "}")).get("denominacao").asString());
+        assertEquals("CLINICA", ok(chamar(HttpMethod.PUT, DADOS, dono, PJ + ",\"denominacao\":\"CLINICA\"}")).get("denominacao").asString());
+        assertEquals(com.example.demo.enums.DenominacaoEnum.CLINICA, gravada());
+
+        // Conta PJ antiga, sem o campo (sem migração): continua clínica
+        Clinica antiga = clinica();
+        antiga.setCnpj("11.222.333/0001-81");
+        clinicaRepository.save(antiga);
+        ativa(antiga, PlanoEnum.PRO, CicloAssinaturaEnum.MENSAL, "sub_" + antiga.getId(), FusoBrasil.hoje().plusDays(10));
+        assertEquals("CLINICA", denominacao(usuario(antiga, RoleEnum.RECEPCIONISTA)));
     }
 
     @Test

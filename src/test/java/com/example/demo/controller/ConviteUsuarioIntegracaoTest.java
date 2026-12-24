@@ -272,6 +272,8 @@ class ConviteUsuarioIntegracaoTest {
         ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
         verify(emailService, timeout(5000)).enviar(eq(email), assunto.capture(), html.capture(), texto.capture(), eq("convite-ativacao"));
         assertEquals("Convite para acessar Clínica Sorriso no Bokka", assunto.getValue());
+        assertTrue(texto.getValue().contains("acessar o sistema do consultório Clínica Sorriso."), "clínica sem CNPJ é PF: consultório");
+        assertTrue(texto.getValue().contains("peça um novo convite ao consultório."));
         for (String corpo : List.of(html.getValue(), texto.getValue())) {
             assertFalse(corpo.contains(codigo), "o e-mail não mostra o código da clínica");
             for (String esperado : List.of("Maria", dono.getName(), "Clínica Sorriso", "72 horas")) {

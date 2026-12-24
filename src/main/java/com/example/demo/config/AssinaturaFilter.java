@@ -1,11 +1,13 @@
 package com.example.demo.config;
 
 import com.example.demo.controller.SaudeController;
+import com.example.demo.enums.DenominacaoEnum;
 import com.example.demo.enums.StatusAssinaturaEnum;
 import com.example.demo.exception.ForaDoPlanoException;
 import com.example.demo.model.Assinatura;
 import com.example.demo.model.User;
 import com.example.demo.service.AssinaturaService;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.service.PlanoLimiteService;
 import com.example.demo.service.RelogioAssinatura;
 import jakarta.servlet.FilterChain;
@@ -32,8 +34,6 @@ import java.util.Set;
 public class AssinaturaFilter extends OncePerRequestFilter {
 
     static final String MSG_TRIAL_EXPIRADO = "Seu período de teste terminou. Escolha um plano para continuar usando o Bokka.";
-    static final String MSG_SUSPENSA = "O acesso da clínica está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
-    static final String MSG_CANCELADA = "A assinatura desta clínica está cancelada. Assine um plano para reativar o acesso.";
 
     private static final Set<String> LIBERADAS = Set.of("/api/usuarios/me", "/api/usuarios/me/preferences");
     private static final String[] PREFIXOS_LIBERADOS = {"/api/assinatura", "/api/public/webhooks"};
@@ -42,13 +42,15 @@ public class AssinaturaFilter extends OncePerRequestFilter {
     private final PlanoLimiteService planoLimiteService;
     private final RelogioAssinatura relogio;
     private final HandlerExceptionResolver resolvedorDeErros;
+    private final DenominacaoService denominacaoService;
 
     public AssinaturaFilter(AssinaturaService assinaturaService, PlanoLimiteService planoLimiteService, RelogioAssinatura relogio,
-                            HandlerExceptionResolver resolvedorDeErros) {
+                            HandlerExceptionResolver resolvedorDeErros, DenominacaoService denominacaoService) {
         this.assinaturaService = assinaturaService;
         this.planoLimiteService = planoLimiteService;
         this.relogio = relogio;
         this.resolvedorDeErros = resolvedorDeErros;
+        this.denominacaoService = denominacaoService;
     }
 
     /** A saúde do monitoramento não depende de assinatura nem de login: nem passa por aqui. */
@@ -74,7 +76,8 @@ public class AssinaturaFilter extends OncePerRequestFilter {
         Assinatura assinatura = assinaturaService.vigente(user.getClinicaId());
         StatusAssinaturaEnum status = assinatura.statusEfetivo(relogio.hoje());
         if (status.bloqueiaAcesso()) {
-            recusar(request, response, new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, mensagem(status)));
+            recusar(request, response, new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    mensagem(status, denominacaoService.daClinica(user.getClinicaId()))));
             return;
         }
         String foraDoPlano = planoLimiteService.moduloBloqueado(assinatura, caminho, request.getMethod());
@@ -113,11 +116,11 @@ public class AssinaturaFilter extends OncePerRequestFilter {
         return false;
     }
 
-    private static String mensagem(StatusAssinaturaEnum status) {
+    static String mensagem(StatusAssinaturaEnum status, DenominacaoEnum termo) {
         return switch (status) {
             case TRIAL_EXPIRADO -> MSG_TRIAL_EXPIRADO;
-            case SUSPENSA -> MSG_SUSPENSA;
-            default -> MSG_CANCELADA;
+            case SUSPENSA -> "O acesso " + termo.da() + " está suspenso por pendência financeira. Regularize a fatura para voltar a usar o sistema.";
+            default -> "A assinatura " + termo.desta() + " está cancelada. Assine um plano para reativar o acesso.";
         };
     }
 }

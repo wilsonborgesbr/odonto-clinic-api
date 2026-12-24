@@ -1,6 +1,8 @@
 package com.example.demo.asaasfinanceiro;
 
 import com.example.demo.dto.SaldoAsaasResponse;
+import com.example.demo.enums.DenominacaoEnum;
+import com.example.demo.service.DenominacaoService;
 import com.example.demo.model.User;
 import com.example.demo.util.FusoBrasil;
 import org.slf4j.Logger;
@@ -41,7 +43,9 @@ public class SaldoAsaasService {
     /** Falha guardada por menos tempo: o Asaas voltando aparece logo, sem martelar um Asaas fora do ar. */
     static final Duration VALIDADE_FALHA = Duration.ofSeconds(15);
     static final Duration PRAZO = Duration.ofSeconds(4);
-    static final String MSG_SO_GESTOR = "Somente o proprietário ou sócio pode ver o saldo da conta Asaas da clínica.";
+    static String msgSoGestor(DenominacaoEnum termo) {
+        return "Somente o proprietário ou sócio pode ver o saldo da conta Asaas " + termo.da() + ".";
+    }
 
     private record Guardado(SaldoAsaasResponse resposta, Instant validoAte) {}
 
@@ -53,9 +57,12 @@ public class SaldoAsaasService {
     private final Map<String, AtomicLong> geracoes = new ConcurrentHashMap<>();
     private Clock relogio = Clock.systemUTC();
 
+    private final DenominacaoService denominacaoService;
+
     public SaldoAsaasService(ConexaoAsaasFinanceiroService conexoes, AsaasClinicaClient client,
-                             @Qualifier(ASAAS_FINANCEIRO_SALDO_EXECUTOR) Executor executor) {
+                             @Qualifier(ASAAS_FINANCEIRO_SALDO_EXECUTOR) Executor executor, DenominacaoService denominacaoService) {
         this.conexoes = conexoes;
+        this.denominacaoService = denominacaoService;
         this.client = client;
         this.executor = executor;
     }
@@ -66,7 +73,7 @@ public class SaldoAsaasService {
 
     public SaldoAsaasResponse saldo(User user) {
         if (!user.temAcessoTotal()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MSG_SO_GESTOR);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, msgSoGestor(denominacaoService.daClinica(user.getClinicaId())));
         }
         String clinicaId = user.getClinicaId();
         Instant agora = relogio.instant();
@@ -103,7 +110,7 @@ public class SaldoAsaasService {
             if (ConexaoAsaasFinanceiroService.AVISO_CHAVE_RECUSADA.equals(e.getReason())) {
                 return SaldoAsaasResponse.indisponivel(SaldoAsaasResponse.CHAVE_RECUSADA);
             }
-            return SaldoAsaasResponse.indisponivel(ConexaoAsaasFinanceiroService.MSG_SEM_CONEXAO.equals(e.getReason())
+            return SaldoAsaasResponse.indisponivel(ConexaoAsaasFinanceiroService.termoSemConexao(e.getReason()) != null
                     ? SaldoAsaasResponse.SEM_CONEXAO : SaldoAsaasResponse.ASAAS_INDISPONIVEL);
         }
         try {

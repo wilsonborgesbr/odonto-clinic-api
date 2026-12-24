@@ -459,6 +459,7 @@ public class RecuperacaoSenhaService {
         String clinicaId = alvo.clinica().getId();
         String nome = alvo.user().getName();
         String nomeClinica = alvo.clinica().getNome();
+        String noLocal = alvo.clinica().denominacaoEfetiva().na();
         String destino = alvo.user().getEmail();
         dispatcher.executar("reset-senha", () -> {
             var emitido = authTokenService.emitirComCodigo(userId, clinicaId, TipoTokenAuthEnum.RESET_SENHA,
@@ -467,6 +468,7 @@ public class RecuperacaoSenhaService {
             Map<String, String> variaveis = Map.of(
                     "nome", vazioSeNulo(nome),
                     "nomeClinica", vazioSeNulo(nomeClinica),
+                    "noLocal", noLocal,
                     "link", link,
                     "validade", TEXTO_VALIDADE,
                     "codigoFormatado", emitido.codigo().substring(0, 3) + " " + emitido.codigo().substring(3),
@@ -481,6 +483,7 @@ public class RecuperacaoSenhaService {
     private void enviarAlerta(User user, Clinica clinica) {
         String nome = vazioSeNulo(user.getName());
         String nomeClinica = vazioSeNulo(clinica.getNome());
+        String noLocal = clinica.denominacaoEfetiva().na();
         String destino = user.getEmail();
         String dataHora = DATA_HORA.format(java.time.ZonedDateTime.now(FusoBrasil.ZONA));
         dispatcher.executar("senha-alterada-alerta", () -> {
@@ -488,6 +491,7 @@ public class RecuperacaoSenhaService {
             Map<String, String> variaveis = Map.of(
                     "nome", nome,
                     "nomeClinica", nomeClinica,
+                    "noLocal", noLocal,
                     "link", link,
                     "dataHora", dataHora);
             emailService.enviar(destino, ASSUNTO_ALERTA,

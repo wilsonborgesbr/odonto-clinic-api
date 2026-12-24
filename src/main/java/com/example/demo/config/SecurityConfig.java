@@ -64,6 +64,9 @@ public class SecurityConfig {
     @Autowired
     private RelogioAssinatura relogioAssinatura;
 
+    @Autowired
+    private com.example.demo.service.DenominacaoService denominacaoService;
+
     private static final String PERFIL_LOCAL = "local";
 
     @Autowired
@@ -193,7 +196,7 @@ public class SecurityConfig {
                 // Adicionamos nosso filtro antes do filtro padrão do Spring Security
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 // Depois de autenticar: clínica com assinatura bloqueada recebe 402 (não é um @Component, para não rodar duas vezes)
-                .addFilterAfter(new AssinaturaFilter(assinaturaService, planoLimiteService, relogioAssinatura, resolvedorDeErros),
+                .addFilterAfter(new AssinaturaFilter(assinaturaService, planoLimiteService, relogioAssinatura, resolvedorDeErros, denominacaoService),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

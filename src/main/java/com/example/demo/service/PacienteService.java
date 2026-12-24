@@ -33,6 +33,9 @@ public class PacienteService {
     static final int MAX_IDS_RESUMO = 200;
 
     @Autowired
+    private DenominacaoService denominacaoService;
+
+    @Autowired
     private PacienteRepository pacienteRepository;
 
     @Autowired
@@ -67,7 +70,7 @@ public class PacienteService {
     }
 
     private ResponseStatusException cpfDuplicado() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF já cadastrado nesta clínica.");
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF já cadastrado " + denominacaoService.atual().nesta() + ".");
     }
 
     private Paciente salvar(Paciente paciente) {
