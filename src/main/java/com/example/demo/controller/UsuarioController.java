@@ -122,12 +122,24 @@ public class UsuarioController {
         }
     }
 
+    @Autowired
+    private com.example.demo.service.AcessoUsuarioService acessoUsuarioService;
+
+    @Autowired
+    private com.example.demo.service.FotoUsuarioService fotoUsuarioService;
+
+    private UsuarioDTO dto(User user) {
+        return UsuarioDTO.from(user, acessoUsuarioService.podeEntrar(user));
+    }
+
     @GetMapping
     public ResponseEntity<List<UsuarioDTO>> listar() {
         requireGestaoUsuarios();
         String clinicaId = AuthContextHelper.currentClinicaId();
-        List<UsuarioDTO> lista = userRepository.findByClinicaId(clinicaId).stream()
-                .map(UsuarioDTO::from)
+        List<User> usuarios = userRepository.findByClinicaId(clinicaId);
+        Set<String> comAcesso = acessoUsuarioService.idsQuePodemEntrar(clinicaId, usuarios);
+        List<UsuarioDTO> lista = usuarios.stream()
+                .map(u -> UsuarioDTO.from(u, comAcesso.contains(u.getId())))
                 .toList();
         return ResponseEntity.ok(lista);
     }
@@ -143,7 +155,7 @@ public class UsuarioController {
     public ResponseEntity<UsuarioDTO> me() {
         // Endpoint aberto a qualquer usuário logado — usado pelo frontend
         // para reconciliar suas permissões após ações que alterem o próprio user.
-        return ResponseEntity.ok(UsuarioDTO.from(AuthContextHelper.currentUser()));
+        return ResponseEntity.ok(dto(AuthContextHelper.currentUser()));
     }
 
     /** O logado troca a própria senha (docs/contrato-perfil-clinica.md). */
@@ -182,7 +194,7 @@ public class UsuarioController {
         User atualizado = mongoTemplate.findAndModify(ativoDaClinica, update,
                 FindAndModifyOptions.options().returnNew(true), User.class);
         if (atualizado != null) {
-            return ResponseEntity.ok(UsuarioDTO.from(atualizado));
+            return ResponseEntity.ok(dto(atualizado));
         }
 
         User existente = userRepository.findById(userId)
@@ -242,7 +254,7 @@ public class UsuarioController {
         conviteUsuarioService.registrarEnvio(clinicaId, null);
         User salvo = salvar(novo);
         conviteUsuarioService.enviar(salvo, ator, request.getRemoteAddr());
-        return ResponseEntity.status(HttpStatus.CREATED).body(UsuarioDTO.from(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dto(salvo));
     }
 
     static final String MSG_SENHA_DE_TERCEIRO =
@@ -311,6 +323,8 @@ public class UsuarioController {
             conviteUsuarioService.registrarEnvio(clinicaId, user.getId());
         }
         User salvo = salvar(user);
+        // Trocar ou retirar o cadastro vinculado pode devolver o acesso: o prazo sem clínica recomeça do zero
+        contaService.atualizarSemVinculoAtivo(salvo.getContaId());
         if (reconvidar) {
             // O link antigo está na caixa do endereço anterior
             conviteUsuarioService.enviar(salvo, currentUser, request.getRemoteAddr());
@@ -322,7 +336,7 @@ public class UsuarioController {
         if (dto.getEscopoGoogleCalendar() != null || dentistaMudou) {
             conexaoGoogleService.aplicarNovoEscopo(salvo);
         }
-        return ResponseEntity.ok(UsuarioDTO.from(salvo));
+        return ResponseEntity.ok(dto(salvo));
     }
 
     /** @return se o dentista vinculado mudou */
@@ -403,6 +417,7 @@ public class UsuarioController {
         userRepository.save(user);
         conviteUsuarioService.invalidar(user);
         conexaoGoogleService.desconectarDoUsuario(clinicaId, user.getId());
+        fotoUsuarioService.removerCopiaDoVinculo(user);
         contaService.atualizarSemVinculoAtivo(user.getContaId());
         return ResponseEntity.noContent().build();
     }
@@ -425,6 +440,6 @@ public class UsuarioController {
         user.setUpdatedAt(LocalDateTime.now());
         User salvo = userRepository.save(user);
         contaService.atualizarSemVinculoAtivo(salvo.getContaId());
-        return ResponseEntity.ok(UsuarioDTO.from(salvo));
+        return ResponseEntity.ok(dto(salvo));
     }
 }

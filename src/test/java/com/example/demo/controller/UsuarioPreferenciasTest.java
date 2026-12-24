@@ -45,6 +45,9 @@ class UsuarioPreferenciasTest {
     @Mock
     private MongoTemplate mongoTemplate;
 
+    @Mock
+    private com.example.demo.service.AcessoUsuarioService acessoUsuarioService;
+
     @InjectMocks
     private UsuarioController usuarioController;
 
@@ -213,11 +216,11 @@ class UsuarioPreferenciasTest {
 
     @Test
     void usuarioDTO_SemPreferenciasOuSemOCampoThemeDevolveLight() {
-        assertEquals("light", UsuarioDTO.from(usuario(null)).getPreferences().getTheme());
+        assertEquals("light", UsuarioDTO.from(usuario(null), true).getPreferences().getTheme());
 
         UserPreferences antigo = new UserPreferences();
         antigo.setTheme(null);
-        assertEquals("light", UsuarioDTO.from(usuario(antigo)).getPreferences().getTheme());
+        assertEquals("light", UsuarioDTO.from(usuario(antigo), true).getPreferences().getTheme());
         assertEquals("light", new UserPreferences().getTheme());
         assertFalse(new UserPreferences().getHideFinancialInfo());
     }

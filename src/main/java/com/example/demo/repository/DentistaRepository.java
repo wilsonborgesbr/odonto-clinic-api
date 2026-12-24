@@ -29,5 +29,8 @@ public interface DentistaRepository extends MongoRepository<Dentista, String> {
 
     boolean existsByIdAndClinicaIdAndAtivoFalse(String id, String clinicaId);
 
+    /** Inativos entre os ids informados: para conferir o acesso de uma lista de usuários numa só consulta. */
+    List<Dentista> findByClinicaIdAndIdInAndAtivoFalse(String clinicaId, java.util.Collection<String> ids);
+
     long countByClinicaIdAndAtivoTrue(String clinicaId);
 }

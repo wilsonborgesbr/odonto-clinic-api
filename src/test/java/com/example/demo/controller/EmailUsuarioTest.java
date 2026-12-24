@@ -64,6 +64,9 @@ class EmailUsuarioTest {
     @Mock
     private com.example.demo.service.DenominacaoService denominacaoService;
 
+    @Mock
+    private com.example.demo.service.AcessoUsuarioService acessoUsuarioService;
+
     @InjectMocks
     private UsuarioController usuarioController;
     @InjectMocks

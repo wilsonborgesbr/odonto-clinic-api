@@ -353,6 +353,7 @@ public class AuthController {
                 .updatedAt(LocalDateTime.now())
                 .build();
         User salvo = userRepository.save(proprietario);
+        contaService.retirarPedidoDeExclusao(salvo.getContaId());
         contaService.atualizarSemVinculoAtivo(salvo.getContaId());
 
         if (!emailConfirmado) {

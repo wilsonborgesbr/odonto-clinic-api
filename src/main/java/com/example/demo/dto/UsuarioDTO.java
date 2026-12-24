@@ -32,7 +32,8 @@ public class UsuarioDTO {
     private UserPreferences preferences;
     private LocalDateTime fotoAtualizadaEm;
 
-    public static UsuarioDTO from(User user) {
+    /** {@code temAcesso}: a regra do login (AcessoUsuarioService); sem acesso, a clínica não recebe a versão da foto. */
+    public static UsuarioDTO from(User user, boolean temAcesso) {
         UsuarioDTO dto = new UsuarioDTO();
         dto.setId(user.getId());
         dto.setName(user.getName());
@@ -46,7 +47,7 @@ public class UsuarioDTO {
         dto.setDentistaId(user.getDentistaId());
         dto.setEmailConfirmado(user.emailEstaConfirmado());
         dto.setCreatedAt(user.getCreatedAt());
-        dto.setFotoAtualizadaEm(user.getFotoAtualizadaEm());
+        dto.setFotoAtualizadaEm(temAcesso ? user.getFotoAtualizadaEm() : null);
         dto.setPreferences(user.getPreferences() != null
                 ? user.getPreferences()
                 : UserPreferences.builder().build());

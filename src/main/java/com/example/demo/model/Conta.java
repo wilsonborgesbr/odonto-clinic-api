@@ -58,7 +58,16 @@ public class Conta {
     /** Foto da conta (null sem foto); vale para todos os vínculos. */
     private LocalDateTime fotoAtualizadaEm;
 
-    /** Quando saiu o aviso de exclusão por inatividade (12 meses sem vínculo ativo); a exclusão vem 30 dias depois. */
+    /**
+     * Valor de {@code avisoInatividadeEnviadoEm} que marca a exclusão pedida pelo titular: já vencido, para a rotina
+     * concluí-la, e impossível como data de um aviso real.
+     */
+    public static final LocalDateTime EXCLUSAO_PEDIDA_PELO_TITULAR = LocalDateTime.of(1970, 1, 1, 0, 0);
+
+    /**
+     * Quando saiu o aviso de exclusão por inatividade (12 meses sem vínculo ativo); a exclusão vem 30 dias depois.
+     * Também pode trazer {@link #EXCLUSAO_PEDIDA_PELO_TITULAR}.
+     */
     private LocalDateTime avisoInatividadeEnviadoEm;
 
     private LocalDateTime createdAt;

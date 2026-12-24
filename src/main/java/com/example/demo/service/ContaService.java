@@ -86,13 +86,22 @@ public class ContaService {
             return;
         }
         if (temVinculoAtivo(contaId)) {
-            mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(contaId).orOperator(
+            // A exclusão pedida pelo titular não é desfeita por um vínculo ainda ativo
+            mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(contaId)
+                            .and("avisoInatividadeEnviadoEm").ne(Conta.EXCLUSAO_PEDIDA_PELO_TITULAR).orOperator(
                             Criteria.where("semVinculoAtivoDesde").exists(true), Criteria.where("avisoInatividadeEnviadoEm").exists(true))),
                     new Update().unset("semVinculoAtivoDesde").unset("avisoInatividadeEnviadoEm"), Conta.class);
         } else {
             mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(contaId).and("semVinculoAtivoDesde").exists(false)),
                     new Update().set("semVinculoAtivoDesde", LocalDateTime.now()), Conta.class);
         }
+    }
+
+    /** Cadastrar uma clínica é um ato posterior e incompatível com a exclusão pedida: retira a marca do pedido. */
+    public void retirarPedidoDeExclusao(String contaId) {
+        mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(contaId)
+                        .and("avisoInatividadeEnviadoEm").is(Conta.EXCLUSAO_PEDIDA_PELO_TITULAR)),
+                new Update().unset("semVinculoAtivoDesde").unset("avisoInatividadeEnviadoEm"), Conta.class);
     }
 
     /** Depois de inativar ou reativar um cadastro de funcionário ou dentista: recalcula as contas vinculadas a ele. */

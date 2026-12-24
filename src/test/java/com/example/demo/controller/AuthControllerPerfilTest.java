@@ -148,9 +148,9 @@ class AuthControllerPerfilTest {
         User pendente = User.builder().id("u2").email("b@x.com").role(RoleEnum.PROPRIETARIO).emailConfirmado(false).build();
         User confirmado = User.builder().id("u3").email("c@x.com").role(RoleEnum.PROPRIETARIO).emailConfirmado(true).build();
 
-        assertTrue(UsuarioDTO.from(legado).isEmailConfirmado());
-        assertFalse(UsuarioDTO.from(pendente).isEmailConfirmado());
-        assertTrue(UsuarioDTO.from(confirmado).isEmailConfirmado());
+        assertTrue(UsuarioDTO.from(legado, true).isEmailConfirmado());
+        assertFalse(UsuarioDTO.from(pendente, true).isEmailConfirmado());
+        assertTrue(UsuarioDTO.from(confirmado, true).isEmailConfirmado());
     }
 
     @Test

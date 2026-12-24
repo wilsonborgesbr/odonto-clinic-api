@@ -32,8 +32,11 @@ public class FotoUsuarioService {
 
     private final MongoTemplate mongoTemplate;
 
-    public FotoUsuarioService(MongoTemplate mongoTemplate) {
+    private final AcessoUsuarioService acessoUsuarioService;
+
+    public FotoUsuarioService(MongoTemplate mongoTemplate, AcessoUsuarioService acessoUsuarioService) {
         this.mongoTemplate = mongoTemplate;
+        this.acessoUsuarioService = acessoUsuarioService;
     }
 
     /** Foto de um usuário da clínica do logado (o próprio ou outro); outra clínica ou sem foto: 404. */
@@ -41,7 +44,11 @@ public class FotoUsuarioService {
         String clinicaId = AuthContextHelper.currentClinicaId();
         com.example.demo.model.User alvo = userId == null ? null : mongoTemplate.findOne(Query.query(Criteria.where("_id").is(userId)
                 .and("clinicaId").is(clinicaId)), com.example.demo.model.User.class);
-        if (alvo != null && alvo.getContaId() != null) {
+        // Sem acesso (a mesma regra do login): a clínica de onde a pessoa saiu deixa de ver a foto, inclusive a nova
+        if (alvo == null || !acessoUsuarioService.podeEntrar(alvo)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_NAO_CADASTRADA);
+        }
+        if (alvo.getContaId() != null) {
             // Conta única: a foto é da conta, a mesma em todas as clínicas
             com.example.demo.model.FotoConta daConta = mongoTemplate.findById(alvo.getContaId(), com.example.demo.model.FotoConta.class);
             if (daConta == null) {
@@ -50,7 +57,7 @@ public class FotoUsuarioService {
             return FotoUsuario.builder().userId(userId).clinicaId(clinicaId).tipo(daConta.getTipo()).dados(daConta.getDados())
                     .atualizadoEm(daConta.getAtualizadoEm()).build();
         }
-        FotoUsuario foto = userId == null ? null : mongoTemplate.findOne(Query.query(Criteria.where("_id").is(userId)
+        FotoUsuario foto = mongoTemplate.findOne(Query.query(Criteria.where("_id").is(userId)
                 .and("clinicaId").is(clinicaId)), FotoUsuario.class);
         if (foto == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_NAO_CADASTRADA);
@@ -95,7 +102,11 @@ public class FotoUsuarioService {
         if (contaId != null) {
             mongoTemplate.save(com.example.demo.model.FotoConta.builder().contaId(contaId).tipo(imagem.tipo()).dados(imagem.dados())
                     .atualizadoEm(agora).build());
-            marcarConta(contaId, agora);
+            // Conta excluída enquanto a foto subia: sem a conta, a imagem ficaria órfã
+            if (!marcarConta(contaId, agora)) {
+                mongoTemplate.remove(Query.query(Criteria.where("_id").is(contaId)), com.example.demo.model.FotoConta.class);
+            }
+            apagarCopiasDaConta(contaId);
             return new Resumo(imagem.tipo(), imagem.dados().length, agora);
         }
         mongoTemplate.save(FotoUsuario.builder().userId(userId).clinicaId(clinicaId).tipo(imagem.tipo()).dados(imagem.dados())
@@ -111,11 +122,28 @@ public class FotoUsuarioService {
     }
 
     /** Foto da conta: grava a data na Conta e em todos os vínculos dela (o campo fotoAtualizadaEm das listagens). */
-    private void marcarConta(String contaId, LocalDateTime atualizadaEm) {
-        mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(contaId)), atualizadaEm == null
+    private boolean marcarConta(String contaId, LocalDateTime atualizadaEm) {
+        var naConta = mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(contaId)), atualizadaEm == null
                 ? new Update().unset("fotoAtualizadaEm") : new Update().set("fotoAtualizadaEm", atualizadaEm), com.example.demo.model.Conta.class);
         mongoTemplate.updateMulti(Query.query(Criteria.where("contaId").is(contaId)), atualizadaEm == null
                 ? new Update().unset("fotoAtualizadaEm") : new Update().set("fotoAtualizadaEm", atualizadaEm), com.example.demo.model.User.class);
+        return naConta.getMatchedCount() > 0;
+    }
+
+    /** Cópias antigas em usuario_fotos: trocar ou remover a foto também as elimina, em todos os vínculos da conta. */
+    private void apagarCopiasDaConta(String contaId) {
+        var ids = mongoTemplate.find(Query.query(Criteria.where("contaId").is(contaId)), com.example.demo.model.User.class)
+                .stream().map(com.example.demo.model.User::getId).toList();
+        mongoTemplate.remove(Query.query(Criteria.where("userId").in(ids)), FotoUsuario.class);
+    }
+
+    /** Vínculo inativado: sai a cópia daquela clínica; a foto da conta (conta_fotos) segue valendo nas outras. */
+    public void removerCopiaDoVinculo(com.example.demo.model.User vinculo) {
+        mongoTemplate.remove(Query.query(Criteria.where("_id").is(vinculo.getId()).and("clinicaId").is(vinculo.getClinicaId())),
+                FotoUsuario.class);
+        if (vinculo.getContaId() == null) {
+            marcar(vinculo.getId(), vinculo.getClinicaId(), null);
+        }
     }
 
     public void removerDoLogado() {
@@ -123,6 +151,7 @@ public class FotoUsuarioService {
         if (contaId != null) {
             mongoTemplate.remove(Query.query(Criteria.where("_id").is(contaId)), com.example.demo.model.FotoConta.class);
             marcarConta(contaId, null);
+            apagarCopiasDaConta(contaId);
             return;
         }
         String userId = AuthContextHelper.currentUser().getId();

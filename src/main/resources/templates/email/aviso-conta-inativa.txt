@@ -4,7 +4,7 @@ ${saudacao}
 
 Sua conta no Bokka está há 12 meses sem acesso ativo a nenhuma clínica.
 
-Se nada for feito até ${prazo}, excluiremos o e-mail, a senha e a foto da sua conta. Os registros feitos nas clínicas continuam com cada clínica.
+Se nada for feito até ${prazo}, excluiremos o e-mail e a senha da sua conta. Os registros feitos nas clínicas continuam com cada clínica.
 
 Para manter a sua conta, abra este link:
 

@@ -99,7 +99,8 @@ class ContaInativaIntegracaoTest extends AssinaturaTestBase {
         verify(emailService).enviarConfirmando(eq(conta.getEmail()), eq("Aviso de exclusão da sua conta no Bokka"), anyString(),
                 texto.capture(), eq("conta-inativa"));
         assertTrue(texto.getValue().contains("Olá, Pessoa Inativa!"));
-        assertTrue(texto.getValue().contains("excluiremos o e-mail, a senha e a foto da sua conta"));
+        assertTrue(texto.getValue().contains("excluiremos o e-mail e a senha da sua conta"));
+        assertFalse(texto.getValue().contains("foto"), "a foto já terá sido apagada");
         assertFalse(texto.getValue().contains("${"));
         Matcher m = TOKEN.matcher(texto.getValue());
         assertTrue(m.find(), texto.getValue());

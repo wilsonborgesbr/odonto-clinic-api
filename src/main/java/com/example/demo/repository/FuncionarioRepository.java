@@ -26,4 +26,7 @@ public interface FuncionarioRepository extends MongoRepository<Funcionario, Stri
     Optional<Funcionario> findByIdAndClinicaId(String id, String clinicaId);
 
     boolean existsByIdAndClinicaIdAndAtivoFalse(String id, String clinicaId);
+
+    /** Inativos entre os ids informados: para conferir o acesso de uma lista de usuários numa só consulta. */
+    List<Funcionario> findByClinicaIdAndIdInAndAtivoFalse(String clinicaId, java.util.Collection<String> ids);
 }

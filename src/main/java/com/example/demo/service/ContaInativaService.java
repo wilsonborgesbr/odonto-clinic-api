@@ -31,13 +31,16 @@ import java.util.Map;
 /**
  * Contas sem vínculo ativo (docs/contrato-conta-unica.md, seção 4): com 12 meses, recebem um e-mail de aviso com o link
  * para manter a conta; 30 dias depois do aviso, sem resposta e ainda sem vínculo ativo, a conta (e-mail, senha e foto)
- * é excluída. Também atende a exclusão a pedido do titular. Os registros feitos nas clínicas ficam com as clínicas. Nunca loga e-mail nem dados da pessoa.
+ * é excluída. A foto tem prazo próprio e não depende de e-mail: é apagada após 30 dias sem nenhum vínculo ativo, e a
+ * conta permanece. Também atende a exclusão a pedido do titular. Os registros feitos nas clínicas ficam com as
+ * clínicas. Nunca loga e-mail nem dados da pessoa.
  */
 @Service
 public class ContaInativaService {
 
     static final int MESES_SEM_VINCULO = 12;
     static final int DIAS_ATE_EXCLUIR = 30;
+    static final int DIAS_ATE_APAGAR_FOTO = 30;
     static final String ASSUNTO = "Aviso de exclusão da sua conta no Bokka";
     public static final String MSG_MANTIDA = "Sua conta foi mantida. Ela continua disponível para acessar uma clínica ou cadastrar a sua.";
     public static final String MSG_EXCLUIDA = "Sua conta foi excluída.";
@@ -74,15 +77,63 @@ public class ContaInativaService {
         this.templateService = templateService;
     }
 
-    /** Todo dia: primeiro exclui as que já venceram o prazo do aviso, depois avisa as que completaram 12 meses. */
+    /** Todo dia: exclui as que venceram o prazo do aviso, apaga as fotos sem clínica e avisa as de 12 meses. */
     @Scheduled(cron = "${conta.inativa.cron:0 15 4 * * *}", zone = "America/Sao_Paulo")
     public void executar() {
         LocalDateTime agora = LocalDateTime.now();
         int excluidas = excluirVencidas(agora);
+        int fotos = apagarFotosSemClinica(agora);
         int avisadas = avisar(agora);
+        if (fotos > 0) {
+            log.info("Fotos de contas sem clínica: {} apagadas.", fotos);
+        }
         if (excluidas > 0 || avisadas > 0) {
             log.info("Contas inativas: {} avisadas, {} excluídas.", avisadas, excluidas);
         }
+    }
+
+    /** Apaga a foto das contas há 30 dias ou mais sem vínculo ativo; devolve de quantas contas apagou. */
+    public int apagarFotosSemClinica(LocalDateTime agora) {
+        Query semClinica = Query.query(Criteria.where("semVinculoAtivoDesde").lte(agora.minusDays(DIAS_ATE_APAGAR_FOTO)));
+        semClinica.fields().include("id");
+        int apagadas = 0;
+        for (Conta conta : mongoTemplate.find(semClinica, Conta.class)) {
+            try {
+                List<String> vinculos = idsDosVinculos(conta.getId());
+                if (!temFoto(conta.getId(), vinculos)) {
+                    continue;
+                }
+                // A trava: quem tem acesso ativo em qualquer clínica nunca perde a foto
+                if (contaService.temVinculoAtivo(conta.getId())) {
+                    contaService.atualizarSemVinculoAtivo(conta.getId());
+                    continue;
+                }
+                apagarFotos(conta.getId(), vinculos);
+                apagadas++;
+            } catch (RuntimeException e) {
+                log.error("Falha ao apagar a foto da conta {}: {}", conta.getId(), e.getClass().getSimpleName());
+            }
+        }
+        return apagadas;
+    }
+
+    private List<String> idsDosVinculos(String contaId) {
+        return mongoTemplate.find(Query.query(Criteria.where("contaId").is(contaId)), User.class).stream()
+                .map(User::getId).toList();
+    }
+
+    private boolean temFoto(String contaId, List<String> vinculos) {
+        return mongoTemplate.exists(Query.query(Criteria.where("contaId").is(contaId)), FotoConta.class)
+                || mongoTemplate.exists(Query.query(Criteria.where("userId").in(vinculos)), FotoUsuario.class);
+    }
+
+    /** Elimina a foto da conta sem clínica ou excluída: as duas coleções e a versão guardada na conta e nos vínculos. */
+    private void apagarFotos(String contaId, List<String> vinculos) {
+        mongoTemplate.remove(Query.query(Criteria.where("userId").in(vinculos)), FotoUsuario.class);
+        mongoTemplate.remove(Query.query(Criteria.where("contaId").is(contaId)), FotoConta.class);
+        Update semFoto = new Update().unset("fotoAtualizadaEm");
+        mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(contaId)), semFoto, Conta.class);
+        mongoTemplate.updateMulti(Query.query(Criteria.where("contaId").is(contaId)), semFoto, User.class);
     }
 
     /** Avisa as contas com 12 meses sem vínculo ativo. Só marca o aviso se o e-mail saiu de verdade. */
@@ -134,11 +185,21 @@ public class ContaInativaService {
         int excluidas = 0;
         for (Conta conta : vencidas) {
             try {
-                if (contaService.temVinculoAtivo(conta.getId())) {
+                if (Conta.EXCLUSAO_PEDIDA_PELO_TITULAR.equals(conta.getAvisoInatividadeEnviadoEm())) {
+                    // Pedido do titular interrompido: vínculo ainda ativo não o cancela, salvo clínica que ficaria sem dono
+                    if (donoDeClinicaAtiva(conta.getId())) {
+                        log.warn("Exclusão pedida pelo titular pendente: a conta {} é proprietária de clínica ativa.", conta.getId());
+                        continue;
+                    }
+                    if (!concluirExclusaoPedida(conta.getId())) {
+                        continue;
+                    }
+                } else if (contaService.temVinculoAtivo(conta.getId())) {
                     contaService.atualizarSemVinculoAtivo(conta.getId());
                     continue;
+                } else {
+                    excluir(conta.getId(), false);
                 }
-                excluir(conta.getId());
                 excluidas++;
             } catch (RuntimeException e) {
                 log.error("Falha ao excluir a conta inativa {}: {}", conta.getId(), e.getClass().getSimpleName());
@@ -149,13 +210,26 @@ public class ContaInativaService {
 
     /**
      * Apaga a Conta (e-mail, senha e foto) e as cópias da senha e da foto nos vínculos. Os vínculos ficam nas clínicas, sem
-     * conta e sem senha: se a clínica reativar a pessoa, ela define a senha de novo por Esqueci minha senha.
+     * conta, sem senha e sem o e-mail: para a pessoa voltar, a clínica precisa convidá-la novamente. As fotos saem
+     * antes de o contaId sair dos vínculos, para uma exclusão interrompida não deixar foto órfã.
+     *
+     * No pedido do titular a etapa do Google pode demorar minutos; se nesse tempo a conta virou proprietária de clínica
+     * ativa, nada é apagado nem desativado e o retorno é falso.
      */
-    private void excluir(String contaId) {
+    private boolean excluir(String contaId, boolean aPedido) {
         List<User> usuarios = mongoTemplate.find(Query.query(Criteria.where("contaId").is(contaId)), User.class);
         List<String> vinculos = usuarios.stream().map(User::getId).toList();
         // Como na inativação pelo dono: a conexão com o Google (tokens OAuth) não sobrevive à exclusão
         usuarios.forEach(u -> conexaoGoogleService.desconectarDoUsuario(u.getClinicaId(), u.getId()));
+        if (aPedido) {
+            if (donoDeClinicaAtiva(contaId)) {
+                log.warn("Exclusão pedida pelo titular interrompida: a conta {} é proprietária de clínica ativa.", contaId);
+                return false;
+            }
+            mongoTemplate.updateMulti(Query.query(Criteria.where("contaId").is(contaId)),
+                    new Update().set("ativo", false), User.class);
+        }
+        apagarFotos(contaId, vinculos);
         for (String id : vinculos) {
             // O e-mail sai do vínculo; o marcador é único (índice de e-mail por clínica) e não recebe mensagens (.invalid)
             mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(id)),
@@ -163,12 +237,11 @@ public class ContaInativaService {
                             .set("email", EMAIL_EXCLUIDO_PREFIXO + id + EMAIL_EXCLUIDO_SUFIXO).set("updatedAt", LocalDateTime.now()),
                     User.class);
         }
-        if (!vinculos.isEmpty()) {
-            mongoTemplate.remove(Query.query(Criteria.where("userId").in(vinculos)), FotoUsuario.class);
-        }
-        mongoTemplate.remove(Query.query(Criteria.where("contaId").is(contaId)), FotoConta.class);
         mongoTemplate.remove(Query.query(Criteria.where("userId").is(PREFIXO_CONTA + contaId)), AuthToken.class);
         mongoTemplate.remove(Query.query(Criteria.where("id").is(contaId)), Conta.class);
+        // De novo, já sem a conta: cobre a foto enviada durante a exclusão (o envio posterior se desfaz sozinho)
+        mongoTemplate.remove(Query.query(Criteria.where("contaId").is(contaId)), FotoConta.class);
+        return true;
     }
 
     /**
@@ -181,17 +254,34 @@ public class ContaInativaService {
         }
         recuperacaoSenhaService.conferirSenhaAtual(logado, senhaAtual);
         String contaId = logado.getContaId();
-        boolean donoDeClinicaAtiva = mongoTemplate.find(Query.query(Criteria.where("contaId").is(contaId)
-                        .and("role").is(RoleEnum.PROPRIETARIO).and("ativo").is(true)), User.class).stream()
-                .anyMatch(u -> clinicaRepository.existsByIdAndAtivoTrue(u.getClinicaId()));
-        if (donoDeClinicaAtiva) {
+        if (donoDeClinicaAtiva(contaId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_PROPRIETARIO);
         }
-        mongoTemplate.updateMulti(Query.query(Criteria.where("contaId").is(contaId)),
-                new Update().set("ativo", false), User.class);
-        excluir(contaId);
-        log.info("Conta {} excluída a pedido do titular.", contaId);
+        // Um link antigo de "Manter minha conta" não pode desfazer o pedido
+        authTokenService.invalidarPendentes(PREFIXO_CONTA + contaId, TipoTokenAuthEnum.MANTER_CONTA);
+        // Marcado antes de tudo: se a exclusão parar no meio, a rotina a conclui no dia seguinte
+        mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(contaId)), new Update()
+                .set("semVinculoAtivoDesde", LocalDateTime.now())
+                .set("avisoInatividadeEnviadoEm", Conta.EXCLUSAO_PEDIDA_PELO_TITULAR), Conta.class);
+        if (!concluirExclusaoPedida(contaId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_PROPRIETARIO);
+        }
         return new MensagemDTO(MSG_EXCLUIDA);
+    }
+
+    private boolean donoDeClinicaAtiva(String contaId) {
+        return mongoTemplate.find(Query.query(Criteria.where("contaId").is(contaId)
+                        .and("role").is(RoleEnum.PROPRIETARIO).and("ativo").is(true)), User.class).stream()
+                .anyMatch(u -> clinicaRepository.existsByIdAndAtivoTrue(u.getClinicaId()));
+    }
+
+    /** Usado pelo pedido e pela rotina: o registro em log (usado após restaurar um backup) sai nos dois caminhos. */
+    private boolean concluirExclusaoPedida(String contaId) {
+        if (!excluir(contaId, true)) {
+            return false;
+        }
+        log.info("Conta {} excluída a pedido do titular.", contaId);
+        return true;
     }
 
     /** O titular responde ao aviso: a conta é mantida e o prazo de 12 meses recomeça. */
