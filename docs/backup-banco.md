@@ -92,6 +92,22 @@ temporário (passo 3), conferir, e então copiar só o que falta (por exemplo `m
 chame o DevOps: ele restaura com `mongorestore --archive --gzip` apontando para o Atlas, usando a URI por arquivo de configuração
 (`--config`), nunca na linha de comando.
 
+**Depois de restaurar dados em uso (obrigatório).** O backup traz de volta o que foi eliminado depois dele:
+
+1. Rode `scripts/limpeza-fotos-usuarios.js` no banco restaurado, primeiro a simulação e, conferidos os números, com `APPLY=true` e `CONFIRM_DB` (instruções no cabeçalho do script; em produção, somente com autorização do Wilson).
+2. As fotos de contas há 30 dias ou mais sem clínica são apagadas pela rotina diária, sem ação manual.
+3. Contas excluídas a pedido do titular depois da data do backup voltam e precisam ser excluídas novamente, a partir do registro "Conta <id> excluída a pedido do titular." no log do servidor ou no arquivo exportado (abaixo).
+
+Não se reabre backup cifrado para retirar uma foto: deixe expirar (na VPS ficam os 4 mais recentes, até 28 dias; a retenção da cópia no R2 ainda precisa ser confirmada).
+
+**Antes de qualquer limpeza do log do servidor (obrigatório).** Sem esses registros não há como refazer as exclusões depois de uma restauração. Exporte-os para um arquivo que só o `root` lê (na VPS):
+
+```
+sudo sh -c 'umask 077; journalctl -u bokka.service -o short-iso --no-pager | grep -E "Conta [0-9a-f]+ .*a pedido do titular" >> /etc/bokka/exclusoes-a-pedido.log; chmod 600 /etc/bokka/exclusoes-a-pedido.log'
+```
+
+As linhas trazem só a data e o id da conta. Confira que o arquivo recebeu as linhas antes de limpar o log. O `journald` também descarta registros antigos por tamanho: repita a exportação periodicamente.
+
 **Passo 5 — limpeza.** Apague `C:\restore` inteiro (contém dados em texto claro depois do passo 2).
 
 ## 4. Testes já feitos (2026-10-26)
