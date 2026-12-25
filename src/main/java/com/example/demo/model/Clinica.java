@@ -81,6 +81,12 @@ public class Clinica {
     /** Sobre o que a comissão dos dentistas é calculada. Nula vale {@code RECEBIDO_LIQUIDO}. */
     private BaseComissaoEnum baseComissao;
 
+    /** Validade padrão do orçamento, em dias; vazio vale 30. Muda só por /api/orcamentos/configuracao. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer validadeOrcamentoDias;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String observacaoPadraoOrcamento;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

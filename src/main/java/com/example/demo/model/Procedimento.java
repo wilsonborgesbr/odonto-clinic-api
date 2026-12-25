@@ -86,6 +86,14 @@ public class Procedimento {
     @JsonIgnore
     private Long valorFixoComissaoCentavos;
 
+    /** Do orçamento aprovado que criou ou assumiu o procedimento (docs/plano-orcamento-paciente.md). Só leitura. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String orcamentoId;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer orcamentoNumero;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime aprovadoEm;
+
     /** A especialidade fixa do procedimento (só leitura; nula sem nome). */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public EspecialidadeEnum getEspecialidade() {

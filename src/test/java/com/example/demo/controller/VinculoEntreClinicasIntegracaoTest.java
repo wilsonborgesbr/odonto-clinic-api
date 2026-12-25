@@ -351,6 +351,11 @@ class VinculoEntreClinicasIntegracaoTest {
                 }));
     }
 
+    private static boolean soLeitura(java.lang.reflect.Field campo) {
+        var json = campo.getAnnotation(com.fasterxml.jackson.annotation.JsonProperty.class);
+        return json != null && json.access() == com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY;
+    }
+
     @Test
     void todoCampoDeVinculoDasEntidadesRecebidasEstaCoberto() {
         Set<String> encontrados = rotas.getHandlerMethods().values().stream()
@@ -363,6 +368,8 @@ class VinculoEntreClinicasIntegracaoTest {
                         .filter(f -> f.getName().endsWith("Id") && !f.getName().equals("clinicaId"))
                         // @JsonIgnore: o cliente não consegue enviar, então não vira vínculo vindo da requisição
                         .filter(f -> !f.isAnnotationPresent(com.fasterxml.jackson.annotation.JsonIgnore.class))
+                        // Só leitura no JSON: também não entra pela requisição
+                        .filter(f -> !soLeitura(f))
                         .map(f -> c.getSimpleName() + "." + f.getName()))
                 .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(VINCULOS.stream().map(Vinculo::nome).collect(Collectors.toCollection(TreeSet::new)), encontrados,

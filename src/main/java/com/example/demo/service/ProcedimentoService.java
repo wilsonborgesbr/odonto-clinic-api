@@ -70,6 +70,7 @@ public class ProcedimentoService {
     public static final String MSG_JA_TEM_CONTA = "Este procedimento já tem conta a receber.";
     public static final String MSG_GERANDO_CONTAS = "As contas a receber deste procedimento já estão sendo geradas. Confira em alguns segundos.";
     static final String TRAVA_CONTAS = "geracaoContasReceberEm";
+    static final String MSG_ALTERADO = "Este procedimento foi alterado por outra pessoa. Atualize a página e tente novamente.";
     private static final Duration TRAVA_EXPIRA = Duration.ofMinutes(1);
 
     @Autowired
@@ -191,6 +192,10 @@ public class ProcedimentoService {
         Paciente paciente = pacienteRepository.findByIdAndClinicaId(p.getPacienteId(), clinicaId)
                 .filter(pac -> Boolean.TRUE.equals(pac.getAtivo()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado."));
+        // As contas particulares vieram da aprovação do orçamento
+        if (p.getOrcamentoId() != null && p.getConvenioId() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, doOrcamento(p));
+        }
         if (p.getConvenioId() != null) {
             // Procedimento de convênio: a conta é da operadora, com o vencimento pelo prazo do convênio se não vier data
             if (p.getValor() == null || p.getValor() <= 0) {
@@ -337,6 +342,11 @@ public class ProcedimentoService {
                 .findByIdAndClinicaId(id, clinicaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Procedimento não encontrado."));
 
+        // Lidos antes de qualquer mudança, inclusive a de paciente
+        List<Object> doAprovado = camposDoOrcamento(procedimentoExistente);
+        TipoPagamentoProcedimentoEnum tipoGravado = procedimentoExistente.getTipoPagamento();
+        Integer parcelasGravadas = procedimentoExistente.getNumeroParcelas();
+
         if (dadosAtualizados.getPacienteId() != null && !procedimentoExistente.getPacienteId().equals(dadosAtualizados.getPacienteId())) {
             var pacienteOpt = pacienteRepository.findByIdAndClinicaId(dadosAtualizados.getPacienteId(), clinicaId);
             if (pacienteOpt.isEmpty() || !Boolean.TRUE.equals(pacienteOpt.get().getAtivo())) {
@@ -385,7 +395,9 @@ public class ProcedimentoService {
         }
 
         // Convênio: ausente (null) mantém; texto vazio remove; paciente de convênio sem convênio recebe o dele
-        if (dadosAtualizados.getConvenioId() != null || procedimentoExistente.getConvenioId() == null) {
+        // No procedimento de orçamento, o convênio do paciente não é atribuído sozinho
+        if (dadosAtualizados.getConvenioId() != null
+                || (procedimentoExistente.getConvenioId() == null && procedimentoExistente.getOrcamentoId() == null)) {
             Paciente dono = pacienteRepository.findByIdAndClinicaId(procedimentoExistente.getPacienteId(), clinicaId).orElse(null);
             definirConvenio(procedimentoExistente, dadosAtualizados.getConvenioId(), dono, clinicaId, procedimentoExistente.getConvenioId());
         }
@@ -404,7 +416,24 @@ public class ProcedimentoService {
         // Atualiza a data de modificação
         procedimentoExistente.setUpdatedAt(LocalDateTime.now());
 
-        Procedimento salvo = procedimentoRepository.save(procedimentoExistente);
+        // A tela reenvia o formulário inteiro: só é recusado o valor diferente do gravado
+        if (procedimentoExistente.getOrcamentoId() != null
+                && !doAprovado.equals(camposDoOrcamento(procedimentoExistente))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, doOrcamento(procedimentoExistente));
+        }
+        if (procedimentoExistente.getOrcamentoId() != null) {
+            // A comparação aceita o que a tela omite; o gravado pela aprovação continua como estava
+            procedimentoExistente.setTipoPagamento(tipoGravado);
+            procedimentoExistente.setNumeroParcelas(parcelasGravadas);
+        }
+
+        // Condicionada ao vínculo lido, sem inserir: não apaga o que uma aprovação gravou nem recria o que ela removeu
+        Query lido = Query.query(Criteria.where("id").is(id).and("clinicaId").is(clinicaId)
+                .and("orcamentoId").is(procedimentoExistente.getOrcamentoId()));
+        if (mongoTemplate.findAndReplace(lido, procedimentoExistente) == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_ALTERADO);
+        }
+        Procedimento salvo = procedimentoExistente;
         if (!java.util.Objects.equals(dentistaAntes, salvo.getDentistaId())
                 || !java.util.Objects.equals(percentualAntes, salvo.getPercentualComissaoAplicado())
                 || !java.util.Objects.equals(fixoAntes, salvo.getValorFixoComissaoCentavos())
@@ -414,6 +443,21 @@ public class ProcedimentoService {
         gerarDoConvenioSeConcluido(salvo);
         comissoes.conciliarProcedimentoSemFalhar(clinicaId, salvo.getId());
         return salvo;
+    }
+
+    private static String doOrcamento(Procedimento p) {
+        return "Este procedimento faz parte do orçamento " + p.getOrcamentoNumero() + ".";
+    }
+
+    /**
+     * O que a aprovação definiu e a edição não muda. A tela não envia parcelas no pagamento à vista, então tipo vazio
+     * vale "à vista" e parcelas vazias valem 1.
+     */
+    private static List<Object> camposDoOrcamento(Procedimento p) {
+        return java.util.Arrays.asList(p.getPacienteId(), p.getNomeProcedimento(),
+                p.getValor() == null ? null : Math.round(p.getValor() * 100), p.getConvenioId(),
+                p.getTipoPagamento() == null ? TipoPagamentoProcedimentoEnum.A_VISTA : p.getTipoPagamento(),
+                p.getFormaPagamento(), p.getNumeroParcelas() == null ? 1 : p.getNumeroParcelas(), p.getDataPrimeiroPagamento());
     }
 
     /** Convênio da clínica (validado); sem ele, o paciente de convênio dá o dele. O valor nunca é recalculado aqui. */
@@ -561,7 +605,13 @@ public class ProcedimentoService {
         Procedimento proc = procedimentoRepository
                 .findByIdAndClinicaId(id, AuthContextHelper.currentClinicaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Procedimento não encontrado."));
-        procedimentoRepository.delete(proc);
+        if (proc.getOrcamentoId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, doOrcamento(proc));
+        }
+        if (mongoTemplate.remove(Query.query(Criteria.where("id").is(proc.getId()).and("clinicaId").is(proc.getClinicaId())
+                .and("orcamentoId").is(null)), Procedimento.class).getDeletedCount() == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, MSG_ALTERADO);
+        }
         comissoes.conciliarProcedimentoSemFalhar(proc.getClinicaId(), proc.getId());
     }
 }

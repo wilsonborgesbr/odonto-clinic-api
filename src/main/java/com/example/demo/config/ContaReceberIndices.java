@@ -30,8 +30,16 @@ public class ContaReceberIndices {
         this.mongoTemplate = mongoTemplate;
     }
 
+    public static final String DO_ORCAMENTO = "contas_clinica_orcamento";
+
     @EventListener(ApplicationReadyEvent.class)
     public void criar() {
+        try {
+            mongoTemplate.indexOps(ContaReceber.class).createIndex(new Index()
+                    .on("clinicaId", Sort.Direction.ASC).on("orcamentoId", Sort.Direction.ASC).named(DO_ORCAMENTO));
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível criar o índice {} de contas a receber: {}", DO_ORCAMENTO, e.getClass().getSimpleName());
+        }
         try {
             mongoTemplate.indexOps(ContaReceber.class).createIndex(new Index()
                     .on("clinicaId", Sort.Direction.ASC)

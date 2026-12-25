@@ -115,6 +115,16 @@ public class ContaReceber {
     @JsonIgnore
     private List<String> asaasPagamentosEstornados;
 
+    /** Do orçamento aprovado que gerou a conta. {@code parcelaOrcamento} 0 é a entrada. Só leitura. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String orcamentoId;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer orcamentoNumero;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer parcelaOrcamento;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer parcelasOrcamento;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

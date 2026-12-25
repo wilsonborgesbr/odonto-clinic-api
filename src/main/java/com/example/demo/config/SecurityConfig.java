@@ -142,7 +142,11 @@ public class SecurityConfig {
                         // Altera os dois: o procedimento e o odontograma
                         .requestMatchers(HttpMethod.POST, "/api/procedimentos/*/vincular-odontograma")
                                 .hasAllAuthorities(PROCEDIMENTOS, ODONTOGRAMA)
-                        // A tela do odontograma lista os procedimentos, e a de procedimentos lê o odontograma
+                        // Orçamento revela tratamento: a recepção só vê se o proprietário liberar a permissão
+                        // Desfazer uma aprovação apaga contas: exige também a auditoria financeira
+                        .requestMatchers(HttpMethod.POST, "/api/orcamentos/*/desfazer-aprovacao")
+                                .hasAllAuthorities(PROCEDIMENTOS, AUDITORIA_FINANCEIRA)
+                        .requestMatchers("/api/orcamentos/**").hasAuthority(PROCEDIMENTOS)
                         // Logotipo: todo logado da clínica lê (PDF); alterar exige proprietário ou sócio (no serviço)
                         .requestMatchers("/api/clinica/logo").authenticated()
                         // Dados da clínica: todo logado lê; alterar exige proprietário ou sócio (no serviço)
@@ -158,6 +162,7 @@ public class SecurityConfig {
                         .hasAuthority(TABELA_PRECOS)
                         .requestMatchers(HttpMethod.GET, "/api/convenios/*/tabela-valores/historico", "/api/convenios/*/tabela-valores/historico/*")
                         .hasAnyAuthority(CONVENIOS, TABELA_PRECOS)
+                        // A tela do odontograma lista os procedimentos, e a de procedimentos lê o odontograma
                         .requestMatchers(HttpMethod.GET, "/api/procedimentos/**", "/api/odontogramas/**")
                                 .hasAnyAuthority(PROCEDIMENTOS, ODONTOGRAMA)
                         .requestMatchers("/api/procedimentos/**").hasAuthority(PROCEDIMENTOS)
