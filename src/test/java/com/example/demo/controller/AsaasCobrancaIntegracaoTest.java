@@ -45,6 +45,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
@@ -89,7 +90,7 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
 
     @MockitoBean AsaasClinicaClient asaasClinica;
     @Autowired AsaasFinanceiroConexaoRepository conexaoRepository;
-    @Autowired AsaasCobrancaPacienteRepository cobrancaPacienteRepository;
+    @MockitoSpyBean AsaasCobrancaPacienteRepository cobrancaPacienteRepository;
     @Autowired AsaasPacienteVinculoRepository vinculoRepository;
     @Autowired AsaasFinanceiroWebhookEventoRepository eventoFinanceiroRepository;
     @Autowired ContaReceberRepository contaRepository;
@@ -127,6 +128,23 @@ class AsaasCobrancaIntegracaoTest extends AssinaturaTestBase {
         dono = usuario(clinica, RoleEnum.PROPRIETARIO);
         conectar(clinica);
         paciente = paciente(clinica, b -> {});
+    }
+
+    /** A correção de um orçamento pode remover a conta entre a leitura e a reserva: ela é lida de novo. */
+    @Test
+    void contaRemovidaDepoisDaReserva_NaoECobrada() throws Exception {
+        ContaReceber conta = conta(paciente, 100.0, 0.0);
+        org.mockito.Mockito.doAnswer(chamada -> {
+            Object reserva = mongoTemplate.save(chamada.<AsaasCobrancaPaciente>getArgument(0));
+            contaRepository.deleteById(conta.getId());
+            return reserva;
+        }).when(cobrancaPacienteRepository).save(any(AsaasCobrancaPaciente.class));
+
+        MockHttpServletResponse r = gerar(dono, conta.getId(), "PIX");
+
+        assertEquals(404, r.getStatus(), r.getContentAsString());
+        verify(asaasClinica, never()).criarCobranca(any(), any());
+        assertTrue(cobrancasDaClinica().isEmpty(), "a reserva é liberada");
     }
 
     // ───────────── apoio ─────────────

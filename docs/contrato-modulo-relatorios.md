@@ -308,7 +308,7 @@ Parâmetros: `de` e `ate` (regras da seção 1; sem `comparar` nem `granularidad
   "totais": {
     "orcamentos": 40, "valorOrcado": 12000.0,
     "convertidos": 28, "valorConvertido": 9000.0, "taxaConversao": 70.0,
-    "concluidos": 18, "valorConcluido": 7000.0, "concluidosSemData": 2,
+    "concluidos": 18, "valorConcluido": 7000.0, "concluidosSemData": 2, "aprovadosSemAgenda": 3,
     "porStatus": [
       { "status": "ORCADO", "quantidade": 10 },
       { "status": "AGENDADO", "quantidade": 5 },
@@ -329,9 +329,12 @@ Parâmetros: `de` e `ate` (regras da seção 1; sem `comparar` nem `granularidad
 ```
 
 - **Usa o status atual.** O sistema não guarda o histórico de mudança de status: um orçamento de janeiro concluído em março aparece como concluído também no relatório de janeiro.
-- `orcamentos`: procedimentos cadastrados no período (data de cadastro, no dia de São Paulo), em qualquer status. Procedimento apagado não aparece.
+- `orcamentos`: procedimentos cadastrados no período (data de cadastro, no dia de São Paulo), em qualquer status, **mais** os itens não aprovados de orçamentos enviados no período (data do envio). Procedimento apagado não aparece.
+- Dos orçamentos ficam fora: rascunhos; orçamentos com sucessor enviado (versão nova ou cópia), inclusive os recusados; itens aprovados, que já são procedimentos; e itens que vieram de um procedimento "Orçado" (`procedimentoOrigemId`), que já contam como procedimento. O item não aprovado entra pelo valor líquido (com o desconto), no grupo `ORCADO`. Assim, uma recusa seguida de nova versão conta uma só vez, pela nova.
+- O procedimento criado pela aprovação de um orçamento tem como data de cadastro a do envio: um orçamento enviado em novembro e aprovado em dezembro conta em novembro.
 - `valorOrcado`: soma do valor desses procedimentos, inclusive os cancelados. Sem valor (paciente de convênio) conta como zero, mas entra na quantidade.
-- `convertidos` e `valorConvertido`: entre os orçamentos do período, os que estão hoje em `AGENDADO`, `EM_ANDAMENTO` ou `CONCLUIDO`.
+- `convertidos` e `valorConvertido`: entre os orçamentos do período, os que estão hoje em `AGENDADO`, `EM_ANDAMENTO` ou `CONCLUIDO`, mais os `ORCADO` aprovados em orçamento (`aprovadoEm`).
+- `aprovadosSemAgenda` (só em `totais`): os `ORCADO` aprovados, contados em `convertidos` e ainda sem consulta.
 - `taxaConversao` = `convertidos` / `orcamentos` × 100. `null` sem orçamentos.
 - `concluidos` e `valorConcluido`: procedimentos em `CONCLUIDO` com `dataRealizacao` no período, cadastrados em qualquer data. Por isso não são um pedaço de `orcamentos`.
 - `concluidosSemData`: orçamentos do período em `CONCLUIDO` sem `dataRealizacao`. Não entram em `concluidos`; mostre como aviso.

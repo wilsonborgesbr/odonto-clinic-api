@@ -56,6 +56,13 @@ public class AgendamentoController {
         return ResponseEntity.ok(agendamentos);
     }
 
+    /** Para marcar a consulta de um item aprovado: sem valores (docs/plano-orcamento-paciente.md, seção 3). */
+    @GetMapping("/procedimentos-aprovados")
+    public ResponseEntity<List<com.example.demo.dto.ProcedimentoAprovadoDTO>> procedimentosAprovados(
+            @RequestParam String pacienteId) {
+        return ResponseEntity.ok(agendamentoService.procedimentosAprovados(pacienteId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Agendamento> buscarPorId(@PathVariable String id) {
         Agendamento agendamento = agendamentoService.buscarPorId(id);

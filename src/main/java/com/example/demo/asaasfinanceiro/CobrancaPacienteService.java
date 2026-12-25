@@ -165,6 +165,10 @@ public class CobrancaPacienteService {
         boolean procurado = !procurar;
         boolean postEnviado = false;
         try {
+            // Com a reserva feita, a conta é lida de novo: a correção de um orçamento pode tê-la removido
+            if (contas.findByIdAndClinicaId(conta.getId(), clinicaId).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, MSG_CONTA_NAO_ENCONTRADA);
+            }
             String customer = clientes.resolver(conexao, clinicaId, paciente, pagador);
             Cobranca criada = null;
             if (procurar) {
@@ -228,6 +232,14 @@ public class CobrancaPacienteService {
 
     /** Texto administrativo genérico: nunca a descrição da conta, que pode ter procedimento, dente ou diagnóstico. */
     static String descricao(ContaReceber conta) {
+        // Conta de orçamento: vale a numeração do orçamento, e não a de dentro do procedimento
+        if (conta.getParcelaOrcamento() != null && conta.getParcelasOrcamento() != null) {
+            if (conta.getParcelaOrcamento() == 0) {
+                return DESCRICAO + ", entrada";
+            }
+            return conta.getParcelasOrcamento() > 1
+                    ? DESCRICAO + ", parcela " + conta.getParcelaOrcamento() + " de " + conta.getParcelasOrcamento() : DESCRICAO;
+        }
         if (conta.getParcelaAtual() != null && conta.getNumeroParcelas() != null && conta.getNumeroParcelas() > 1) {
             return DESCRICAO + ", parcela " + conta.getParcelaAtual() + " de " + conta.getNumeroParcelas();
         }

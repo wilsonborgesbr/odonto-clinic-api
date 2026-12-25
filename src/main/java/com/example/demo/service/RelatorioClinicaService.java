@@ -125,10 +125,22 @@ public class RelatorioClinicaService {
         Linha total = new Linha();
         Map<StatusProcedimentoEnum, Long> porStatus = new EnumMap<>(StatusProcedimentoEnum.class);
         long semData = 0;
-        for (Orcados o : agregacao.procedimentosOrcados(clinicaId, periodo.de(), periodo.ate())) {
-            boolean convertido = CONVERTIDOS.contains(o.status());
-            porTipo.computeIfAbsent(o.procedimento(), k -> new Linha()).orcado(o.quantidade(), o.valor(), convertido);
-            total.orcado(o.quantidade(), o.valor(), convertido);
+        long aprovadosSemAgenda = 0;
+        List<Orcados> orcados = new ArrayList<>(agregacao.procedimentosOrcados(clinicaId, periodo.de(), periodo.ate()));
+        orcados.addAll(agregacao.itensNaoAprovados(clinicaId, periodo.de(), periodo.ate()));
+        for (Orcados o : orcados) {
+            Linha linha = porTipo.computeIfAbsent(o.procedimento(), k -> new Linha());
+            linha.orcado(o.quantidade(), o.valor());
+            total.orcado(o.quantidade(), o.valor());
+            if (CONVERTIDOS.contains(o.status())) {
+                linha.converteu(o.quantidade(), o.valor());
+                total.converteu(o.quantidade(), o.valor());
+            } else if (o.status() == StatusProcedimentoEnum.ORCADO) {
+                // Aprovado no orçamento e ainda sem consulta: já é uma conversão
+                linha.converteu(o.aprovados(), o.valorAprovado());
+                total.converteu(o.aprovados(), o.valorAprovado());
+                aprovadosSemAgenda += o.aprovados();
+            }
             porStatus.merge(o.status(), o.quantidade(), Long::sum);
             semData += o.concluidosSemData();
         }
@@ -150,7 +162,7 @@ public class RelatorioClinicaService {
                 .thenComparing(LinhaProcedimento::valorConcluido, Comparator.reverseOrder())
                 .thenComparing(l -> l.procedimento() == null ? "~" : l.procedimento().name()));
         return new Procedimentos(periodo(periodo), new TotaisProcedimentos(total.orcamentos, total.valorOrcado, total.convertidos,
-                total.valorConvertido, total.taxa(), total.concluidos, total.valorConcluido, semData, status), linhas);
+                total.valorConvertido, total.taxa(), total.concluidos, total.valorConcluido, semData, aprovadosSemAgenda, status), linhas);
     }
 
     private static final class Linha {
@@ -161,13 +173,14 @@ public class RelatorioClinicaService {
         long concluidos;
         BigDecimal valorConcluido = ZERO;
 
-        void orcado(long quantidade, BigDecimal valor, boolean convertido) {
+        void orcado(long quantidade, BigDecimal valor) {
             orcamentos += quantidade;
             valorOrcado = valorOrcado.add(valor);
-            if (convertido) {
-                convertidos += quantidade;
-                valorConvertido = valorConvertido.add(valor);
-            }
+        }
+
+        void converteu(long quantidade, BigDecimal valor) {
+            convertidos += quantidade;
+            valorConvertido = valorConvertido.add(valor);
         }
 
         void concluido(long quantidade, BigDecimal valor) {

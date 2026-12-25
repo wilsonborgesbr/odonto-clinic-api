@@ -4,6 +4,7 @@ import com.example.demo.enums.CategoriaContaPagarEnum;
 import com.example.demo.enums.NomeProcedimentoEnum;
 import com.example.demo.enums.StatusAgendamentoEnum;
 import com.example.demo.enums.StatusFinanceiroEnum;
+import com.example.demo.enums.StatusOrcamentoEnum;
 import com.example.demo.enums.StatusProcedimentoEnum;
 import com.example.demo.model.Agendamento;
 import com.example.demo.model.ContaPagar;
@@ -11,6 +12,7 @@ import com.example.demo.model.ContaReceber;
 import com.example.demo.model.Dentista;
 import com.example.demo.model.Estoque;
 import com.example.demo.model.Paciente;
+import com.example.demo.model.Orcamento;
 import com.example.demo.model.Procedimento;
 import com.example.demo.util.FusoBrasil;
 import com.example.demo.util.FusoGravacao;
@@ -68,9 +70,12 @@ public class AgregacaoRelatorioService {
     /** Nome e situação do cadastro do dentista. */
     public record CadastroDentista(String id, String nome, boolean ativo) {}
 
-    /** Procedimentos de um tipo e status cadastrados no período: quantidade, valor e concluídos sem dataRealizacao. */
+    /**
+     * Procedimentos de um tipo e status cadastrados no período: quantidade, valor e concluídos sem dataRealizacao.
+     * {@code aprovados} e {@code valorAprovado} são a parte que veio de um orçamento aprovado.
+     */
     public record Orcados(NomeProcedimentoEnum procedimento, StatusProcedimentoEnum status, long quantidade, BigDecimal valor,
-                          long concluidosSemData) {}
+                          long concluidosSemData, long aprovados, BigDecimal valorAprovado) {}
 
     /** Procedimentos CONCLUIDO de um tipo com dataRealizacao no período. */
     public record Concluidos(NomeProcedimentoEnum procedimento, long quantidade, BigDecimal valor) {}
@@ -300,6 +305,7 @@ public class AgregacaoRelatorioService {
 
     /** Procedimentos cadastrados no período (createdAt é instante: dia de São Paulo), por tipo e status atual. */
     public List<Orcados> procedimentosOrcados(String clinicaId, LocalDate de, LocalDate ate) {
+        Document aprovado = new Document("$ne", Arrays.asList(seNulo("$aprovadoEm", null), null));
         Document concluidoSemData = new Document("$and", List.of(
                 new Document("$eq", Arrays.asList("$status", StatusProcedimentoEnum.CONCLUIDO.name())),
                 new Document("$eq", Arrays.asList(seNulo("$dataRealizacao", null), null))));
@@ -308,7 +314,10 @@ public class AgregacaoRelatorioService {
                 new Document("$group", new Document("_id", new Document("n", "$nomeProcedimento").append("s", "$status"))
                         .append("quantidade", new Document("$sum", 1))
                         .append("centavos", new Document("$sum", centavos("$valor")))
-                        .append("semData", new Document("$sum", new Document("$cond", Arrays.asList(concluidoSemData, 1, 0))))));
+                        .append("semData", new Document("$sum", new Document("$cond", Arrays.asList(concluidoSemData, 1, 0))))
+                        .append("aprovados", new Document("$sum", new Document("$cond", Arrays.asList(aprovado, 1, 0))))
+                        .append("centavosAprovados", new Document("$sum",
+                                new Document("$cond", Arrays.asList(aprovado, centavos("$valor"), 0))))));
         List<Orcados> linhas = new ArrayList<>();
         for (Document linha : executar(Procedimento.class, pipeline)) {
             Document id = linha.get("_id", Document.class);
@@ -316,7 +325,37 @@ public class AgregacaoRelatorioService {
             // Sem status (ou com um que não existe mais): ainda não virou tratamento
             linhas.add(new Orcados(enumOuNulo(NomeProcedimentoEnum.class, id.getString("n")),
                     status == null ? StatusProcedimentoEnum.ORCADO : status, ((Number) linha.get("quantidade")).longValue(),
-                    reais(linha.get("centavos")), ((Number) linha.get("semData")).longValue()));
+                    reais(linha.get("centavos")), ((Number) linha.get("semData")).longValue(),
+                    ((Number) linha.get("aprovados")).longValue(), reais(linha.get("centavosAprovados"))));
+        }
+        return linhas;
+    }
+
+    /**
+     * Itens que foram orçados ao paciente e não viraram procedimento, pela data de envio (conversão). Fora: rascunhos,
+     * orçamentos com sucessor enviado (a versão ou cópia é que conta), itens aprovados e itens que vieram de um
+     * procedimento "Orçado", que já contam como procedimento.
+     */
+    public List<Orcados> itensNaoAprovados(String clinicaId, LocalDate de, LocalDate ate) {
+        // Durante a aprovação, o item que está virando procedimento ainda não foi marcado
+        Document emAprovacao = new Document("$and", List.of(
+                new Document("$eq", List.of("$status", StatusOrcamentoEnum.APROVANDO.name())),
+                new Document("$in", List.of(new Document("$toString", "$itens._id"),
+                        seNulo("$aprovacao.itens.itemId", List.of())))));
+        List<Document> pipeline = List.of(
+                new Document("$match", new Document("clinicaId", clinicaId).append("enviadoEm", instantes(de, ate))
+                        .append("status", new Document("$ne", StatusOrcamentoEnum.RASCUNHO.name())).append("sucessorId", null)),
+                new Document("$unwind", "$itens"),
+                new Document("$match", new Document("itens.aprovado", new Document("$ne", true))
+                        .append("itens.procedimentoOrigemId", null)
+                        .append("$expr", new Document("$not", List.of(emAprovacao)))),
+                new Document("$group", new Document("_id", "$itens.nomeProcedimento")
+                        .append("quantidade", new Document("$sum", 1))
+                        .append("centavos", new Document("$sum", "$itens.liquidoCentavos"))));
+        List<Orcados> linhas = new ArrayList<>();
+        for (Document linha : executar(Orcamento.class, pipeline)) {
+            linhas.add(new Orcados(enumOuNulo(NomeProcedimentoEnum.class, linha.getString("_id")), StatusProcedimentoEnum.ORCADO,
+                    ((Number) linha.get("quantidade")).longValue(), reais(linha.get("centavos")), 0, 0, reais(0)));
         }
         return linhas;
     }

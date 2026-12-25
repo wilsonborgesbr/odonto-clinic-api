@@ -110,6 +110,7 @@ public final class RelatorioDTOs {
 
     public record TotaisProcedimentos(long orcamentos, BigDecimal valorOrcado, long convertidos, BigDecimal valorConvertido,
                                       BigDecimal taxaConversao, long concluidos, BigDecimal valorConcluido, long concluidosSemData,
+                                      long aprovadosSemAgenda,
                                       List<QuantidadeStatus> porStatus) {}
 
     public record LinhaProcedimento(NomeProcedimentoEnum procedimento, long orcamentos, BigDecimal valorOrcado, long convertidos,

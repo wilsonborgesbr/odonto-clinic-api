@@ -57,7 +57,8 @@ class RelatorioIndicesMongoLocalTest {
         Map<String, List<String>> nomes = new TreeMap<>();
         RelatorioIndices.INDICES.stream().map(Indice::colecao).distinct().forEach(tipo -> {
             for (Document i : colecao(tipo).listIndexes()) {
-                if (!"_id_".equals(i.getString("name")) && !ContaReceberIndices.PARCELA_GERADA_UNIQUE.equals(i.getString("name"))) {
+                if (!"_id_".equals(i.getString("name")) && !ContaReceberIndices.PARCELA_GERADA_UNIQUE.equals(i.getString("name"))
+                        && !ContaReceberIndices.DO_ORCAMENTO.equals(i.getString("name"))) {
                     nomes.put(i.getString("name"), new ArrayList<>(i.get("key", Document.class).keySet()));
                 }
             }
